@@ -68,10 +68,164 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function () {
   const SB_URL = 'https://jaaddwcroqcmnqshpthk.supabase.co';
   const SB_KEY = 'sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  // Database calls give up after 12 s (spotty signal) and fail at once when the phone says it's offline,
+  // so the screens fall back to what's saved on the phone instead of spinning
+  const hqFetch = (url, opts = {}) => {
+    if (navigator.onLine === false) return Promise.reject(new TypeError('offline'));
+    if (!/\/rest\/v1\//.test(String(url))) return fetch(url, opts);
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
+    if (opts.signal) opts.signal.addEventListener('abort', () => ac.abort(), { once: true });
+    return fetch(url, { ...opts, signal: ac.signal }).finally(() => clearTimeout(t));
+  };
   const sb = supabase.createClient(SB_URL, SB_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'catchhq-auth', detectSessionInUrl: false }
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'catchhq-auth', detectSessionInUrl: false },
+    global: { fetch: hqFetch },
+    db: { retry: false } // no slow retries with no signal; the saved copy shows instead
   });
   window.__sb = sb;
+
+  /* ---------- offline: saved copies on the phone + changes waiting to sync (Rick, Nov 29 2026) ----------
+     Every read is saved on the device. With no signal the screens show the saved copy, and changes
+     wait in an outbox that syncs by itself when the phone is back online. Cleared on sign-out. */
+  const isNet = e => navigator.onLine === false || !e || e.status === 0 ||
+    /fetch|network|load failed|abort|offline|timed? ?out|connection/i.test(String(e.message || e));
+  const sbErr = res => Object.assign(new Error(res.error.message || 'Database error'), { status: res.status, code: res.error.code });
+  const store = (() => {
+    const mem = new Map(); let idb = null; const dirty = new Set(); let tm = null; let frozen = false;
+    const open = () => new Promise(res => {
+      try {
+        const r = indexedDB.open('catchhq-offline', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+    const flush = () => {
+      tm = null; const keys = [...dirty]; dirty.clear();
+      if (idb) {
+        try { const tx = idb.transaction('kv', 'readwrite'), os = tx.objectStore('kv');
+          for (const k of keys) { if (mem.has(k)) os.put(mem.get(k), k); else os.delete(k); } } catch (e) {}
+      } else {
+        for (const k of keys) { try { if (mem.has(k)) localStorage.setItem('hqoff:' + k, JSON.stringify(mem.get(k))); else localStorage.removeItem('hqoff:' + k); } catch (e) {} }
+      }
+    };
+    return {
+      async load() {
+        idb = await open();
+        if (idb) {
+          await new Promise(res => { try { const tx = idb.transaction('kv'), os = tx.objectStore('kv'), c = os.openCursor();
+            c.onsuccess = () => { const cur = c.result; if (cur) { mem.set(cur.key, cur.value); cur.continue(); } else res(); }; c.onerror = () => res(); } catch (e) { res(); } });
+        } else {
+          for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('hqoff:')) { try { mem.set(k.slice(6), JSON.parse(localStorage.getItem(k))); } catch (e) {} } }
+        }
+      },
+      get: k => mem.get(k),
+      set(k, v) { if (frozen) return; mem.set(k, v); dirty.add(k); if (!tm) tm = setTimeout(flush, 300); },
+      del(k) { mem.delete(k); dirty.add(k); if (!tm) tm = setTimeout(flush, 300); },
+      keys: () => [...mem.keys()],
+      now() { if (tm) { clearTimeout(tm); flush(); } },
+      async clear(final) { // final: the app is closing (sign-out / lost access) — save nothing more
+        if (final) frozen = true;
+        mem.clear(); dirty.clear(); if (tm) { clearTimeout(tm); tm = null; }
+        try { if (idb) await new Promise(res => { const tx = idb.transaction('kv', 'readwrite'); tx.objectStore('kv').clear(); tx.oncomplete = res; tx.onerror = res; }); } catch (e) {}
+        try { Object.keys(localStorage).filter(k => k.startsWith('hqoff:')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+      }
+    };
+  })();
+  const outbox = () => store.get('outbox') || [];
+  const qKey = (col, filters, lim) => 'q:' + col + '|' + JSON.stringify(filters) + '|' + (lim || '');
+  const matches = (data, filters) => filters.every(([f, op, v]) => (op !== '==' && op !== 'eq') || (data && data[f] != null && String(data[f]) === String(v)));
+  const applyPatch = (cur, patch) => { const next = { ...(cur || {}) }; for (const [k, v] of Object.entries(patch)) { if (v && v.__delete__) delete next[k]; else next[k] = v; } return next; };
+  // Lay the changes still waiting to sync over what the server (or the saved copy) says
+  const overlayRows = (col, rows, filters, lim) => {
+    const m = new Map(rows);
+    for (const o of outbox()) {
+      if (o.t !== 'docs' || o.col !== col) continue;
+      if (o.op === 'delete') m.delete(o.id);
+      else { const next = o.op === 'set' ? o.data : applyPatch(m.get(o.id), o.data); if (matches(next, filters)) m.set(o.id, next); else m.delete(o.id); }
+    }
+    let out = [...m.entries()]; if (lim) out = out.slice(0, lim); return out;
+  };
+  const overlayOne = (t, col, id, raw) => {
+    let v = raw;
+    for (const o of outbox()) { if (o.t !== t || o.col !== col || o.id !== id) continue; v = o.op === 'delete' ? null : o.op === 'set' ? o.data : applyPatch(v, o.data); }
+    return v;
+  };
+  // A saved copy of one document: its own, or from any saved list of that collection
+  const cachedDoc = (col, id) => {
+    const own = store.get('d:' + col + '|' + id); if (own) return own;
+    let best = null; const pre = 'q:' + col + '|';
+    for (const k of store.keys()) { if (!k.startsWith(pre)) continue; const c = store.get(k); const r = c && c.rows.find(x => x[0] === id);
+      const full = k.endsWith('|[]|'); // a saved copy of the whole collection: missing means it doesn't exist
+      if (r && (!best || c.at > best.at)) best = { at: c.at, data: r[1] }; else if (c && !r && full && (!best || c.at > best.at)) best = { at: c.at, data: null }; }
+    return best;
+  };
+  const net = { online: navigator.onLine !== false, savedAt: null };
+  const markOnline = () => { if (!net.online) { net.online = true; badge(); } };
+  const markOffline = at => { if (at && (!net.savedAt || at < net.savedAt)) net.savedAt = at; if (net.online) { net.online = false; badge(); } else badge(); };
+  const noCopy = () => Object.assign(new Error("You're offline and this hasn't been saved on this phone yet. It will load when you're back online."), { status: 0 });
+
+  // Changes made offline (or while older ones are still waiting) go to the outbox
+  let syncing = null;
+  function enqueue(op) {
+    const ob = outbox(); ob.push({ ...op, at: new Date().toISOString() }); store.set('outbox', ob); store.now(); badge();
+    syncSoon();
+  }
+  async function writeNow(op) {
+    const from = op.t === 'prefs' ? 'user_prefs' : 'docs';
+    if (op.t === 'prefs') {
+      if (op.op === 'delete') { const r = await sb.from(from).delete().eq('key', op.id); if (r.error) throw sbErr(r); return; }
+      let data = op.data;
+      if (op.op === 'update') { const g = await sb.from(from).select('data').eq('key', op.id).maybeSingle(); if (g.error) throw sbErr(g); data = { ...((g.data && g.data.data) || {}), ...op.data }; }
+      const r = await sb.from(from).upsert({ user_id: me.id, key: op.id, data, updated_at: new Date().toISOString() }); if (r.error) throw sbErr(r); return;
+    }
+    if (op.op === 'delete') { const r = await sb.from(from).delete().eq('collection', op.col).eq('id', op.id); if (r.error) throw sbErr(r); return; }
+    let data = op.data;
+    if (op.op === 'update') { const g = await sb.from(from).select('data').eq('collection', op.col).eq('id', op.id).maybeSingle(); if (g.error) throw sbErr(g); data = applyPatch(g.data && g.data.data, op.data); }
+    const r = await sb.from(from).upsert({ collection: op.col, id: op.id, data }); if (r.error) throw sbErr(r);
+  }
+  async function write(op) {
+    if (outbox().length || navigator.onLine === false) { enqueue(op); emit(op.t === 'prefs' ? 'prefs:' + op.id : op.col); return; }
+    try { await writeNow(op); markOnline(); }
+    catch (e) { if (!isNet(e)) throw e; markOffline(); enqueue(op); }
+    emit(op.t === 'prefs' ? 'prefs:' + op.id : op.col);
+  }
+  function syncSoon() { if (!syncing) syncing = sync().finally(() => { syncing = null; }); return syncing; }
+  async function sync() {
+    if (!outbox().length || navigator.onLine === false || !me.id) return;
+    const { data } = await sb.auth.getSession().catch(() => ({ data: {} }));
+    if (!data || !data.session) return;
+    const failed = [], touched = new Set();
+    while (outbox().length) {
+      const op = outbox()[0];
+      try { await writeNow(op); markOnline(); }
+      catch (e) { if (isNet(e)) { markOffline(); return; } failed.push({ op, msg: e.message }); }
+      store.set('outbox', outbox().slice(1)); store.now();
+      touched.add(op.t === 'prefs' ? 'prefs:' + op.id : op.col); badge();
+    }
+    touched.forEach(emit);
+    if (failed.length) alert(`${failed.length} change${failed.length > 1 ? 's' : ''} made offline couldn't be saved (${failed[0].msg}). Check that screen and enter ${failed.length > 1 ? 'them' : 'it'} again.`);
+  }
+  window.addEventListener('online', () => { net.online = true; badge(); syncSoon().then(() => listeners.forEach((_, k) => emit(k))); });
+  window.addEventListener('offline', () => markOffline());
+  setInterval(() => { if (outbox().length) syncSoon(); }, 30000);
+
+  // Small status pill: shows only when offline or when changes are waiting
+  function badge() {
+    let b = document.getElementById('hq-offline');
+    const n = outbox().length;
+    if (net.online && !n) { if (b) b.hidden = true; return; }
+    if (!b) {
+      b = document.createElement('div'); b.id = 'hq-offline'; b.setAttribute('role', 'status');
+      b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:99;max-width:92vw;padding:6px 12px;border-radius:999px;font:600 13px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18);pointer-events:none;text-align:center';
+      document.body.appendChild(b);
+    }
+    const when = net.savedAt ? new Date(net.savedAt).toLocaleString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const waiting = n ? `${n} change${n > 1 ? 's' : ''} waiting to sync` : '';
+    b.textContent = net.online ? `Syncing · ${waiting}` : ['Offline', when ? 'saved ' + when : 'showing saved info', waiting].filter(Boolean).join(' · ');
+    b.style.background = net.online ? '#0f4c5c' : '#5c4a0f'; b.style.color = '#fff';
+    b.hidden = false;
+  }
+  window.__hqOffline = { outbox, sync: syncSoon, store };
 
   const THUMBS = window.__THUMBS || {};
   const fixImgs = d => {
@@ -113,86 +267,100 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   };
 
   /* ---------- shared documents ---------- */
+  // Read from the server and save a copy; with no signal, use the saved copy
   async function rawGet(col, id) {
-    const { data, error } = await sb.from('docs').select('data').eq('collection', col).eq('id', id).maybeSingle();
-    if (error) throw error;
-    return data ? data.data : null;
+    const k = 'd:' + col + '|' + id;
+    if (navigator.onLine !== false) {
+      try {
+        const res = await sb.from('docs').select('data').eq('collection', col).eq('id', id).maybeSingle();
+        if (res.error) throw sbErr(res);
+        const v = res.data ? res.data.data : null; store.set(k, { at: Date.now(), data: v }); markOnline();
+        return overlayOne('docs', col, id, v);
+      } catch (e) { if (!isNet(e)) throw e; }
+    }
+    const c = cachedDoc(col, id);
+    if (!c && !outbox().some(o => o.t === 'docs' && o.col === col && o.id === id)) { markOffline(); throw noCopy(); }
+    markOffline(c && c.at);
+    return overlayOne('docs', col, id, c ? c.data : null);
+  }
+  // First show the saved copy (instant, works offline), then the server's when it arrives
+  function listen(ev, getter, cached, cb, err, rt) {
+    let alive = true, first = true;
+    const run = () => {
+      if (first) { first = false; const c = cached(); if (c) { try { alive && cb(c); } catch (e) {} } }
+      return getter().then(s => alive && cb(s)).catch(e => err && err(e));
+    };
+    addL(ev, run); run(); if (rt) ensureRealtime();
+    return () => { alive = false; delL(ev, run); };
   }
   function Doc(col, id) {
     return {
       id,
       async get() { return docSnap(id, await rawGet(col, id)); },
-      async set(d) {
-        const { error } = await sb.from('docs').upsert({ collection: col, id, data: clone(d) });
-        if (error) throw error; emit(col);
-      },
-      async update(d) {
-        const cur = (await rawGet(col, id)) || {};
-        const next = { ...cur };
-        for (const [k, v] of Object.entries(d)) { if (v && v.__delete__) delete next[k]; else next[k] = v; }
-        const { error } = await sb.from('docs').upsert({ collection: col, id, data: next });
-        if (error) throw error; emit(col);
-      },
-      async delete() {
-        const { error } = await sb.from('docs').delete().eq('collection', col).eq('id', id);
-        if (error) throw error; emit(col);
-      },
+      async set(d) { await write({ t: 'docs', op: 'set', col, id, data: clone(d) }); },
+      async update(d) { await write({ t: 'docs', op: 'update', col, id, data: clone(d) }); },
+      async delete() { await write({ t: 'docs', op: 'delete', col, id }); },
       onSnapshot(cb, err) {
-        let alive = true;
-        const run = () => this.get().then(s => alive && cb(s)).catch(e => err && err(e));
-        addL(col, run); run(); ensureRealtime();
-        return () => { alive = false; delL(col, run); };
+        return listen(col, () => this.get(), () => { const c = cachedDoc(col, id); return c ? docSnap(id, overlayOne('docs', col, id, c.data)) : null; }, cb, err, true);
       }
     };
   }
   function Query(col, filters = [], lim = null) {
+    const k = qKey(col, filters, lim);
+    const snap = rows => { const docs = rows.map(([id, d]) => docSnap(id, d)); return { docs, size: docs.length, empty: !docs.length }; };
     return {
       where(f, op, v) { return Query(col, [...filters, [f, op, v]], lim); },
       orderBy() { return this; },
       limit(n) { return Query(col, filters, n); },
       doc(id) { return Doc(col, id); },
       async get() {
-        const mk = () => { let q = sb.from('docs').select('id,data').eq('collection', col); for (const [f, op, v] of filters) { if (op === '==' || op === 'eq') q = q.eq('data->>' + f, String(v)); } return q; };
-        let data;
-        if (lim) { const res = await mk().limit(lim); if (res.error) throw res.error; data = res.data; }
-        else { // the server returns at most 1000 rows per request: page through bigger collections (e.g. ownertipaudit)
-          data = [];
-          for (let a = 0; ; a += 1000) { const res = await mk().order('id').range(a, a + 999); if (res.error) throw res.error; data.push(...res.data); if (res.data.length < 1000) break; }
+        if (navigator.onLine !== false) {
+          try {
+            const mk = () => { let q = sb.from('docs').select('id,data').eq('collection', col); for (const [f, op, v] of filters) { if (op === '==' || op === 'eq') q = q.eq('data->>' + f, String(v)); } return q; };
+            let data;
+            if (lim) { const res = await mk().limit(lim); if (res.error) throw sbErr(res); data = res.data; }
+            else { // the server returns at most 1000 rows per request: page through bigger collections (e.g. ownertipaudit)
+              data = [];
+              for (let a = 0; ; a += 1000) { const res = await mk().order('id').range(a, a + 999); if (res.error) throw sbErr(res); data.push(...res.data); if (res.data.length < 1000) break; }
+            }
+            const rows = data.map(r => [r.id, r.data]);
+            store.set(k, { at: Date.now(), rows }); markOnline();
+            return snap(overlayRows(col, rows, filters, lim));
+          } catch (e) { if (!isNet(e)) throw e; }
         }
-        const docs = data.map(r => docSnap(r.id, r.data));
-        return { docs, size: docs.length, empty: !docs.length };
+        const c = store.get(k);
+        if (!c && !outbox().some(o => o.t === 'docs' && o.col === col)) { markOffline(); throw noCopy(); }
+        markOffline(c && c.at);
+        return snap(overlayRows(col, c ? c.rows : [], filters, lim));
       },
       onSnapshot(cb, err) {
-        let alive = true;
-        const run = () => this.get().then(s => alive && cb(s)).catch(e => err && err(e));
-        addL(col, run); run(); ensureRealtime();
-        return () => { alive = false; delL(col, run); };
+        return listen(col, () => this.get(), () => { const c = store.get(k); return c ? snap(overlayRows(col, c.rows, filters, lim)) : null; }, cb, err, true);
       }
     };
   }
 
   /* ---------- each person's own settings ---------- */
   function PrefDoc(key) {
-    const ev = 'prefs:' + key;
+    const ev = 'prefs:' + key, k = 'p:' + key;
+    const fromCache = () => { const c = store.get(k); return c ? docSnap(key, overlayOne('prefs', '', key, c.data)) : null; };
     return {
       id: key,
       async get() {
-        const { data, error } = await sb.from('user_prefs').select('data').eq('key', key).maybeSingle();
-        if (error) throw error;
-        return docSnap(key, data ? data.data : null);
+        if (navigator.onLine !== false) {
+          try {
+            const res = await sb.from('user_prefs').select('data').eq('key', key).maybeSingle();
+            if (res.error) throw sbErr(res);
+            const v = res.data ? res.data.data : null; store.set(k, { at: Date.now(), data: v }); markOnline();
+            return docSnap(key, overlayOne('prefs', '', key, v));
+          } catch (e) { if (!isNet(e)) throw e; }
+        }
+        markOffline();
+        return fromCache() || docSnap(key, overlayOne('prefs', '', key, null));
       },
-      async set(d) {
-        const { error } = await sb.from('user_prefs').upsert({ user_id: me.id, key, data: clone(d), updated_at: new Date().toISOString() });
-        if (error) throw error; emit(ev);
-      },
-      async update(d) { const cur = await this.get(); return this.set({ ...(cur.data() || {}), ...d }); },
-      async delete() { await sb.from('user_prefs').delete().eq('key', key); emit(ev); },
-      onSnapshot(cb, err) {
-        let alive = true;
-        const run = () => this.get().then(s => alive && cb(s)).catch(e => err && err(e));
-        addL(ev, run); run();
-        return () => { alive = false; delL(ev, run); };
-      }
+      async set(d) { await write({ t: 'prefs', op: 'set', col: '', id: key, data: clone(d) }); },
+      async update(d) { await write({ t: 'prefs', op: 'update', col: '', id: key, data: clone(d) }); },
+      async delete() { await write({ t: 'prefs', op: 'delete', col: '', id: key }); },
+      onSnapshot(cb, err) { return listen(ev, () => this.get(), fromCache, cb, err, false); }
     };
   }
 
@@ -266,21 +434,49 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     for (const s of g.querySelectorAll('[data-step]')) s.hidden = s.dataset.step !== step;
     const m = $('gate-msg'); m.textContent = msg || ''; m.hidden = !msg;
   }
-  async function loadProfile(session) {
+  const ME_KEY = 'catchhq-me';
+  const savedMe = () => { try { return JSON.parse(localStorage.getItem(ME_KEY) || 'null'); } catch (e) { return null; } };
+  async function loadProfile(session, background) {
     me.id = session.user.id; me.email = session.user.email;
-    const { data, error } = await sb.from('profiles').select('full_name,role,active').eq('id', me.id).maybeSingle();
+    const s0 = savedMe();
+    if (!background && s0 && s0.id === me.id && s0.role) {
+      // Open right away as who this phone last knew; check with the server in the background
+      me.name = s0.name || ''; me.role = s0.role;
+      loadProfile(session, true).then(okay => {
+        if (okay === false) { store.clear(true).then(() => location.reload()); return; } // removed from the team: lock the app
+        if (okay && (me.role !== s0.role)) location.reload(); // access level changed: reopen with the right tabs
+      });
+      return true;
+    }
+    let data = null, error = null;
+    try { const r = await sb.from('profiles').select('full_name,role,active').eq('id', me.id).maybeSingle(); data = r.data; error = r.error && sbErr(r); }
+    catch (e) { error = e; }
+    if (error && isNet(error)) { // no signal: sign in with who this phone last knew
+      const s = savedMe();
+      if (s && s.id === me.id && s.role) { me.name = s.name || ''; me.role = s.role; markOffline(); return true; }
+      show('login', "You're offline. Connect once to sign in on this phone; after that the app works without signal.");
+      return false;
+    }
+    if (background && error) return undefined; // couldn't check right now: keep going, check again next time
     if (error || !data || !data.role || !data.active) {
+      try { localStorage.removeItem(ME_KEY); } catch (e) {}
       show('noaccess', "This email isn't on The Catch HQ team list yet. Ask Rick or Dave to add you.");
       return false;
     }
     me.name = data.full_name || ''; me.role = data.role;
+    try { localStorage.setItem(ME_KEY, JSON.stringify({ id: me.id, email: me.email, name: me.name, role: me.role })); } catch (e) {}
     return true;
   }
   let started = false;
   async function start(session) {
     if (started) return;
     if (!(await loadProfile(session))) return;
+    if (started) return;
     started = true;
+    // Saved copies belong to one person: start fresh if someone else signed in on this phone
+    if (store.get('owner') && store.get('owner') !== me.id) await store.clear();
+    store.set('owner', me.id);
+    badge(); syncSoon();
     $('gate').hidden = true;
     readyResolve();
     // run the HQ screens now that we know who this is
@@ -317,7 +513,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!data.session) return show('login', 'Account created. Sign in with your new password.');
     start(data.session);
   }
-  async function signOut() { await sb.auth.signOut(); try { localStorage.removeItem('hq.hidden'); } catch (x) {} location.reload(); }
+  async function signOut() {
+    const n = outbox().length;
+    if (n && !confirm(`${n} change${n > 1 ? 's' : ''} made offline ${n > 1 ? "haven't" : "hasn't"} synced yet. Signing out now deletes ${n > 1 ? 'them' : 'it'}. Sign out anyway?`)) return;
+    try { await sb.auth.signOut(); } catch (x) {}
+    try { localStorage.removeItem('hq.hidden'); localStorage.removeItem(ME_KEY); localStorage.removeItem('catchhq-auth'); } catch (x) {}
+    await store.clear(true); // remove every saved copy from this phone
+    location.reload();
+  }
   window.__hqSignOut = signOut;
 
   /* ---------- owner tools: who can use the app ---------- */
@@ -499,8 +702,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $('gate-new-pw').addEventListener('input', checkMatch); $('gate-new-pw2').addEventListener('input', checkMatch);
     $('gate-forgot').addEventListener('click', () => show('login', 'Ask Rick or Dave to reset it. They set a temporary password for you in Settings → Team access, then you sign in with it here.'));
     $('gate-retry').addEventListener('click', signOut);
-    const { data } = await sb.auth.getSession();
-    if (data.session) start(data.session); else show('login');
+    await store.load();
+    if (location.hostname === 'hq.fishermenscatch.com' && 'serviceWorker' in navigator) {
+      try { navigator.serviceWorker.register('/sw.js'); } catch (e) {} // lets the website open with no signal
+    }
+    let session = null;
+    try { const r = await sb.auth.getSession(); session = r.data && r.data.session; } catch (e) {}
+    if (!session && navigator.onLine === false) {
+      // Offline with an expired sign-in token: keep the person signed in on this phone; it renews when back online
+      const s = savedMe(); let saved = null; try { saved = JSON.parse(localStorage.getItem('catchhq-auth') || 'null'); } catch (e) {}
+      const u = saved && (saved.user || (saved.currentSession && saved.currentSession.user));
+      if (s && u && u.id === s.id) session = { user: { id: s.id, email: s.email } };
+    }
+    if (session) start(session); else show('login');
     sb.auth.onAuthStateChange((ev, session) => { if (session && !started && ev === 'SIGNED_IN') start(session); });
   });
 })();
