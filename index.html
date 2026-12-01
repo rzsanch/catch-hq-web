@@ -1184,7 +1184,13 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     ${flags}
     <section class="card"><h2>Same day last week · full day</h2><div class="note">${esc(g.lwLabel||'')}: ${money(g.lw?.net||0,0)} net · ${g.lw?.guests||0} guests · labor ${(+(g.lw?.labor||0)).toFixed(1)}%</div></section>`;
   }
+  const isClosedDay=d=>!!(d&&d.glance&&!d.glance.cur);
+  function closedDay(d){
+    const t=new Date(d.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}).replace(',','');
+    return `<div><h1>${t}</h1><div class="sub">${longDay(d.date)}</div></div>
+    <section class="card" style="text-align:center;padding:40px 20px"><div style="font-size:40px;line-height:1">&#9875;</div><h2 style="margin:12px 0 6px">Restaurant closed on this day</h2><div class="sub">No sales, drawers, tip-outs or discounts to show.</div></section>`; }
   function glance(d){
+    if(isClosedDay(d)) return closedDay(d);
     const g=d.glance; if(!g) return '<div class="empty">No scorecard for this day.</div>';
     const rows=[['Net sales','net','money0'],['Guests','guests','n'],['Avg / guest','avg','money2'],['Labor %','labor','pct'],['Food sales','food','money0'],['Bar sales','bar','money0']];
     const val=(o,k)=> k==='avg' ? (o&&o.guests? o.net/o.guests : null) : o?.[k];
@@ -2584,6 +2590,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     if(S.panel==='costs'){ if(!S.isOwner){ m.innerHTML='<div class="empty">Owners only.</div>'; return; } costSub(); m.innerHTML = costsView(); return; }
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? pillbar(S.days.map(d=>fmtDay(d)),'data-day',S.idx) : '');
+    if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
     m.innerHTML = {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events,reservations,inventory,clockins,club,settings,admin}[S.panel]();
   }
