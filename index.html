@@ -990,7 +990,7 @@ tr.ns td:first-child{box-shadow:inset 3px 0 0 var(--bad,#c62828)}
 .invtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .imenu{position:relative}
 .reclist{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.recrow{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.recrow:hover{border-color:var(--teal)}.recrow:focus-visible{outline:2px solid var(--teal)}
-.rfh{font-weight:600;margin-top:6px}.rfrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rfrow select{flex:1 1 180px;min-width:0}.rfrow .rf-oz{width:64px}
+.rfh{font-weight:600;margin-top:6px}.pp{position:relative;flex:1 1 220px;min-width:0}.flrow>.pp{margin-top:4px}.pp-q{width:100%}.pp-list{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid #c9d3db;border-radius:8px;box-shadow:0 6px 18px rgba(15,40,60,.18);max-height:300px;overflow:auto;margin-top:2px}.pp-opt{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #eef2f5;padding:9px 10px;font:inherit;color:inherit;cursor:pointer}.pp-opt:hover,.pp-opt.on{background:#eef5f8}.pp-new{color:#0f4c5c;font-weight:600}.pp-more{padding:6px 10px}.pp-form{padding:10px;display:grid;gap:6px}.pp-form label{display:grid;gap:2px;font-size:14px}.rfrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rfrow select{flex:1 1 180px;min-width:0}.rfrow .rf-oz{width:64px}
 .recform input,.recform select,.recform textarea{width:100%;min-width:0}.rfrow select.rf-p{flex:1 1 0;width:0}.rfrow input.rf-oz{flex:0 0 60px;width:60px}
 .tblock{display:grid;gap:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
 .flrow{display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:10px}.flrow .fl-n{flex:1 1 0;width:0}.flrow .fl-q{flex:0 0 56px;width:56px}.flrow .fl-u{flex:0 0 78px;width:78px}
@@ -1953,6 +1953,45 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const pourText=r=>(r.pours||[]).filter(x=>x.p).map(x=>`${esc(prodName(x.p))} ${+x.oz||0} oz${houseSpirit(x.p)?' (house)':''}`).join(' · ');
   // ---- Toast menu link: prices, new items and price changes ----
   const tnorm=x=>String(x||'').toLowerCase().replace(/&amp;/g,'&').replace(/[^a-z0-9]+/g,'');
+  // ---- Product search box for recipes (Rick, Dec 1 2026): type to find a product instead of scrolling a long list; "+ Add new product" when it isn't there. ----
+  function ppItems(kind){ if(kind==='food'){ const houses=Object.values(S.frecipes).filter(r=>r.kind==='batch').sort((a,b)=>a.name.localeCompare(b.name)).map(r=>({v:'r:'+r.id,n:r.name,sub:'House recipe'}));
+      return houses.concat(S.finv.cat.map(p=>({v:'p:'+p.id,n:p.n,sub:[p.g,p.s].filter(Boolean).join(' · ')+(p.isNew?' · new':'')}))); }
+    return S.inv.cat.map(p=>({v:p.id,n:p.n+(p.s?' ('+p.s+')':''),sub:(p.g||'')+(p.isNew?' · new':'')})); }
+  function ppLabel(kind,v){ if(!v) return ''; const it=ppItems(kind).find(x=>x.v===v); return it? it.n : (kind==='food'?'':prodName(v)); }
+  function ppick(kind,v,cls,aria){ return `<div class="pp" data-ppkind="${kind}"><input type="search" class="pp-q" value="${esc(ppLabel(kind,v))}" placeholder="${kind==='food'?'Search inventory items…':'Search products…'}" autocomplete="off" aria-label="${esc(aria)}" aria-autocomplete="list"><input type="hidden" class="${cls}" value="${esc(v||'')}"><div class="pp-list" role="listbox" hidden></div></div>`; }
+  function ppShow(box){ const kind=box.dataset.ppkind, q=box.querySelector('.pp-q').value.trim(), list=box.querySelector('.pp-list'); const cur=box.querySelector('input[type=hidden]').value;
+    const words=q.toLowerCase().split(/\s+/).filter(Boolean); const all=ppItems(kind); const showAll=!q||ppLabel(kind,cur)===q;
+    const hits=showAll? all : all.filter(x=>{ const t=(x.n+' '+x.sub).toLowerCase(); return words.every(w=>t.includes(w)); });
+    const top=hits.slice(0,40); const exact=hits.some(x=>tnorm(x.n)===tnorm(q));
+    list.innerHTML=(kind==='food'?`<button type="button" class="pp-opt" data-ppv="" role="option">Not linked to inventory</button>`:'')+top.map(x=>`<button type="button" class="pp-opt${x.v===cur?' on':''}" data-ppv="${esc(x.v)}" role="option"><b>${esc(x.n)}</b>${x.sub?` <span class="note">${esc(x.sub)}</span>`:''}</button>`).join('')
+      +(hits.length>top.length?`<div class="note pp-more">${hits.length-top.length} more, keep typing to narrow it down</div>`:'')+(!hits.length&&q?`<div class="note pp-more">No product matches “${esc(q)}”.</div>`:'')
+      +(q&&!exact&&!showAll?`<button type="button" class="pp-opt pp-new" data-ppnew="1">+ Add “${esc(q)}” as a new product</button>`:`<button type="button" class="pp-opt pp-new" data-ppnew="1">+ Add new product</button>`);
+    list.hidden=false; }
+  function ppNewForm(box){ const kind=box.dataset.ppkind, C=INVS[kind==='food'?'food':'bar']; const q=box.querySelector('.pp-q').value.trim(); const groups=[...new Set(C.st.cat.map(x=>x.g).filter(Boolean))].sort();
+    const list=box.querySelector('.pp-list'); list.innerHTML=`<div class="pp-form"><b>New ${kind==='food'?'food':'bar'} product</b>
+      <label>Product name<input class="ppn-name" value="${esc(q)}" placeholder="${kind==='food'?'e.g. Panko breadcrumbs':'e.g. Casamigos Reposado'}"></label>
+      <label>Type<select class="ppn-type">${groups.map(g=>`<option>${esc(g)}</option>`).join('')}<option selected>New / Other</option></select></label>
+      <label>Size (optional)<input class="ppn-size" placeholder="${kind==='food'?'e.g. 25 lb case':'750ml, 1L'}"></label>
+      <div class="bagbtns"><button type="button" class="mini" data-ppsave="1">Add product</button><button type="button" class="mini" data-ppcancel="1">Cancel</button></div>
+      <div class="note ppn-msg">It's added to the ${kind==='food'?'food':'bar'} inventory list for everyone, flagged new so Rick or Dave can add its cost from the next invoice.</div></div>`; list.hidden=false; const n=list.querySelector('.ppn-name'); n&&n.focus(); }
+  function ppDone(box){ if(box.dataset.ppkind==='food'){ S.frec.draft=readFrForm(); } else { S.rec.draft=readRecForm(); } render(); }
+  async function ppSave(box){ const kind=box.dataset.ppkind, C=INVS[kind==='food'?'food':'bar']; const g=c=>box.querySelector(c); const name=g('.ppn-name').value.trim(), type=g('.ppn-type').value, sz=g('.ppn-size').value.trim(); const msg=g('.ppn-msg');
+    if(!name){ msg.textContent='Type a product name.'; return; }
+    const dup=C.st.cat.find(z=>tnorm(z.n)===tnorm(name)); const hid=box.querySelector('input[type=hidden]');
+    if(dup){ hid.value=kind==='food'?'p:'+dup.id:dup.id; ppDone(box); return; }
+    const id=('new-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')).slice(0,60); const gi=C.st.cat.filter(z=>z.g===type).map(z=>+z.i); const i=gi.length? Math.max(...gi)+0.5 : 9999;
+    const me=window.__hqMe||{}, now=new Date().toISOString(); const doc={id,n:name,g:type==='New / Other'?'New products':type,s:sz,i,isNew:true,addedOn:now.slice(0,10),addedIn:'recipes',addedAt:now,addedBy:me.name||me.email||''};
+    try{ await window.__db.collection(C.pfx+'new').doc(id).set(doc); if(!C.st.cat.some(z=>z.id===id)) C.st.cat.push(doc); hid.value=kind==='food'?'p:'+id:id; ppDone(box); }
+    catch(err){ msg.textContent="Couldn't add that product. Try again."; } }
+  document.addEventListener('focusin',e=>{ const q=e.target.closest&&e.target.closest('.pp-q'); if(q){ q.select&&q.select(); ppShow(q.closest('.pp')); } });
+  document.addEventListener('input',e=>{ if(e.target.matches&&e.target.matches('.pp-q')) ppShow(e.target.closest('.pp')); });
+  document.addEventListener('keydown',e=>{ if(!(e.target.matches&&e.target.matches('.pp-q'))) return; const box=e.target.closest('.pp'); if(e.key==='Escape'){ box.querySelector('.pp-list').hidden=true; e.target.value=ppLabel(box.dataset.ppkind,box.querySelector('input[type=hidden]').value); }
+    if(e.key==='Enter'){ e.preventDefault(); const first=box.querySelector('.pp-opt:not(.pp-new)[data-ppv]:not([data-ppv=""])')||box.querySelector('.pp-opt[data-ppv]'); if(first&&e.target.value.trim()){ box.querySelector('input[type=hidden]').value=first.dataset.ppv; ppDone(box); } } });
+  document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest('.pp-list')) e.preventDefault(); },true);
+  document.addEventListener('click',e=>{ const box=e.target.closest&&e.target.closest('.pp'); if(!box){ document.querySelectorAll('.pp-list').forEach(l=>{ if(!l.hidden&&!l.querySelector('.pp-form')){ l.hidden=true; const b=l.closest('.pp'); b.querySelector('.pp-q').value=ppLabel(b.dataset.ppkind,b.querySelector('input[type=hidden]').value); } }); return; }
+    const o=e.target.closest('.pp-opt[data-ppv]'); if(o){ box.querySelector('input[type=hidden]').value=o.dataset.ppv; ppDone(box); return; }
+    if(e.target.closest('[data-ppnew]')){ ppNewForm(box); return; } if(e.target.closest('[data-ppsave]')){ ppSave(box); return; }
+    if(e.target.closest('[data-ppcancel]')){ box.querySelector('.pp-list').hidden=true; box.querySelector('.pp-q').value=ppLabel(box.dataset.ppkind,box.querySelector('input[type=hidden]').value); return; } });
   const TMENUS={bar:['BAR','Happy Hour'],food:['FOOD','Happy Hour','Lunch Combos','Fish Market','Fish Market Prepped','Taco Tuesdays']};
   function toastFor(r,kind){ if(!r) return null; const L=S.tmenu; if(r.toastId){ const hit=L.find(i=>i.id===r.toastId); if(hit) return hit; }
     if(r.toastId==='none') return null; const names=[r.name,...(r.aka||[])].map(tnorm); const ok=TMENUS[kind]||[];
@@ -2150,7 +2189,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
         <label for="fr-shelf">Shelf life<input id="fr-shelf" value="${esc(d.shelf||'')}" placeholder="e.g. 5 days"></label>`
       :`<label for="fr-section">Menu section<input id="fr-section" value="${esc(d.section||'')}" placeholder="e.g. Appetizers"></label>${toastBlock(d,'food',F.edit==='new')}`}
       <div class="rfh">${batch?'Ingredients':'What goes on the plate'}</div>
-      ${(d.lines||[]).map((l,i)=>`<div class="flrow" data-flrow="${i}"><div class="rfrow"><input class="fl-n" value="${esc(l.n||'')}" placeholder="Ingredient" aria-label="Ingredient ${i+1}"><input class="fl-q" inputmode="decimal" value="${l.qty??''}" placeholder="?" aria-label="Amount for line ${i+1}">${unitSel(l.unit,i)}<button type="button" class="mini" data-fldel="${i}" aria-label="Remove line ${i+1}">✕</button></div><select class="fl-link" aria-label="Inventory item for line ${i+1}">${flinkOptions(l)}</select>${l.note?`<div class="note">${esc(l.note)}</div>`:''}</div>`).join('')}
+      ${(d.lines||[]).map((l,i)=>`<div class="flrow" data-flrow="${i}"><div class="rfrow"><input class="fl-n" value="${esc(l.n||'')}" placeholder="Ingredient" aria-label="Ingredient ${i+1}"><input class="fl-q" inputmode="decimal" value="${l.qty??''}" placeholder="?" aria-label="Amount for line ${i+1}">${unitSel(l.unit,i)}<button type="button" class="mini" data-fldel="${i}" aria-label="Remove line ${i+1}">✕</button></div>${ppick('food',l.r?'r:'+l.r:(l.p?'p:'+l.p:''),'fl-link','Inventory item for line '+(i+1))}${l.note?`<div class="note">${esc(l.note)}</div>`:''}</div>`).join('')}
       <button type="button" class="mini" data-fladd="1">+ Add ${batch?'ingredient':'line'}</button>
       <div class="note">Link each line to the inventory item (or house recipe) it uses, so counts can be compared with what was sold.</div>
       ${batch?`<label for="fr-dir">Directions<textarea id="fr-dir" rows="5">${esc(d.directions||'')}</textarea></label>`:''}
@@ -2185,7 +2224,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       <label for="rf-name">Name in Toast<input id="rf-name" required value="${esc(d.name)}" placeholder="e.g. Margaritas"></label>
       <label for="rf-aka">Also rung as (optional, separate with commas)<input id="rf-aka" value="${esc((d.aka||[]).join(', '))}" placeholder="e.g. HH Fishermen's Margarita"></label>
       <div class="rfh">Products in this drink</div>
-      ${(d.pours||[]).map((x,i)=>`<div class="rfrow" data-rfrow="${i}"><select class="rf-p" aria-label="Product ${i+1}">${prodOptions(x.p)}</select><input class="rf-oz" inputmode="decimal" value="${x.oz??''}" aria-label="Ounces for product ${i+1}"><span class="note">oz</span>${houseSpirit(x.p)?`<span class="pill" title="Swapped when a guest picks a ${esc(houseSpirit(x.p).toLowerCase())} upgrade">house ${esc(houseSpirit(x.p).toLowerCase())}</span>`:''}<button type="button" class="mini" data-rfdel="${i}" aria-label="Remove product ${i+1}">✕</button></div>`).join('')}
+      ${(d.pours||[]).map((x,i)=>`<div class="rfrow" data-rfrow="${i}">${ppick('bar',x.p,'rf-p','Product '+(i+1))}<input class="rf-oz" inputmode="decimal" value="${x.oz??''}" aria-label="Ounces for product ${i+1}"><span class="note">oz</span>${houseSpirit(x.p)?`<span class="pill" title="Swapped when a guest picks a ${esc(houseSpirit(x.p).toLowerCase())} upgrade">house ${esc(houseSpirit(x.p).toLowerCase())}</span>`:''}<button type="button" class="mini" data-rfdel="${i}" aria-label="Remove product ${i+1}">✕</button></div>`).join('')}
       <button type="button" class="mini" data-rfadd="1">+ Add product</button>
       <div class="note">Build the drink with the house spirit. When a guest picks an upgrade in Toast, the house product is swapped automatically (see Well Drinks). Juices, syrups and garnish don't need to be listed.</div>
       ${toastBlock(d,'bar',R.edit==='new')}
