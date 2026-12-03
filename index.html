@@ -826,6 +826,7 @@ details[open].evt>summary .what::after{content:" ⌄"}
 details[data-empty].evt>summary .what::after{content:""}
 .guests{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:0;border-top:1px solid var(--line)}
 .guests li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;gap:3px}
+.cirow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}.cirow .mini.go{min-height:40px;padding:0 18px}
 .gtop{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .bohtbl tr.muted td{color:var(--muted)}.bohtbl tfoot th{background:var(--sea);border-top:2px solid var(--line)}.bohpool{font-size:1.1rem;margin:4px 0 8px}.bohform{display:grid;gap:6px;margin-bottom:10px;min-width:0}.bohlbl{font-weight:600}.bohin{display:flex;align-items:center;gap:6px;font-size:1.3rem}.bohin input{font-size:1.3rem;width:9em;max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}.bohtbl{font-size:.88rem}@media (max-width:520px){.bohtbl .adj{display:none}}[data-bohr]{min-width:0;max-width:100%;box-sizing:border-box}[data-bohr] .rmtop,[data-bohr] .rmbot{min-width:0;flex-wrap:wrap}[data-bohr] .bohr-name{flex:1;min-width:0;width:auto}[data-bohr] .pfield{min-width:0;flex:1}[data-bohr] .bohr-toast{width:100%;min-width:0;box-sizing:border-box}.bohtbl th,.bohtbl td{padding-left:6px;padding-right:6px;white-space:nowrap}.bohtbl td:first-child{white-space:normal}
 td.loc,th.loc{background:var(--bg);color:var(--muted)}th.loc{font-size:.8rem}
@@ -1806,19 +1807,29 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   }
 
   const phone=p=>{const d=String(p||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,''); return d.length===10?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:esc(p||'');};
+  // Event check-in (Rick, Dec 3 2026): owners and GMs tap Check In as guests arrive. Stored one doc per guest in
+  // eventcheckins/<event id>--<guest key>, so the hourly guest-list refresh never wipes it. Thank-you emails go to
+  // checked-in guests. Guest phones and emails come from ownerguestcontacts and show to owners only.
+  const ciOf=(e,x)=>(S.checkins||{})[e.id+'--'+x.k];
+  const ciTime=iso=>{ try{ return new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }catch(err){ return ''; } };
+  const ciRow=(e,x)=>{ const c=ciOf(e,x), busy=S.ciBusy===e.id+'--'+x.k;
+    return c? `<div class="cirow"><span class="pill ok">✓ Checked in</span><span class="note">${esc(ciTime(c.at))}${c.by?' · '+esc(c.by):''}</span><button type="button" class="linkbtn" data-ci="off" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" ${busy?'disabled':''}>Undo</button></div>`
+             : `<div class="cirow"><button type="button" class="mini go" data-ci="on" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" data-ci-name="${esc((x.first||'')+' '+(x.last||''))}" ${busy?'disabled':''}>Check In</button></div>`; };
+  const ciCount=(e,g)=>{ if(!S.full||!g.length) return ''; const n=g.filter(x=>x.k&&ciOf(e,x)).length; if(!n) return ''; const ppl=g.filter(x=>x.k&&ciOf(e,x)).reduce((a,x)=>a+(+x.party||1),0); return `<div class="note" style="text-align:right;color:var(--good)">${n} of ${g.length} checked in · ${ppl} guests</div>`; };
   function evCard(e,artHtml){
     const isRes = Array.isArray(e.guests) || e.booked!=null;
     if(!isRes) return `<div class="evline"><span class="etime">${esc(e.time||'')}</span><span><b>${esc(e.name)}</b>${e.detail?`<span class="note"> · ${esc(e.detail)}</span>`:''}</span><span class="tag t-${esc((e.category||'').toLowerCase().replace(/[^a-z]+/g,'-'))}">${esc(e.category||'')}</span></div>${guestTag(e)}`;
     const g=e.guests||[]; const booked = e.booked!=null ? e.booked : g.reduce((a,x)=>a+(+x.party||0),0);
     const pct=e.capacity? Math.min(booked/e.capacity*100,100):0; const paid=g.reduce((a,x)=>a+(+x.paid||0),0);
     return `<details class="card evt"${g.length?'':' data-empty'}><summary>${artHtml?`<div class="resrow">${artHtml}<div class="resdesc"><div class="what" style="font-weight:600">${esc(e.name)}</div><div class="note">${esc(e.time||'')}${e.time&&e.category?' · ':''}${esc(e.category||'')}</div>${e.detail?`<div class="rdet">${esc(e.detail)}</div>`:''}</div></div>`:''}<div class="top">${artHtml?`<div class="note glink">${g.length?'Guest list ›':(Array.isArray(e.guests)?'No guests yet':'')}</div>`:`<div><div class="what" style="font-weight:600">${esc(e.name)}</div><div class="note">${esc(e.time||'')}${e.time&&e.category?' · ':''}${esc(e.category||'')}</div></div>`}
-      <div class="cnt">${booked}<small> ${e.unit||'guests'}${e.capacity?' of '+e.capacity:''}</small>${Array.isArray(e.guests)?`<div class="note" style="text-align:right">${g.length} ${g.length===1?'party':'parties'}${paid?' · '+money(paid)+' prepaid':''}</div>`:''}</div></div>
+      <div class="cnt">${booked}<small> ${e.unit||'guests'}${e.capacity?' of '+e.capacity:''}</small>${Array.isArray(e.guests)?`<div class="note" style="text-align:right">${g.length} ${g.length===1?'party':'parties'}${paid?' · '+money(paid)+' prepaid':''}</div>${ciCount(e,g)}`:''}</div></div>
       ${e.capacity?`<div class="bar" role="img" aria-label="${booked} of ${e.capacity} booked"><i style="width:${pct}%"></i></div>`:''}
       ${e.detail&&!artHtml?`<div class="note">${esc(e.detail)}</div>`:''}</summary>
       ${guestTag(e)}
       ${g.length?`<ul class="guests">${g.slice().sort((a,b)=>String(a.last||'').localeCompare(String(b.last||''))).map(x=>`<li>
         <div class="gtop"><b>${esc(x.first)} ${esc(x.last)}</b><span class="pill ok">${+x.party||1} ${+x.party===1?'guest':'guests'}</span></div>
-        <div class="gmeta">${x.phone?`<span>${phone(x.phone)}</span>`:''}${x.email?`<span class="email">${esc(x.email)}</span>`:''}</div>
+        ${(()=>{ const ct=S.isOwner?(((S.gcontacts||{})[e.id]||{})[x.k]||{}):{}; const ph=S.isOwner?(x.phone||ct.phone):'', em=S.isOwner?(x.email||ct.email):''; return (ph||em)?`<div class="gmeta">${ph?`<span>${phone(ph)}</span>`:''}${em?`<span class="email">${esc(em)}</span>`:''}</div>`:''; })()}
+        ${x.k&&S.full?ciRow(e,x):''}
         <div class="gmeta">${x.table?`<span>Table ${esc(x.table)}</span>`:''}${x.paid?`<span>Paid ${money(x.paid)}</span>`:''}${x.booked?`<span>Booked ${esc(x.booked)}</span>`:''}${x.source?`<span>${esc(x.source)}</span>`:''}</div>
         ${x.notes?`<div class="gnote">${esc(x.notes)}</div>`:''}</li>`).join('')}</ul>`:`<div class="note" style="padding-top:6px">No one has registered yet.</div>`}
     </details>`;
@@ -2853,6 +2864,13 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
         const c={...cur,closed:true,cancelled:true,deleted:true,deletedAt:now,finished:false}; delete c.finishedAt; await db.doc(INV.pfx+'meta/current').set(c); I.exited=false; render(); }
       catch(x){ alertBox("Couldn't delete the count. Try again."); } return; }
     const cx=e.target.closest('[data-icancel]'); if(cx){ if(INV.st.cat.some(p=>INV.areas.some(([a])=>ival(p.id,a)!=null))&&!S.isOwner){ INV.st.confirmCancel=false; render(); return; } const v=cx.dataset.icancel; if(v==='ask'){ INV.st.confirmFinish=false; INV.st.confirmCancel=true; render(); } else if(v==='no'){ INV.st.confirmCancel=false; render(); } else { INV.st.confirmCancel=false; window.__db.doc(INV.pfx+'meta/current').set({...INV.st.cur,closed:true,cancelled:true,cancelledAt:new Date().toISOString()}).catch(()=>alertBox("Couldn't cancel the count. Try again.")); } return; }
+    const ci=e.target.closest('[data-ci]'); if(ci){ e.preventDefault(); const ev=ci.dataset.ciEv, k=ci.dataset.ciK, id=ev+'--'+k; if(S.ciBusy===id) return; S.ciBusy=id;
+      const ref=window.__db.collection('eventcheckins').doc(id); S.checkins=S.checkins||{}; const prev=S.checkins[id];
+      if(ci.dataset.ci==='on'){ S.checkins[id]={event:ev,k,name:ci.dataset.ciName||'',at:new Date().toISOString(),by:S.meName||''}; render();
+        ref.set(S.checkins[id]).catch(()=>{ if(prev) S.checkins[id]=prev; else delete S.checkins[id]; alert("Couldn't save the check-in. Try again."); }).finally(()=>{ S.ciBusy=null; render(); }); }
+      else { delete S.checkins[id]; render();
+        ref.delete().catch(()=>{ if(prev) S.checkins[id]=prev; alert("Couldn't undo the check-in. Try again."); }).finally(()=>{ S.ciBusy=null; render(); }); }
+      return; }
     const ga=e.target.closest('[data-ga]'); if(ga){ e.preventDefault(); const id=ga.dataset.gaId, mode=ga.dataset.ga; const ev=(S.events||[]).find(x=>x.id===id); if(!ev||guestMode(ev)===mode&&ev.guestApp) return; const prev=ev.guestApp; ev.guestApp=mode; S.gaBusy=id; render();
       try{ const { error } = await window.__sb.rpc('event_guest_app', { p_id: id, p_mode: mode }); if(error) throw error; }catch(x){ ev.guestApp=prev; alertBox("Couldn't change where this event shows. Only owners and managers can."); }
       S.gaBusy=null; render(); return; }
@@ -2916,6 +2934,8 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     db.collection('tipbags').onSnapshot(s=>{ S.bags = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
   db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{});
   db.collection('events').onSnapshot(s=>{ S.events = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
+  db.collection('eventcheckins').onSnapshot(s=>{ S.checkins={}; s.docs.forEach(d=>S.checkins[d.id]=d.data()); if(S.panel==='reservations') render(); }, ()=>{});
+  if(S.isOwner) db.collection('ownerguestcontacts').onSnapshot(s=>{ S.gcontacts={}; s.docs.forEach(d=>S.gcontacts[d.id]=d.data().guests||{}); if(S.panel==='reservations') render(); }, ()=>{});
   }
   const subInv=C=>{
   db.collection(C.pfx+'orderreq').onSnapshot(s=>{ C.st.reqs=s.docs.map(d=>d.data()); if(S.panel==='inventory'&&S.invKind===C.key&&C.st.view==='order') render(); },()=>{});
