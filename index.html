@@ -1902,7 +1902,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const ed=S.full&&S.evEdit?evEditor():'';
     const V=S.evView||'list';
     const views=`<div class="seg evviews" role="group" aria-label="Events view">${[['list','List'],['week','Week'],['month','Month']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" aria-pressed="${V===k}" data-evview="${k}">${l}</button>`).join('')}</div>`;
-    if(V!=='list') return `<div><h1>Events</h1><div class="sub">${V==='week'?'Week view':'Month view'}${S.full?' · tap a day to add an event':''}</div></div>${views}${add}${ed}${evCalendar(V)}`;
+    if(V!=='list') return `<div><h1>Events</h1><div class="sub">${V==='week'?'Week view':'Month view'}${S.full?' · tap a day to add an event':' · tap an event to see it'}</div></div>${views}${add}${ed}${S.full?'':evShowCard()}${evCalendar(V)}`;
     const head=`<div><h1>Events</h1><div class="sub">${isPast?'History':W==='all'?'Everything booked ahead':'Next 31 days'} · ${list.length} events${bandSpend(list)}</div></div>${views}`;
     if(!list.length) return `${head}${bar}${add}${ed}<div class="empty">${isPast?'Past events will collect here.':'No events in this range.'}</div>`;
     return `${head}${bar}${add}${ed}`
@@ -1913,7 +1913,11 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const monOf=d=>{ const x=new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }; // weeks run Mon–Sun, left to right (Rick, Dec 7 2026)
   const evOn=iso=>(S.events||[]).filter(e=>e.date===iso).sort((a,b)=>String(a.sort||'').localeCompare(String(b.sort||'')));
   const evChip=(e,short)=>{ const cls=isRes(e)?' res':(guestMode(e)==='internal'?' int':''); const t=/^\d{2}:\d{2}$/.test(e.sort||'')?t12(e.sort,true)+' ':''; const lbl=`${t}${e.name||''}`, txt=short?(e.name||''):lbl;
-    return S.full?`<button type="button" class="evchip${cls}" data-evedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<span class="evchip${cls}" title="${esc(lbl)}">${esc(txt)}</span>`; };
+    return S.full?`<button type="button" class="evchip${cls}" data-evedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<button type="button" class="evchip${cls}" data-evshow="${esc(e.id)}" title="${esc(lbl)}" aria-label="Open ${esc(lbl)}">${esc(txt)}</button>`; };
+  // Read-only logins (Employee, Inventory) tap an event in Week/Month to open the same card the List view shows.
+  const evArt=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`;
+  function evShowCard(){ const e=(S.events||[]).find(x=>x.id===S.evShow); if(!e) return '';
+    return `<section class="daygroup" id="evshow"><div class="dhead" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(longDay(e.date))}</span><button type="button" class="mini" data-evshow="">Close</button></div>${isRes(e)?evCard({...e},evArt(e)):evTile(e)}</section>`; }
   function evCalendar(V){
     const today=isoOf(new Date()), a=new Date((S.evAnchor||today)+'T12:00:00');
     const dayBox=(d,inMonth,max)=>{ const iso=isoOf(d), l=evOn(iso), shown=max?l.slice(0,max):l;
@@ -1926,7 +1930,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const cells=[]; for(let d=new Date(start); d<=last||cells.length%7; d.setDate(d.getDate()+1)) cells.push(new Date(d));
     return `<div class="calnav"><button type="button" class="mini" data-evnav="-1" aria-label="Previous month">‹</button><b>${esc(first.toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</b><button type="button" class="mini" data-evnav="1" aria-label="Next month">›</button><button type="button" class="mini" data-evnav="0">Today</button></div>
       <div class="calmonth">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="caldow">${x}</div>`).join('')}${cells.map(d=>dayBox(d,d.getMonth()===first.getMonth(),3)).join('')}</div>
-      <div class="note" style="margin-top:6px">Orange = takes reservations · gray = Catch HQ only${S.full?' · tap an event to edit it':''}</div>`;
+      <div class="note" style="margin-top:6px">Orange = takes reservations · gray = Catch HQ only${S.full?' · tap an event to edit it':' · tap an event to open it'}</div>`;
   }
   // ---- Events admin (Rick, Dec 7 2026): events are added and edited here instead of 7shifts. Owners & GMs (S.full). ----
   // Each event is one 'events' doc. The id is set once (prefix-date) and never changes, so band costs, guest lists and
@@ -2896,6 +2900,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const evE=e.target.closest('[data-evedit]'); if(evE){ if(!S.full) return; S.evEdit=evE.dataset.evedit||null; S.evDraft=null; S.evNote=''; S.evDel=false; S.evMsg=''; if(S.evEdit&&S.panel!=='events'){ location.hash='events'; } render(); if(S.evEdit) setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
     const evv=e.target.closest('[data-evview]'); if(evv){ S.evView=evv.dataset.evview; try{localStorage.setItem('hq.evview',S.evView);}catch(x){} render(); return; }
     const evn=e.target.closest('[data-evnav]'); if(evn){ const k=+evn.dataset.evnav, a=new Date((S.evAnchor||isoOf(new Date()))+'T12:00:00'); if(k===0) S.evAnchor=isoOf(new Date()); else { if((S.evView||'list')==='week') a.setDate(a.getDate()+7*k); else { a.setDate(1); a.setMonth(a.getMonth()+k); } S.evAnchor=isoOf(a); } render(); return; }
+    const evsh=e.target.closest('[data-evshow]'); if(evsh){ S.evShow=evsh.dataset.evshow||null; render(); if(S.evShow) setTimeout(()=>{const b=document.getElementById('evshow'); b&&b.scrollIntoView({block:'start',behavior:'smooth'});},40); return; }
     const evdr=e.target.closest('[data-evdir]'); if(evdr){ S.evWeekDir=evdr.dataset.evdir; try{localStorage.setItem('hq.evweekdir',S.evWeekDir);}catch(x){} render(); return; }
     const evw=e.target.closest('[data-evweek]'); if(evw){ S.evView='week'; S.evAnchor=evw.dataset.evweek; render(); return; }
     const evdy=e.target.closest('[data-evday]'); if(evdy){ if(!S.full) return; S.evEdit='new'; S.evDraft={date:evdy.dataset.evday}; S.evNote=''; S.evDel=false; S.evMsg=''; render(); setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'}); const n=document.getElementById('ev-name'); n&&n.focus({preventScroll:true});},40); return; }
