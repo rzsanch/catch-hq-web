@@ -1894,7 +1894,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const W=S.evWhen, isPast=W==='past';
     const list=isPast? past().filter(e=>!isRes(e)) : upcoming().filter(e=>(W==='all'||!isRes(e)) && (W==='all'||new Date(e.date+'T12:00')<=end));
     const bar=pillbar(S.full?['Next 31 days','All upcoming','Past events']:['Next 31 days','Past events'],'data-ev',isPast?(S.full?2:1):(W==='all'?1:0));
-    const add=S.full&&!S.evEdit?`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-evedit="new">+ Add event</button></div>`:'';
+    const add=(S.evNote?`<div class="card note" role="status" style="color:var(--good)">${esc(S.evNote)}</div>`:'')+(S.full&&!S.evEdit?`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-evedit="new">+ Add event</button></div>`:'');
     const ed=S.full&&S.evEdit?evEditor():'';
     const V=S.evView||'list';
     const views=`<div class="seg evviews" role="group" aria-label="Events view">${[['list','List'],['week','Week'],['month','Month']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" aria-pressed="${V===k}" data-evview="${k}">${l}</button>`).join('')}</div>`;
@@ -1933,6 +1933,25 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const t12=(hm,withAp)=>{ if(!/^\d{1,2}:\d{2}$/.test(hm||'')) return ''; let [h,m]=hm.split(':').map(Number); const ap=h>=12?'PM':'AM'; h=h%12||12; return `${h}${m?':'+String(m).padStart(2,'0'):''}${withAp?' '+ap:''}`; };
   const evTimeText=(a,b)=>{ if(!a) return ''; if(!b) return t12(a,true); const apA=+a.split(':')[0]>=12, apB=+b.split(':')[0]>=12; return `${t12(a,apA!==apB)}–${t12(b,true)}`; };
   const evEndOf=e=>{ const m=/[–-]\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i.exec(e.time||''); if(!m) return ''; let h=+m[1]%12; if(/pm/i.test(m[3])) h+=12; return `${String(h).padStart(2,'0')}:${m[2]||'00'}`; };
+  // Repeating events (Rick, Dec 7 2026): a new event can repeat weekly or monthly ("1st Saturday", "last Friday"), up to
+  // 100 dates. Each date is saved as its own event (own id, band cost, guest list) sharing a seriesId, so one night can be
+  // changed alone or together with every later night in the series. Dates that already have an event of the same type are skipped.
+  const ORD=['1st','2nd','3rd','4th','5th'], DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const repParts=iso=>{ const d=new Date(iso+'T12:00:00'); const dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(); return {dow:d.getDay(),nth:Math.ceil(d.getDate()/7),last:d.getDate()+7>dim}; };
+  const repOptions=(iso,cur)=>{ const ok=/^\d{4}-\d{2}-\d{2}$/.test(iso||''); const p=ok?repParts(iso):null; const o=[['none','Does not repeat']];
+    if(p){ o.push(['weekly',`Every week on ${DOW[p.dow]}`]); if(p.nth<=4) o.push(['monthly',`Monthly on the ${ORD[p.nth-1]} ${DOW[p.dow]}`]); if(p.last) o.push(['last',`Monthly on the last ${DOW[p.dow]}`]); }
+    else o.push(['monthly','Monthly (pick a date first)']);
+    return o.map(([k,l])=>`<option value="${k}"${k===(cur||'none')?' selected':''}>${esc(l)}</option>`).join(''); };
+  function repDates(iso,rule,until){ const out=[], p=repParts(iso), end=new Date(until+'T12:00:00'); let d=new Date(iso+'T12:00:00');
+    if(rule==='weekly'){ while(d<=end&&out.length<100){ out.push(isoOf(d)); d.setDate(d.getDate()+7); } return out; }
+    let y=d.getFullYear(), m=d.getMonth();
+    while(out.length<100){ let day;
+      if(rule==='last'){ const L=new Date(y,m+1,0,12); day=new Date(L); day.setDate(L.getDate()-((L.getDay()-p.dow+7)%7)); }
+      else { const F=new Date(y,m,1,12); day=new Date(F); day.setDate(1+((p.dow-F.getDay()+7)%7)+(p.nth-1)*7); if(day.getMonth()!==m) day=null; }
+      if(day){ if(day>end) break; if(isoOf(day)>=iso) out.push(isoOf(day)); }
+      m++; if(m>11){ m=0; y++; } if(y>end.getFullYear()+1) break; }
+    return out; }
+  const repEndDefault=iso=>{ const d=new Date((iso||isoOf(new Date()))+'T12:00:00'); return `${d.getFullYear()}-12-31`; };
   function evEditor(){
     const id=S.evEdit, cur=id==='new'?{}:((S.events||[]).find(x=>x.id===id)||{}), d={...cur,...(S.evDraft||{})};
     const start=d.start??(/^\d{2}:\d{2}$/.test(d.sort||'')?d.sort:''), stop=d.stop??evEndOf(d);
@@ -1942,6 +1961,10 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       <label for="ev-name">Event name<input id="ev-name" required value="${esc(d.name||'')}" placeholder="e.g. The Sea Hunters"></label>
       <div class="rfrow"><label for="ev-date" style="flex:1">Date<input id="ev-date" type="date" required value="${esc(d.date||'')}"></label>
         <label for="ev-cat" style="flex:1">Type<select id="ev-cat">${EVCATS.map(c=>`<option${c===(d.category||'Live music')?' selected':''}>${esc(c)}</option>`).join('')}${d.category&&!EVCATS.includes(d.category)?`<option selected>${esc(d.category)}</option>`:''}</select></label></div>
+      ${id==='new'?`<div class="rfrow"><label for="ev-rep" style="flex:2">Repeats<select id="ev-rep">${repOptions(d.date,d.repeat)}</select></label>
+        <label for="ev-until" style="flex:1">Until<input id="ev-until" type="date" value="${esc(d.until||repEndDefault(d.date))}"></label></div>
+        <div class="note">Repeating events are added as separate nights (up to 100), so you can still change or cancel one night on its own. Nights that already have an event of the same type are skipped.</div>`
+       :(cur.seriesId?`<label class="chk" for="ev-series"><input type="checkbox" id="ev-series"${d.series?' checked':''}> Also apply these changes to every later night in this series (${(S.events||[]).filter(x=>x.seriesId===cur.seriesId&&x.date>=cur.date).length} nights${cur.seriesRule?', '+esc(cur.seriesRule):''})</label>`:'')}
       <div class="rfrow"><label for="ev-start" style="flex:1">Starts<input id="ev-start" type="time" value="${esc(start)}"></label>
         <label for="ev-stop" style="flex:1">Ends (optional)<input id="ev-stop" type="time" value="${esc(stop)}"></label></div>
       <label for="ev-detail">Details guests see<textarea id="ev-detail" rows="2" placeholder="e.g. Classic rock · no cover">${esc(d.detail||'')}</textarea></label>
@@ -1952,12 +1975,12 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       <label for="ev-cap">Seats available (optional)<input id="ev-cap" inputmode="numeric" value="${esc(d.capacity??'')}" placeholder="e.g. 96"></label>
       <label for="ev-ga">Shows in<select id="ev-ga"><option value="both"${mode==='both'?' selected':''}>Catch HQ + guest app</option><option value="internal"${mode==='internal'?' selected':''}>Catch HQ only</option></select></label>
       ${S.evMsg?`<div class="note" role="status" style="color:var(--warn)">${esc(S.evMsg)}</div>`:''}
-      <div class="bagbtns"><button type="submit" class="btn">${id==='new'?'Add event':'Save'}</button><button type="button" class="btn ghost" data-evedit="">Cancel</button>${id!=='new'?(S.evDel?`<span class="cancelwarn"><b>Delete this event?</b> <button type="button" class="mini danger" data-evdel="yes">Yes, delete</button> <button type="button" class="mini" data-evdel="no">Keep</button></span>`:`<button type="button" class="mini cancelbtn" data-evdel="ask">Delete</button>`):''}</div>
+      <div class="bagbtns"><button type="submit" class="btn">${id==='new'?'Add event':'Save'}</button><button type="button" class="btn ghost" data-evedit="">Cancel</button>${id!=='new'?(S.evDel?`<span class="cancelwarn"><b>Delete ${cur.seriesId?'which nights':'this event'}?</b> <button type="button" class="mini danger" data-evdel="yes">${cur.seriesId?'Just this night':'Yes, delete'}</button>${cur.seriesId?` <button type="button" class="mini danger" data-evdel="series">This and every later night</button>`:''} <button type="button" class="mini" data-evdel="no">Keep</button></span>`:`<button type="button" class="mini cancelbtn" data-evdel="ask">Delete</button>`):''}</div>
       ${cur.updatedBy?`<div class="note">Last changed by ${esc(cur.updatedBy)}${cur.updatedAt?' · '+new Date(cur.updatedAt).toLocaleDateString('en-US',{month:'numeric',day:'numeric'}):''}</div>`:''}
     </form></section>`;
   }
   function readEvForm(){ const f=document.querySelector('[data-evform]'); if(!f) return {}; const v=i=>(f.querySelector('#'+i)||{value:''}).value.trim();
-    return {name:v('ev-name'),date:v('ev-date'),category:v('ev-cat'),start:v('ev-start'),stop:v('ev-stop'),detail:v('ev-detail'),staffNote:v('ev-note'),img:v('ev-img'),ticketUrl:v('ev-link'),takesRes:!!(f.querySelector('#ev-res')||{}).checked,capacity:v('ev-cap'),guestApp:v('ev-ga')}; }
+    return {name:v('ev-name'),date:v('ev-date'),category:v('ev-cat'),start:v('ev-start'),stop:v('ev-stop'),detail:v('ev-detail'),staffNote:v('ev-note'),img:v('ev-img'),ticketUrl:v('ev-link'),takesRes:!!(f.querySelector('#ev-res')||{}).checked,capacity:v('ev-cap'),guestApp:v('ev-ga'),repeat:v('ev-rep')||'none',until:v('ev-until'),series:!!(f.querySelector('#ev-series')||{}).checked}; }
   async function saveEvent(){
     const f=readEvForm(); S.evDraft=f; S.evMsg='';
     if(!f.name||!/^\d{4}-\d{2}-\d{2}$/.test(f.date)){ S.evMsg='Add a name and a date.'; render(); return; }
@@ -1965,6 +1988,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     for(const [k,l] of [['img','artwork'],['ticketUrl','sign-up']]) if(f[k]&&!/^https:\/\/\S+$/i.test(f[k])&&!/^thumbs\/\S+$/.test(f[k])){ S.evMsg=`The ${l} link must start with https://`; render(); return; }
     const cap=f.capacity===''?null:Math.round(+f.capacity); if(f.capacity!==''&&!(cap>0)){ S.evMsg='Seats must be a whole number, or leave it empty.'; render(); return; }
     const db=window.__db, now=new Date().toISOString(), who=S.meName||'';
+    if(S.evEdit==='new'&&f.repeat&&f.repeat!=='none') return saveSeries(f,cap);
     let id=S.evEdit, cur={};
     if(id==='new'){ const base=`${EVPFX[f.category]||'special'}-${f.date}`; id=base; let n=2; while((S.events||[]).some(x=>x.id===id)) id=`${base}-${n++}`; }
     else cur=(S.events||[]).find(x=>x.id===id)||{};
@@ -1976,9 +2000,35 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     if(cap) doc.capacity=cap; else delete doc.capacity;
     if(f.guestApp!==(cur.guestApp||'')) { doc.guestApp=f.guestApp; doc.guestAppAt=now; doc.guestAppBy=who; }
     if(id!==S.evEdit) { doc.createdBy=who; doc.createdAt=now; doc.source='hq'; }
-    try{ await db.collection('events').doc(id).set(doc); S.evEdit=null; S.evDraft=null; S.evDel=false; S.evMsg=''; render(); }
+    try{ await db.collection('events').doc(id).set(doc);
+      let extra=0; if(cur.seriesId&&f.series){ const later=(S.events||[]).filter(x=>x.seriesId===cur.seriesId&&x.date>cur.date&&x.id!==id);
+        for(const x of later){ const o={...x}; delete o.id; for(const k of ['name','category','detail','sort','time','staffNote','img','ticketUrl','capacity','guestApp','guestAppAt','guestAppBy']){ if(doc[k]!==undefined) o[k]=doc[k]; else delete o[k]; } o.updatedBy=who; o.updatedAt=now; await db.collection('events').doc(x.id).set(o); extra++; } }
+      S.evNote=extra?`Saved, and updated ${extra} later night${extra===1?'':'s'} in the series.`:''; S.evEdit=null; S.evDraft=null; S.evDel=false; S.evMsg=''; render(); }
     catch(x){ S.evMsg="Couldn't save. Check your connection, or ask Rick for access."; render(); }
   }
+  async function saveSeries(f,cap){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(f.until||'')||f.until<f.date){ S.evMsg='Pick an Until date on or after the first date.'; render(); return; }
+    const dates=repDates(f.date,f.repeat,f.until); if(!dates.length){ S.evMsg='No dates match that pattern before the Until date.'; render(); return; }
+    const p=repParts(f.date), rule=f.repeat==='weekly'?`every ${DOW[p.dow]}`:f.repeat==='last'?`last ${DOW[p.dow]} monthly`:`${ORD[p.nth-1]} ${DOW[p.dow]} monthly`;
+    const db=window.__db, now=new Date().toISOString(), who=S.meName||'', pfx=EVPFX[f.category]||'special', sid=`${pfx}-${f.date}-s${Date.now().toString(36)}`;
+    const taken=new Set((S.events||[]).filter(x=>(x.category||'')===f.category).map(x=>x.date)); const skipped=[], made=[];
+    for(const dt of dates){ if(taken.has(dt)){ skipped.push(dt); continue; }
+      let id=`${pfx}-${dt}`, n=2; while((S.events||[]).some(x=>x.id===id)||made.includes(id)) id=`${pfx}-${dt}-${n++}`;
+      const doc={name:f.name,date:dt,category:f.category,detail:f.detail,seriesId:sid,seriesRule:rule,source:'hq',createdBy:who,createdAt:now,updatedBy:who,updatedAt:now};
+      if(f.start){ doc.sort=f.start; doc.time=evTimeText(f.start,f.stop); }
+      for(const k of ['staffNote','img','ticketUrl']) if(f[k]) doc[k]=f[k];
+      if(f.takesRes){ doc.booked=null; doc.unit='guests'; } if(cap) doc.capacity=cap;
+      doc.guestApp=f.guestApp; doc.guestAppAt=now; doc.guestAppBy=who;
+      try{ await db.collection('events').doc(id).set(doc); made.push(id); }catch(x){ S.evMsg=`Saved ${made.length} of ${dates.length} nights, then lost the connection. Check the calendar and add the rest.`; render(); return; } }
+    const fmt=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    S.evNote=`Added ${made.length} night${made.length===1?'':'s'} of ${f.name} (${rule}, through ${fmt(f.until)}).`+(skipped.length?` Skipped ${skipped.length} that already had a ${f.category} event: ${skipped.map(fmt).join(', ')}.`:'');
+    S.evEdit=null; S.evDraft=null; S.evMsg=''; render(); }
+  async function deleteSeries(){ const cur=(S.events||[]).find(x=>x.id===S.evEdit); if(!cur||!cur.seriesId) return;
+    const list=(S.events||[]).filter(x=>x.seriesId===cur.seriesId&&x.date>=cur.date), keep=list.filter(x=>Array.isArray(x.guests)&&x.guests.length), go=list.filter(x=>!keep.includes(x));
+    const db=window.__db, now=new Date().toISOString(); let n=0;
+    try{ for(const x of go){ const {id,...rest}=x; await db.collection('eventsarchive').doc(`${id}--${Date.now().toString(36)}`).set({...rest,archivedAt:now,archivedBy:S.meName||''}); await db.collection('events').doc(id).delete(); n++; } }
+    catch(x){ S.evMsg=`Deleted ${n} nights, then lost the connection. Try again.`; S.evDel=false; render(); return; }
+    S.evNote=`Deleted ${n} night${n===1?'':'s'} of ${cur.name}.`+(keep.length?` Kept ${keep.length} that have a guest list.`:''); S.evEdit=null; S.evDraft=null; S.evDel=false; render(); }
   async function deleteEvent(){ const id=S.evEdit; if(!id||id==='new') return; const ev=(S.events||[]).find(x=>x.id===id)||{};
     if(Array.isArray(ev.guests)&&ev.guests.length){ S.evDel=false; S.evMsg='This event has a guest list, so it can\'t be deleted here. Clear the guests first or ask Rick.'; render(); return; }
     try{ await window.__db.collection('eventsarchive').doc(`${id}--${Date.now().toString(36)}`).set({...ev,id:undefined,archivedAt:new Date().toISOString(),archivedBy:S.meName||''}); await window.__db.collection('events').doc(id).delete(); S.evEdit=null; S.evDraft=null; S.evDel=false; S.evMsg=''; render(); }
@@ -2772,6 +2822,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     doc.complete = !!(prev&&prev.complete) || done; if(done){ doc.completedBy=doc.updatedBy; doc.completedAt=doc.updatedAt; } else if(prev&&prev.completedBy){ doc.completedBy=prev.completedBy; doc.completedAt=prev.completedAt; }
     if(done && !d.pours.length){ alertBox('Add at least one product before marking the recipe complete.'); return; }
     try{ await window.__db.collection('invrecipes').doc(id).set(doc); if(doc.complete) await sendMenuReq('bar',id,doc,t,prev&&prev.name); S.rec.edit=null; S.rec.draft=null; render(); }catch(x){ alertBox("Couldn't save that recipe. Check your connection."); } });
+  document.addEventListener('change',e=>{ if(e.target&&e.target.id==='ev-date'){ const r=document.getElementById('ev-rep'), u=document.getElementById('ev-until'); if(r){ const was=r.value; r.innerHTML=repOptions(e.target.value,was); if(![...r.options].some(o=>o.value===was)) r.value='none'; } if(u&&e.target.value&&(!u.value||u.value<e.target.value)) u.value=repEndDefault(e.target.value); return; } });
   document.addEventListener('change',e=>{ if(e.target&&e.target.id==='rc-hh'){ const bx=document.getElementById('rc-hhbox'); if(bx) bx.hidden=!e.target.checked; if(S.rf) S.rf.hh=e.target.checked; return; } if(e.target&&e.target.id==='pe-type'){ const l=document.getElementById('pe-newtype-l'); if(l) l.hidden=e.target.value!=='__new'; } });
   document.addEventListener('submit',async e=>{ const pf=e.target.closest('[data-peditform]'); if(!pf) return; e.preventDefault(); const val=id=>(document.getElementById(id)||{value:''}).value.trim();
     const n=val('pe-name'); if(!n) return; let g=val('pe-type'); if(g==='__new') g=val('pe-newtype'); if(!g){ document.getElementById('pemsg').textContent='Pick a type or name the new one.'; return; }
@@ -2837,13 +2888,13 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   function alertBox(t){ const m=document.getElementById('bagmsg'); if(m) m.textContent=t; }
   document.addEventListener('click',async e=>{const t=e.target.closest('[data-img]'); if(t){e.preventDefault();const lb=document.getElementById('lb'); lb.querySelector('img').src=t.dataset.img; lb.hidden=false; return;} if(e.target.closest('#lb')){document.getElementById('lb').hidden=true; return;}const b=e.target.closest('[data-wk]'); if(b){S.wk=+b.dataset.wk; render(); return;}
     const ev=e.target.closest('[data-ev]'); if(ev){const k=ev.dataset.ev; S.evWhen=S.full?(k==='2'?'past':k==='1'?'all':'up'):(k==='1'?'past':'up'); render(); return;}
-    const evE=e.target.closest('[data-evedit]'); if(evE){ if(!S.full) return; S.evEdit=evE.dataset.evedit||null; S.evDraft=null; S.evDel=false; S.evMsg=''; if(S.evEdit&&S.panel!=='events'){ location.hash='events'; } render(); if(S.evEdit) setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
+    const evE=e.target.closest('[data-evedit]'); if(evE){ if(!S.full) return; S.evEdit=evE.dataset.evedit||null; S.evDraft=null; S.evNote=''; S.evDel=false; S.evMsg=''; if(S.evEdit&&S.panel!=='events'){ location.hash='events'; } render(); if(S.evEdit) setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
     const evv=e.target.closest('[data-evview]'); if(evv){ S.evView=evv.dataset.evview; try{localStorage.setItem('hq.evview',S.evView);}catch(x){} render(); return; }
     const evn=e.target.closest('[data-evnav]'); if(evn){ const k=+evn.dataset.evnav, a=new Date((S.evAnchor||isoOf(new Date()))+'T12:00:00'); if(k===0) S.evAnchor=isoOf(new Date()); else { if((S.evView||'list')==='week') a.setDate(a.getDate()+7*k); else { a.setDate(1); a.setMonth(a.getMonth()+k); } S.evAnchor=isoOf(a); } render(); return; }
     const evdr=e.target.closest('[data-evdir]'); if(evdr){ S.evWeekDir=evdr.dataset.evdir; try{localStorage.setItem('hq.evweekdir',S.evWeekDir);}catch(x){} render(); return; }
     const evw=e.target.closest('[data-evweek]'); if(evw){ S.evView='week'; S.evAnchor=evw.dataset.evweek; render(); return; }
-    const evdy=e.target.closest('[data-evday]'); if(evdy){ if(!S.full) return; S.evEdit='new'; S.evDraft={date:evdy.dataset.evday}; S.evDel=false; S.evMsg=''; render(); setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'}); const n=document.getElementById('ev-name'); n&&n.focus({preventScroll:true});},40); return; }
-    const evd=e.target.closest('[data-evdel]'); if(evd){ if(!S.full) return; const v=evd.dataset.evdel; if(v==='yes'){ deleteEvent(); } else { S.evDel=v==='ask'; render(); } return; }
+    const evdy=e.target.closest('[data-evday]'); if(evdy){ if(!S.full) return; S.evEdit='new'; S.evDraft={date:evdy.dataset.evday}; S.evNote=''; S.evDel=false; S.evMsg=''; render(); setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'}); const n=document.getElementById('ev-name'); n&&n.focus({preventScroll:true});},40); return; }
+    const evd=e.target.closest('[data-evdel]'); if(evd){ if(!S.full) return; const v=evd.dataset.evdel; if(v==='yes'){ deleteEvent(); } else if(v==='series'){ deleteSeries(); } else { S.evDel=v==='ask'; render(); } return; }
     const rs=e.target.closest('[data-res]'); if(rs){S.resWhen=rs.dataset.res==='1'?'past':'up'; render(); return;}
     const pw=e.target.closest('[data-pw]'); if(pw){S.pw=+pw.dataset.pw; render(); return;}
     const dok=e.target.closest('[data-dcok]'); if(dok){saveDc(dok.dataset.dcok, dok.dataset.drawer, dok.dataset.kind, +dok.dataset.exp, +dok.dataset.exp); return;}
