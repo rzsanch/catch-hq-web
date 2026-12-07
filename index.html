@@ -865,6 +865,28 @@ nav.tabs a{font-size:.6rem}
 .seg button{font:inherit;font-size:.85rem;font-weight:600;border:0;background:var(--surface);color:var(--teal);padding:7px 14px;cursor:pointer}
 .seg button.on{background:var(--teal);color:var(--teal-ink)}
 .seg{flex-wrap:wrap}
+.evviews{margin:2px 0 8px}
+.calnav{display:flex;align-items:center;gap:8px;margin:4px 0 10px;flex-wrap:wrap}
+.calnav b{font-size:1rem;min-width:9em;text-align:center}
+.calweek{display:grid;gap:8px}
+.calday{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:52px;display:grid;gap:5px;align-content:start}
+.calday[data-evday]{cursor:pointer}
+.calday.today{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+.calday.other{opacity:.55}
+.calhd{font-size:.8rem;font-weight:700;color:var(--muted)}
+.calday.today .calhd{color:var(--teal)}
+.evchip{display:block;width:100%;text-align:left;font:inherit;font-size:.8rem;line-height:1.25;border:0;border-left:3px solid var(--teal);background:var(--sea);color:var(--ink);border-radius:6px;padding:4px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+span.evchip{cursor:default}
+.evchip.res{border-left-color:var(--warn);background:var(--warn-bg)}
+.evchip.int{border-left-color:var(--muted);background:var(--zebra)}
+.caladd{font-size:.75rem;color:var(--teal);font-weight:600}
+.calmonth{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.calmonth .calday{min-height:84px;padding:5px;gap:3px;border-radius:8px}
+.calmonth .evchip{font-size:.7rem;padding:2px 4px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.calmonth .calhd{font-size:.75rem}
+.caldow{font-size:.72rem;font-weight:700;color:var(--muted);text-align:center;padding-bottom:2px}
+.calmore{font:inherit;font-size:.7rem;border:0;background:none;color:var(--teal);padding:0;text-align:left;cursor:pointer}
+@media (max-width:520px){.calmonth .calday{min-height:64px;padding:3px}.calmonth .evchip{font-size:.62rem;padding:1px 3px;border-left-width:2px}}
 .badge{display:inline-block;font-size:.72rem;background:var(--warn);color:#fff;border-radius:99px;padding:0 6px;margin-left:2px}
 .dcrow{align-items:center}
 .dcright{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
@@ -1155,7 +1177,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const money = (n, c=2) => n==null||isNaN(n) ? '–' : '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
   const PANELS = ['glance','drawers','tipouts','discounts','promos','events','reservations','inventory','clockins','club','costs','settings','admin'];
   const DAILY = ['glance','drawers','tipouts','discounts'];
-  const S = { boh:{wk:null,draft:{},editing:false,roster:null,rosterOpen:false}, ta:{wk:null,saving:{}}, tipAudit:null, cost:{area:'food',tab:'sum',vendor:'',q:'',open:null,month:'',subbed:false}, fcinv:null, weekly:null, msales:null, fcUnits:null, mg:{tab:'drinks',q:'',open:null,sort:'sold',editU:null}, wk2:{id:null,tab:0}, binv:null, bmonths:null, bprod:null, fmonths:null, fnotes:null, bohTips:{}, bohHours:{}, bohRoster:null, bohReq:null, rep:{on:false,tab:'value'}, mq:{on:false,tab:'pending',f:'all',q:''}, rec:{on:false,kind:'bar',tab:'drinks',q:'',edit:null,draft:null,mods:null,confirmDel:false}, frec:{tab:'plate',q:'',edit:null,draft:null,confirmDel:false}, recipes:{}, recMods:[], frecipes:{}, tmenu:[], topts:[], menureqs:[], invKind:'bar', inv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'bar',q:'',all:false}, finv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'freezer',q:'',all:false}, dcounts:[], bags:[], editing:null, dayDocs:{}, tipView:'day', tipWk:0, days:[], idx:0, day:null, promos:null, pweeks:[], pw:0, evWhen:'up', resWhen:'up', other:null, events:[], clock:[], wk:0, panel:'glance', ok:false };
+  const S = { boh:{wk:null,draft:{},editing:false,roster:null,rosterOpen:false}, ta:{wk:null,saving:{}}, tipAudit:null, cost:{area:'food',tab:'sum',vendor:'',q:'',open:null,month:'',subbed:false}, fcinv:null, weekly:null, msales:null, fcUnits:null, mg:{tab:'drinks',q:'',open:null,sort:'sold',editU:null}, wk2:{id:null,tab:0}, binv:null, bmonths:null, bprod:null, fmonths:null, fnotes:null, bohTips:{}, bohHours:{}, bohRoster:null, bohReq:null, rep:{on:false,tab:'value'}, mq:{on:false,tab:'pending',f:'all',q:''}, rec:{on:false,kind:'bar',tab:'drinks',q:'',edit:null,draft:null,mods:null,confirmDel:false}, frec:{tab:'plate',q:'',edit:null,draft:null,confirmDel:false}, recipes:{}, recMods:[], frecipes:{}, tmenu:[], topts:[], menureqs:[], invKind:'bar', inv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'bar',q:'',all:false}, finv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'freezer',q:'',all:false}, dcounts:[], bags:[], editing:null, dayDocs:{}, tipView:'day', tipWk:0, days:[], idx:0, day:null, promos:null, pweeks:[], pw:0, evWhen:'up', evView:(()=>{try{return localStorage.getItem('hq.evview')||'list';}catch(e){return 'list';}})(), resWhen:'up', other:null, events:[], clock:[], wk:0, panel:'glance', ok:false };
 
   function fmtDay(iso){ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}); }
   function longDay(iso){ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}); }
@@ -1867,10 +1889,33 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const bar=pillbar(S.full?['Next 31 days','All upcoming','Past events']:['Next 31 days','Past events'],'data-ev',isPast?(S.full?2:1):(W==='all'?1:0));
     const add=S.full&&!S.evEdit?`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-evedit="new">+ Add event</button></div>`:'';
     const ed=S.full&&S.evEdit?evEditor():'';
-    const head=`<div><h1>Events</h1><div class="sub">${isPast?'History':W==='all'?'Everything booked ahead':'Next 31 days'} · ${list.length} events${bandSpend(list)}</div></div>`;
+    const V=S.evView||'list';
+    const views=`<div class="seg evviews" role="group" aria-label="Events view">${[['list','List'],['week','Week'],['month','Month']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" aria-pressed="${V===k}" data-evview="${k}">${l}</button>`).join('')}</div>`;
+    if(V!=='list') return `<div><h1>Events</h1><div class="sub">${V==='week'?'Week view':'Month view'}${S.full?' · tap a day to add an event':''}</div></div>${views}${add}${ed}${evCalendar(V)}`;
+    const head=`<div><h1>Events</h1><div class="sub">${isPast?'History':W==='all'?'Everything booked ahead':'Next 31 days'} · ${list.length} events${bandSpend(list)}</div></div>${views}`;
     if(!list.length) return `${head}${bar}${add}${ed}<div class="empty">${isPast?'Past events will collect here.':'No events in this range.'}</div>`;
     return `${head}${bar}${add}${ed}`
       + byDate(list).map(([d,l])=>`<section class="daygroup"><div class="dhead">${longDay(d)}</div>${l.map(evTile).join('')}</section>`).join('');
+  }
+  // ---- Events calendar (Rick, Dec 7 2026): List / Week / Month. Owners & GMs tap a day to add an event there. ----
+  const isoOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const monOf=d=>{ const x=new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; };
+  const evOn=iso=>(S.events||[]).filter(e=>e.date===iso).sort((a,b)=>String(a.sort||'').localeCompare(String(b.sort||'')));
+  const evChip=(e,short)=>{ const cls=isRes(e)?' res':(guestMode(e)==='internal'?' int':''); const t=/^\d{2}:\d{2}$/.test(e.sort||'')?t12(e.sort,true)+' ':''; const lbl=`${t}${e.name||''}`, txt=short?(e.name||''):lbl;
+    return S.full?`<button type="button" class="evchip${cls}" data-evedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<span class="evchip${cls}" title="${esc(lbl)}">${esc(txt)}</span>`; };
+  function evCalendar(V){
+    const today=isoOf(new Date()), a=new Date((S.evAnchor||today)+'T12:00:00');
+    const dayBox=(d,inMonth,max)=>{ const iso=isoOf(d), l=evOn(iso), shown=max?l.slice(0,max):l;
+      const hd=V==='week'?d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}):String(d.getDate());
+      return `<div class="calday${iso===today?' today':''}${inMonth?'':' other'}"${S.full?` data-evday="${iso}" role="button" tabindex="0" aria-label="Add an event on ${esc(longDay(iso))}"`:''}><div class="calhd">${esc(hd)}</div>${shown.map(e=>evChip(e,V!=='week')).join('')}${max&&l.length>max?`<button type="button" class="calmore" data-evweek="${iso}">+${l.length-max} more</button>`:''}${S.full&&V==='week'?'<span class="caladd">+ Add event</span>':''}</div>`; };
+    if(V==='week'){ const m=monOf(a), days=[...Array(7)].map((_,i)=>{const x=new Date(m); x.setDate(m.getDate()+i); return x;});
+      const lbl=`${days[0].toLocaleDateString('en-US',{month:'short',day:'numeric'})} – ${days[6].toLocaleDateString('en-US',{month:days[0].getMonth()===days[6].getMonth()?undefined:'short',day:'numeric'})}`;
+      return `<div class="calnav"><button type="button" class="mini" data-evnav="-1" aria-label="Previous week">‹</button><b>${esc(lbl)}</b><button type="button" class="mini" data-evnav="1" aria-label="Next week">›</button><button type="button" class="mini" data-evnav="0">Today</button></div><div class="calweek">${days.map(d=>dayBox(d,true,0)).join('')}</div>`; }
+    const first=new Date(a.getFullYear(),a.getMonth(),1,12), start=monOf(first), last=new Date(a.getFullYear(),a.getMonth()+1,0,12);
+    const cells=[]; for(let d=new Date(start); d<=last||cells.length%7; d.setDate(d.getDate()+1)) cells.push(new Date(d));
+    return `<div class="calnav"><button type="button" class="mini" data-evnav="-1" aria-label="Previous month">‹</button><b>${esc(first.toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</b><button type="button" class="mini" data-evnav="1" aria-label="Next month">›</button><button type="button" class="mini" data-evnav="0">Today</button></div>
+      <div class="calmonth">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="caldow">${x}</div>`).join('')}${cells.map(d=>dayBox(d,d.getMonth()===first.getMonth(),3)).join('')}</div>
+      <div class="note" style="margin-top:6px">Orange = takes reservations · gray = Catch HQ only${S.full?' · tap an event to edit it':''}</div>`;
   }
   // ---- Events admin (Rick, Dec 7 2026): events are added and edited here instead of 7shifts. Owners & GMs (S.full). ----
   // Each event is one 'events' doc. The id is set once (prefix-date) and never changes, so band costs, guest lists and
@@ -2703,6 +2748,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     if(vv){ vv.addEventListener('resize',()=>setTimeout(unzoom,250)); vv.addEventListener('scroll',()=>{ if(vv.scale<=1.01&&(vv.offsetLeft||window.scrollX)) window.scrollTo(0,window.scrollY); }); }
     window.__setZoomLocal=v=>{ z=+v; apply(); };
   })();
+  document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-evday]')){ e.preventDefault(); e.target.click(); } });
   document.addEventListener('submit',e=>{ const f=e.target.closest('[data-evform]'); if(!f) return; e.preventDefault(); if(!S.full) return; saveEvent(); });
   document.addEventListener('submit',e=>{ const f=e.target.closest('.odform'); if(!f) return; e.preventDefault(); if(!S.isOwner) return; docsUpload(f); });
   document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-frform]'); if(!f) return; e.preventDefault();
@@ -2785,6 +2831,10 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   document.addEventListener('click',async e=>{const t=e.target.closest('[data-img]'); if(t){e.preventDefault();const lb=document.getElementById('lb'); lb.querySelector('img').src=t.dataset.img; lb.hidden=false; return;} if(e.target.closest('#lb')){document.getElementById('lb').hidden=true; return;}const b=e.target.closest('[data-wk]'); if(b){S.wk=+b.dataset.wk; render(); return;}
     const ev=e.target.closest('[data-ev]'); if(ev){const k=ev.dataset.ev; S.evWhen=S.full?(k==='2'?'past':k==='1'?'all':'up'):(k==='1'?'past':'up'); render(); return;}
     const evE=e.target.closest('[data-evedit]'); if(evE){ if(!S.full) return; S.evEdit=evE.dataset.evedit||null; S.evDraft=null; S.evDel=false; S.evMsg=''; if(S.evEdit&&S.panel!=='events'){ location.hash='events'; } render(); if(S.evEdit) setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
+    const evv=e.target.closest('[data-evview]'); if(evv){ S.evView=evv.dataset.evview; try{localStorage.setItem('hq.evview',S.evView);}catch(x){} render(); return; }
+    const evn=e.target.closest('[data-evnav]'); if(evn){ const k=+evn.dataset.evnav, a=new Date((S.evAnchor||isoOf(new Date()))+'T12:00:00'); if(k===0) S.evAnchor=isoOf(new Date()); else { if((S.evView||'list')==='week') a.setDate(a.getDate()+7*k); else { a.setDate(1); a.setMonth(a.getMonth()+k); } S.evAnchor=isoOf(a); } render(); return; }
+    const evw=e.target.closest('[data-evweek]'); if(evw){ S.evView='week'; S.evAnchor=evw.dataset.evweek; render(); return; }
+    const evdy=e.target.closest('[data-evday]'); if(evdy){ if(!S.full) return; S.evEdit='new'; S.evDraft={date:evdy.dataset.evday}; S.evDel=false; S.evMsg=''; render(); setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'}); const n=document.getElementById('ev-name'); n&&n.focus({preventScroll:true});},40); return; }
     const evd=e.target.closest('[data-evdel]'); if(evd){ if(!S.full) return; const v=evd.dataset.evdel; if(v==='yes'){ deleteEvent(); } else { S.evDel=v==='ask'; render(); } return; }
     const rs=e.target.closest('[data-res]'); if(rs){S.resWhen=rs.dataset.res==='1'?'past':'up'; render(); return;}
     const pw=e.target.closest('[data-pw]'); if(pw){S.pw=+pw.dataset.pw; render(); return;}
