@@ -525,7 +525,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   window.__hqSignOut = signOut;
 
   /* ---------- owner tools: who can use the app ---------- */
-  const ROLE_NAMES = { owner: 'Owner – everything, plus team access', gm: 'GM / Asst. GM – every tab', inventory: 'Inventory – bar and food counts only' };
+  const ROLE_NAMES = { owner: 'Owner – everything, plus team access', gm: 'GM / Asst. GM – every tab', inventory: 'Inventory – bar and food counts only', employee: 'Employee – Events, Reservations and Captain\'s Club' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   async function fillTeam(el) {
     el.dataset.filled = '1';
@@ -535,8 +535,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       sb.from('profiles').select('email,role,active')
     ]);
     const signed = new Set((prof || []).map(p => p.email));
-    el.innerHTML = `<div class="note">People on this list can create a password and sign in with their email. Owners see everything and manage this list. GMs see every tab. Inventory sees bar and food counts only.</div>
-      <ul class="guests">${(inv || []).map(p => `<li><div class="gtop"><b>${esc(p.full_name)}</b><span class="owedamt">${p.email === me.email ? `<span class="note">Owner (you)</span>` : `<select class="mini" data-team-role="${esc(p.email)}" aria-label="Access for ${esc(p.full_name)}">${['owner','gm','inventory'].map(r => `<option value="${r}"${r === p.role ? ' selected' : ''}>${r === 'gm' ? 'GM' : r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select>`}${p.email === me.email ? '' : `${signed.has(p.email) ? `<button type="button" class="mini" data-team-reset="${esc(p.email)}">Reset password</button>` : ''}<button type="button" class="mini" data-team-remove="${esc(p.email)}">Remove</button>`}</span></div><div class="note">${esc(p.email)} · ${signed.has(p.email) ? 'signed in' : 'not signed in yet'}</div></li>`).join('')}</ul>
+    el.innerHTML = `<div class="note">People on this list can create a password and sign in with their email. Owners see everything and manage this list. GMs see every tab. Inventory sees bar and food counts only. Employees (staff on shift) see Events, Reservations and Captain's Club.</div>
+      <ul class="guests">${(inv || []).map(p => `<li><div class="gtop"><b>${esc(p.full_name)}</b><span class="owedamt">${p.email === me.email ? `<span class="note">Owner (you)</span>` : `<select class="mini" data-team-role="${esc(p.email)}" aria-label="Access for ${esc(p.full_name)}">${['owner','gm','inventory','employee'].map(r => `<option value="${r}"${r === p.role ? ' selected' : ''}>${r === 'gm' ? 'GM' : r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select>`}${p.email === me.email ? '' : `${signed.has(p.email) ? `<button type="button" class="mini" data-team-reset="${esc(p.email)}">Reset password</button>` : ''}<button type="button" class="mini" data-team-remove="${esc(p.email)}">Remove</button>`}</span></div><div class="note">${esc(p.email)} · ${signed.has(p.email) ? 'signed in' : 'not signed in yet'}</div></li>`).join('')}</ul>
       <form class="newform" data-team-add><label>Name<input name="n" required placeholder="e.g. Francisco"></label>
       <label>Email<input name="e" type="email" required placeholder="name@example.com" autocomplete="off"></label>
       <label>Access<select name="r">${Object.entries(ROLE_NAMES).map(([k, v]) => `<option value="${k}"${k === 'inventory' ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
@@ -1887,7 +1887,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   function evTile(e){
     const cls=(e.category||'').toLowerCase().replace(/[^a-z]+/g,'-');
     return `<article class="etile">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`}
-      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${S.full&&isBand(e)?bandFee(e):''}${S.full&&e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${S.full?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
+      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${S.full&&isBand(e)?bandFee(e):''}${e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${S.full?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
   }
   function events(){
     const end=new Date(); end.setHours(0,0,0,0); end.setDate(end.getDate()+31);
@@ -2054,8 +2054,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   }
 
   const TABNAMES={glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
-  const LIMITED_TABS=['inventory'];
-  const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!LIMITED_TABS.includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
+  // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
+  const limitedTabs=()=>S.role==='employee'?['events','reservations','club']:['inventory'];
+  const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
   function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
   const ACCENTS=[['teal','Harbor teal','#0f4c5c'],['navy','Navy','#1f3a68'],['ocean','Ocean blue','#0b6e99'],['burgundy','Burgundy','#7a1f35'],['forest','Forest green','#2f5d3a'],['slate','Slate','#3d4752']];
@@ -2072,7 +2073,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     <details class="card admsec"><summary><h2>Security</h2></summary><div class="note">Every screen's data is locked on the server by role. Owners see everything plus this Admin page. GMs see every tab. Inventory sees bar and food counts only. Removing someone cuts off their access right away.</div></details>`; }
   function settings(){ const h=getHidden();
     return `<div><h1>Settings</h1><div class="sub">${S.limited?'Appearance and text size':'Choose which tabs show on this phone'}</div></div>
-    ${S.limited?`<section class="card"><h2>Your access</h2><div class="note">You have access to Inventory (bar and food). Ask Rick or Dave if you need more.</div></section>`:''}
+    ${S.limited?`<section class="card"><h2>Your access</h2><div class="note">${S.role==='employee'?'You have access to Events, Reservations and Captain\'s Club.':'You have access to Inventory (bar and food).'} Ask Rick or Dave if you need more.</div></section>`:''}
     <section class="card" ${S.limited?'hidden':''}><h2>My tabs</h2><div class="toggles">${Object.entries(TABNAMES).map(([k,v])=>`<label class="tog"><input type="checkbox" id="tab-${k}" data-tabtoggle="${k}" ${h.includes(k)?'':'checked'}><span>${v}</span></label>`).join('')}</div>
     <div class="note">Hidden tabs still keep their data. Turn them back on anytime. Saved to your account, so each person keeps their own tabs.</div></section>
     <section class="card"><h2>Appearance</h2>
@@ -3087,6 +3088,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   else { try{ const s=await db.collection('days').limit(1).get(); S.full=s.docs.length>0; }catch(e){ S.full=false; } }
   S.limited=!S.full;
   try{ S.isOwner=!!(user&&user.isOwner()); }catch(e){ S.isOwner=false; }
+  try{ S.role=(user&&user.role&&user.role())||''; }catch(e){ S.role=''; }
   try{ if(user&&user.me){ const mm=await user.me(); S.meName=(mm&&(mm.name||mm.email))||''; } }catch(e){}
   { const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=!S.isOwner; }
   applyTabs();
@@ -3097,6 +3099,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   window.__prefDoc=k=> uid? db.collection('data/users/'+uid).doc(k) : db.doc('prefs/'+k);
   const subPref=(k,fn)=>{ let migrated=false; window.__prefDoc(k).onSnapshot(s=>{ if(s.exists) fn(s.data()); else if(S.full && uid && !migrated){ migrated=true; db.doc('prefs/'+k).get().then(o=>{ if(o.exists){ fn(o.data()); window.__prefDoc(k).set(o.data()).catch(()=>{}); } }).catch(()=>{}); } },()=>{}); };
   if(S.limited){ clearTimeout(timer); S.ok=true; applyTabs(); route(); }
+  if(S.limited&&S.role==='employee'){ // read-only feeds for staff on shift (RLS allows employees to read only these two collections)
+    db.collection('events').onSnapshot(s=>{ S.events = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
+    db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{}); }
   if(S.full){
   db.collection('days').onSnapshot(snap=>{
     clearTimeout(timer); S.ok=true;
@@ -3139,7 +3144,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     if(C.st.cur){ invUnsub=(C.st.cur.key? db.collection(C.pfx+'entries').where('key','==',C.st.cur.key) : db.collection(C.pfx+'entries').where('date','==',C.st.cur.date)).onSnapshot(q=>{ C.st.entries={}; q.docs.forEach(d=>{const x=d.data(); C.st.entries[x.pid]=x;}); if((S.panel==='inventory'&&S.invKind===C.key) && !((document.activeElement&&document.activeElement.matches('.ictl input,.tcell,.ipar,.iord'))||window.__tcBusy)) render(); },()=>{}); }
     if((S.panel==='inventory'&&S.invKind===C.key)) render(); },()=>{});
   };
-  subInv(INVS.bar); subInv(INVS.food);
+  if(S.role!=='employee'){ subInv(INVS.bar); subInv(INVS.food); }
   if(S.full){ db.collection('reportsvariance').onSnapshot(s=>{ S.varReps=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.to||'').localeCompare(String(a.to||''))); if(S.panel==='inventory'&&S.rep.on) render(); },()=>{}); }
   try{window.__prefDoc('zoom').get().then(s=>{ if(s.exists&&s.data().z&&window.__getZoom&&Math.abs(window.__getZoom()-s.data().z)>0.001){ const z=+s.data().z; const m=document.getElementById('main'); m.style.zoom=z; try{localStorage.setItem('hq.zoom',z);}catch(e){} window.__setZoomLocal&&window.__setZoomLocal(z); } }).catch(()=>{});}catch(e){}
   subPref('look',d=>{ { S.look={theme:d.theme,accent:d.accent}; try{localStorage.setItem('hq.look',JSON.stringify(S.look));}catch(e){} S.lookTouched=true; applyLook(); if(S.panel==='settings') render(); } },()=>{});
