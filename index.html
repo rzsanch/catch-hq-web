@@ -1858,17 +1858,79 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   function evTile(e){
     const cls=(e.category||'').toLowerCase().replace(/[^a-z]+/g,'-');
     return `<article class="etile">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`}
-      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${S.full&&isBand(e)?bandFee(e):''}${guestTag(e)}</div></article>`;
+      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${S.full&&isBand(e)?bandFee(e):''}${S.full&&e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${S.full?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
   }
   function events(){
     const end=new Date(); end.setHours(0,0,0,0); end.setDate(end.getDate()+31);
-    const isPast=S.evWhen==='past';
-    const list=isPast? past().filter(e=>!isRes(e)) : upcoming().filter(e=>!isRes(e) && new Date(e.date+'T12:00')<=end);
-    const bar=pillbar(['Next 31 days','Past events'],'data-ev',isPast?1:0);
-    if(!list.length) return `<div><h1>Events</h1></div>${bar}<div class="empty">${isPast?'Past events will collect here.':'No events in the next month.'}</div>`;
-    return `<div><h1>Events</h1><div class="sub">${isPast?'History':'Next 31 days'} · ${list.length} events${bandSpend(list)}</div></div>${bar}`
+    const W=S.evWhen, isPast=W==='past';
+    const list=isPast? past().filter(e=>!isRes(e)) : upcoming().filter(e=>(W==='all'||!isRes(e)) && (W==='all'||new Date(e.date+'T12:00')<=end));
+    const bar=pillbar(S.full?['Next 31 days','All upcoming','Past events']:['Next 31 days','Past events'],'data-ev',isPast?(S.full?2:1):(W==='all'?1:0));
+    const add=S.full&&!S.evEdit?`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-evedit="new">+ Add event</button></div>`:'';
+    const ed=S.full&&S.evEdit?evEditor():'';
+    const head=`<div><h1>Events</h1><div class="sub">${isPast?'History':W==='all'?'Everything booked ahead':'Next 31 days'} · ${list.length} events${bandSpend(list)}</div></div>`;
+    if(!list.length) return `${head}${bar}${add}${ed}<div class="empty">${isPast?'Past events will collect here.':'No events in this range.'}</div>`;
+    return `${head}${bar}${add}${ed}`
       + byDate(list).map(([d,l])=>`<section class="daygroup"><div class="dhead">${longDay(d)}</div>${l.map(evTile).join('')}</section>`).join('');
   }
+  // ---- Events admin (Rick, Dec 7 2026): events are added and edited here instead of 7shifts. Owners & GMs (S.full). ----
+  // Each event is one 'events' doc. The id is set once (prefix-date) and never changes, so band costs, guest lists and
+  // check-ins stay attached. Guests see name, date, time, category, "Details", artwork and the sign-up link (guest app,
+  // per sync.guest_payload); the staff note never leaves Catch HQ.
+  const EVCATS=['Live music','Karaoke','Game day','Family event','Holiday party','Ticketed dinners','Wine Club RSVPs','Special event','Private group','Catering','Staff','Hours'];
+  const EVPFX={'Live music':'band','Karaoke':'karaoke','Game day':'49ers','Family event':'family','Holiday party':'holiday','Ticketed dinners':'dinner','Wine Club RSVPs':'cihwc','Special event':'special','Private group':'private','Catering':'catering','Staff':'staff','Hours':'hours'};
+  const t12=(hm,withAp)=>{ if(!/^\d{1,2}:\d{2}$/.test(hm||'')) return ''; let [h,m]=hm.split(':').map(Number); const ap=h>=12?'PM':'AM'; h=h%12||12; return `${h}${m?':'+String(m).padStart(2,'0'):''}${withAp?' '+ap:''}`; };
+  const evTimeText=(a,b)=>{ if(!a) return ''; if(!b) return t12(a,true); const apA=+a.split(':')[0]>=12, apB=+b.split(':')[0]>=12; return `${t12(a,apA!==apB)}–${t12(b,true)}`; };
+  const evEndOf=e=>{ const m=/[–-]\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i.exec(e.time||''); if(!m) return ''; let h=+m[1]%12; if(/pm/i.test(m[3])) h+=12; return `${String(h).padStart(2,'0')}:${m[2]||'00'}`; };
+  function evEditor(){
+    const id=S.evEdit, cur=id==='new'?{}:((S.events||[]).find(x=>x.id===id)||{}), d={...cur,...(S.evDraft||{})};
+    const start=d.start??(/^\d{2}:\d{2}$/.test(d.sort||'')?d.sort:''), stop=d.stop??evEndOf(d);
+    const res=d.takesRes??(cur.booked!==undefined||Array.isArray(cur.guests)), mode=d.guestApp||guestMode(d.id?d:{...d,id:(EVPFX[d.category]||'special')+'-x'});
+    return `<section class="card" id="evbox"><h2>${id==='new'?'Add an event':'Edit '+esc(cur.name||'event')}</h2>
+    <form class="newform" data-evform="1">
+      <label for="ev-name">Event name<input id="ev-name" required value="${esc(d.name||'')}" placeholder="e.g. The Sea Hunters"></label>
+      <div class="rfrow"><label for="ev-date" style="flex:1">Date<input id="ev-date" type="date" required value="${esc(d.date||'')}"></label>
+        <label for="ev-cat" style="flex:1">Type<select id="ev-cat">${EVCATS.map(c=>`<option${c===(d.category||'Live music')?' selected':''}>${esc(c)}</option>`).join('')}${d.category&&!EVCATS.includes(d.category)?`<option selected>${esc(d.category)}</option>`:''}</select></label></div>
+      <div class="rfrow"><label for="ev-start" style="flex:1">Starts<input id="ev-start" type="time" value="${esc(start)}"></label>
+        <label for="ev-stop" style="flex:1">Ends (optional)<input id="ev-stop" type="time" value="${esc(stop)}"></label></div>
+      <label for="ev-detail">Details guests see<textarea id="ev-detail" rows="2" placeholder="e.g. Classic rock · no cover">${esc(d.detail||'')}</textarea></label>
+      <label for="ev-note">Staff note (Catch HQ only, never shown to guests)<textarea id="ev-note" rows="2" placeholder="e.g. Set up stage by 5 PM · two-drink tab for the band">${esc(d.staffNote||'')}</textarea></label>
+      <label for="ev-img">Artwork link (optional)<input id="ev-img" inputmode="url" value="${esc(d.img||'')}" placeholder="https://… or leave empty for the logo"></label>
+      <label for="ev-link">Sign-up or ticket link (optional)<input id="ev-link" inputmode="url" value="${esc(d.ticketUrl||'')}" placeholder="Toast Experience link"></label>
+      <label class="chk" for="ev-res"><input type="checkbox" id="ev-res"${res?' checked':''}> Takes reservations or RSVPs (shows on the Reservations tab)</label>
+      <label for="ev-cap">Seats available (optional)<input id="ev-cap" inputmode="numeric" value="${esc(d.capacity??'')}" placeholder="e.g. 96"></label>
+      <label for="ev-ga">Shows in<select id="ev-ga"><option value="both"${mode==='both'?' selected':''}>Catch HQ + guest app</option><option value="internal"${mode==='internal'?' selected':''}>Catch HQ only</option></select></label>
+      ${S.evMsg?`<div class="note" role="status" style="color:var(--warn)">${esc(S.evMsg)}</div>`:''}
+      <div class="bagbtns"><button type="submit" class="btn">${id==='new'?'Add event':'Save'}</button><button type="button" class="btn ghost" data-evedit="">Cancel</button>${id!=='new'?(S.evDel?`<span class="cancelwarn"><b>Delete this event?</b> <button type="button" class="mini danger" data-evdel="yes">Yes, delete</button> <button type="button" class="mini" data-evdel="no">Keep</button></span>`:`<button type="button" class="mini cancelbtn" data-evdel="ask">Delete</button>`):''}</div>
+      ${cur.updatedBy?`<div class="note">Last changed by ${esc(cur.updatedBy)}${cur.updatedAt?' · '+new Date(cur.updatedAt).toLocaleDateString('en-US',{month:'numeric',day:'numeric'}):''}</div>`:''}
+    </form></section>`;
+  }
+  function readEvForm(){ const f=document.querySelector('[data-evform]'); if(!f) return {}; const v=i=>(f.querySelector('#'+i)||{value:''}).value.trim();
+    return {name:v('ev-name'),date:v('ev-date'),category:v('ev-cat'),start:v('ev-start'),stop:v('ev-stop'),detail:v('ev-detail'),staffNote:v('ev-note'),img:v('ev-img'),ticketUrl:v('ev-link'),takesRes:!!(f.querySelector('#ev-res')||{}).checked,capacity:v('ev-cap'),guestApp:v('ev-ga')}; }
+  async function saveEvent(){
+    const f=readEvForm(); S.evDraft=f; S.evMsg='';
+    if(!f.name||!/^\d{4}-\d{2}-\d{2}$/.test(f.date)){ S.evMsg='Add a name and a date.'; render(); return; }
+    if(f.stop&&!f.start){ S.evMsg='Add a start time, or clear the end time.'; render(); return; }
+    for(const [k,l] of [['img','artwork'],['ticketUrl','sign-up']]) if(f[k]&&!/^https:\/\/\S+$/i.test(f[k])&&!/^thumbs\/\S+$/.test(f[k])){ S.evMsg=`The ${l} link must start with https://`; render(); return; }
+    const cap=f.capacity===''?null:Math.round(+f.capacity); if(f.capacity!==''&&!(cap>0)){ S.evMsg='Seats must be a whole number, or leave it empty.'; render(); return; }
+    const db=window.__db, now=new Date().toISOString(), who=S.meName||'';
+    let id=S.evEdit, cur={};
+    if(id==='new'){ const base=`${EVPFX[f.category]||'special'}-${f.date}`; id=base; let n=2; while((S.events||[]).some(x=>x.id===id)) id=`${base}-${n++}`; }
+    else cur=(S.events||[]).find(x=>x.id===id)||{};
+    const doc={...cur}; delete doc.id;
+    Object.assign(doc,{name:f.name,date:f.date,category:f.category,detail:f.detail,updatedBy:who,updatedAt:now});
+    if(f.start){ doc.sort=f.start; doc.time=evTimeText(f.start,f.stop); } else { delete doc.sort; delete doc.time; }
+    for(const k of ['staffNote','img','ticketUrl']){ if(f[k]) doc[k]=f[k]; else delete doc[k]; }
+    if(f.takesRes){ if(doc.booked===undefined&&!Array.isArray(doc.guests)) doc.booked=null; doc.unit=doc.unit||'guests'; } else { if(!Array.isArray(doc.guests)) { delete doc.booked; delete doc.unit; } }
+    if(cap) doc.capacity=cap; else delete doc.capacity;
+    if(f.guestApp!==(cur.guestApp||'')) { doc.guestApp=f.guestApp; doc.guestAppAt=now; doc.guestAppBy=who; }
+    if(id!==S.evEdit) { doc.createdBy=who; doc.createdAt=now; doc.source='hq'; }
+    try{ await db.collection('events').doc(id).set(doc); S.evEdit=null; S.evDraft=null; S.evDel=false; S.evMsg=''; render(); }
+    catch(x){ S.evMsg="Couldn't save. Check your connection, or ask Rick for access."; render(); }
+  }
+  async function deleteEvent(){ const id=S.evEdit; if(!id||id==='new') return; const ev=(S.events||[]).find(x=>x.id===id)||{};
+    if(Array.isArray(ev.guests)&&ev.guests.length){ S.evDel=false; S.evMsg='This event has a guest list, so it can\'t be deleted here. Clear the guests first or ask Rick.'; render(); return; }
+    try{ await window.__db.collection('eventsarchive').doc(`${id}--${Date.now().toString(36)}`).set({...ev,id:undefined,archivedAt:new Date().toISOString(),archivedBy:S.meName||''}); await window.__db.collection('events').doc(id).delete(); S.evEdit=null; S.evDraft=null; S.evDel=false; S.evMsg=''; render(); }
+    catch(x){ S.evDel=false; S.evMsg="Couldn't delete. Check your connection."; render(); } }
   function otherRes(isPast){
     const o=S.other; const days=(o&&o.days)||[];
     const t=new Date(); t.setHours(0,0,0,0);
@@ -2641,6 +2703,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     if(vv){ vv.addEventListener('resize',()=>setTimeout(unzoom,250)); vv.addEventListener('scroll',()=>{ if(vv.scale<=1.01&&(vv.offsetLeft||window.scrollX)) window.scrollTo(0,window.scrollY); }); }
     window.__setZoomLocal=v=>{ z=+v; apply(); };
   })();
+  document.addEventListener('submit',e=>{ const f=e.target.closest('[data-evform]'); if(!f) return; e.preventDefault(); if(!S.full) return; saveEvent(); });
   document.addEventListener('submit',e=>{ const f=e.target.closest('.odform'); if(!f) return; e.preventDefault(); if(!S.isOwner) return; docsUpload(f); });
   document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-frform]'); if(!f) return; e.preventDefault();
     const d=readFrForm(); if(!d.name) return; d.lines=(d.lines||[]).filter(l=>l.n||l.p||l.r);
@@ -2720,7 +2783,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   async function markPaid(ids){ const db=window.__db; if(!db) return; try{ for(const id of String(ids).split(',')) await db.collection('tipbags').doc(id).update({paid:true, paidAt:new Date().toISOString()}); }catch(err){ alertBox("Couldn't mark it paid. Only people with edit access can change this."); } }
   function alertBox(t){ const m=document.getElementById('bagmsg'); if(m) m.textContent=t; }
   document.addEventListener('click',async e=>{const t=e.target.closest('[data-img]'); if(t){e.preventDefault();const lb=document.getElementById('lb'); lb.querySelector('img').src=t.dataset.img; lb.hidden=false; return;} if(e.target.closest('#lb')){document.getElementById('lb').hidden=true; return;}const b=e.target.closest('[data-wk]'); if(b){S.wk=+b.dataset.wk; render(); return;}
-    const ev=e.target.closest('[data-ev]'); if(ev){S.evWhen=ev.dataset.ev==='1'?'past':'up'; render(); return;}
+    const ev=e.target.closest('[data-ev]'); if(ev){const k=ev.dataset.ev; S.evWhen=S.full?(k==='2'?'past':k==='1'?'all':'up'):(k==='1'?'past':'up'); render(); return;}
+    const evE=e.target.closest('[data-evedit]'); if(evE){ if(!S.full) return; S.evEdit=evE.dataset.evedit||null; S.evDraft=null; S.evDel=false; S.evMsg=''; if(S.evEdit&&S.panel!=='events'){ location.hash='events'; } render(); if(S.evEdit) setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
+    const evd=e.target.closest('[data-evdel]'); if(evd){ if(!S.full) return; const v=evd.dataset.evdel; if(v==='yes'){ deleteEvent(); } else { S.evDel=v==='ask'; render(); } return; }
     const rs=e.target.closest('[data-res]'); if(rs){S.resWhen=rs.dataset.res==='1'?'past':'up'; render(); return;}
     const pw=e.target.closest('[data-pw]'); if(pw){S.pw=+pw.dataset.pw; render(); return;}
     const dok=e.target.closest('[data-dcok]'); if(dok){saveDc(dok.dataset.dcok, dok.dataset.drawer, dok.dataset.kind, +dok.dataset.exp, +dok.dataset.exp); return;}
