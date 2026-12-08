@@ -583,7 +583,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     const today = new Date().toISOString().slice(0, 10);
     const md = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
     const bands = data.map(r => ({ id: r.id, ...r.data })).sort((x, y) => bkey(x.name).localeCompare(bkey(y.name)));
-    el.innerHTML = `<div class="note">Usual cost fills in on every event for that band. Change one night on the Events page; change the usual cost here. Owners and GMs see costs; only owners edit here.</div>
+    const fee$ = v => v != null && v !== '' ? '$' + Number(v).toLocaleString() : '–';
+    const booked = evs.filter(e => e.date >= today);
+    el.innerHTML = `<div class="note">Baseline band rates (from the Band Contact List & Pricing sheet, Dec 2026). The usual cost fills in on every band night; changing it here also updates every upcoming night still on the baseline rate. Change one night on the Events page. Owners and GMs see costs; only owners edit here.</div>
+      <div class="scroll"><table class="wide"><thead><tr><th>Band</th><th>Lineup</th><th class="r">Rate</th><th class="r">Solo</th><th>Extras</th><th>Regular night</th><th class="r">Booked</th></tr></thead><tbody>${bands.map(b => { const keys = [b.name, ...(b.aliases || [])].map(bkey); const n = booked.filter(e => keys.includes(bkey(e.name))).length; return `<tr><td>${esc(b.name)}</td><td>${esc(b.type || '')}</td><td class="r"><b>${fee$(b.fee)}</b></td><td class="r">${fee$(b.soloFee)}</td><td>${esc((b.extras || '').replace(/ · no food discounts/, ''))}${b.notes && /\$/.test(b.notes) ? '<div class="note">' + esc(b.notes.split(' · ')[0]) + '</div>' : ''}</td><td>${esc(b.regular || '')}</td><td class="r">${n || ''}</td></tr>`; }).join('')}</tbody></table></div>
+      <h3 style="margin-top:14px">Edit a band</h3>
       <ul class="guests">${bands.map(b => {
         const keys = [b.name, ...(b.aliases || [])].map(bkey); const mine = evs.filter(e => keys.includes(bkey(e.name))).map(e => e.date).sort();
         const past = mine.filter(d => d < today), next = mine.filter(d => d >= today);
@@ -626,7 +630,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (solo === '') delete next.soloFee; else next.soloFee = +solo;
     if (fee !== '' && +fee !== old.fee) next.history = [...(old.history || []), { date: new Date().toISOString().slice(0, 10), fee: +fee }];
     const { error } = await sb.from('docs').upsert({ collection: 'bands', id, data: next });
-    const m = f.querySelector('[data-band-msg]'); m.textContent = error ? "Couldn't save. Try again." : 'Saved.';
+    let moved = 0;
+    if (!error && fee !== '' && +fee !== old.fee) {
+      const keys = [next.name, ...(next.aliases || [])].map(bkey); const today = new Date().toISOString().slice(0, 10);
+      const ids = (window.__hqEvents ? window.__hqEvents() : []).filter(e => e.date >= today && keys.includes(bkey(e.name))).map(e => e.id);
+      if (ids.length) { const { data: fr } = await sb.from('docs').select('id,data').eq('collection', 'bandfees').in('id', ids);
+        for (const r of (fr || []).filter(r => r.data && r.data.source === 'baseline')) { const { error: e2 } = await sb.from('docs').upsert({ collection: 'bandfees', id: r.id, data: { ...r.data, fee: +fee, updatedAt: new Date().toISOString() } }); if (!e2) moved++; } }
+    }
+    const m = f.querySelector('[data-band-msg]'); m.textContent = error ? "Couldn't save. Try again." : 'Saved.' + (moved ? ` Updated ${moved} upcoming night${moved > 1 ? 's' : ''}.` : '');
     if (!error) setTimeout(() => fillBands(f.closest('#bandscard')), 600);
   });
   async function fillData(el) {
