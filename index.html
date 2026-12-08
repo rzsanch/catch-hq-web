@@ -969,6 +969,7 @@ nav.tabs a[hidden]{display:none!important}
 .mini.danger,.btn.danger{background:var(--warn);color:#fff;border-color:var(--warn)}
 .finishbtn{font-family:var(--body);text-transform:none;letter-spacing:0;color:var(--good);border-color:var(--good)}
 .mini.go{background:var(--good);color:#fff;border-color:var(--good)}
+.ciarr{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}.ciarr select{font:inherit;min-height:36px;padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:var(--surface)}
 .mini.cilock{background:var(--zebra);color:var(--muted);border-color:var(--line);cursor:not-allowed;min-height:40px;padding:0 18px}
 .finishwarn{background:var(--surface);border-color:var(--good)}
 .resrow{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:start}
@@ -1850,15 +1851,17 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const ciOf=(e,x)=>(S.checkins||{})[e.id+'--'+x.k];
   const ciTime=iso=>{ try{ return new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }catch(err){ return ''; } };
   const ciRow=(e,x)=>{ const c=ciOf(e,x), busy=S.ciBusy===e.id+'--'+x.k;
-    return c? `<div class="cirow"><span class="pill ok">✓ Checked in</span><span class="note">${esc(ciTime(c.at))}${c.by?' · '+esc(c.by):''}</span><button type="button" class="linkbtn" data-ci="off" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" ${busy?'disabled':''}>Undo</button></div>`
+    // Party that arrived (Rick, Dec 8 2026): if fewer (or more) people came than booked, pick how many showed up.
+    const party=Math.max(1,+x.party||1), arr=+c?.arrived||party, cid=e.id+'--'+x.k;
+    return c? `<div class="cirow"><span class="pill ok">✓ Checked in</span><label class="note ciarr">Arrived <select data-ci-arr="${esc(cid)}" aria-label="How many of ${esc((x.first||'')+' '+(x.last||''))}'s party arrived" ${busy?'disabled':''}>${Array.from({length:party+3},(_,i)=>i+1).map(n=>`<option value="${n}"${n===arr?' selected':''}>${n}</option>`).join('')}</select> of ${party}</label><span class="note">${esc(ciTime(c.at))}${c.by?' · '+esc(c.by):''}</span><button type="button" class="linkbtn" data-ci="off" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" ${busy?'disabled':''}>Undo</button></div>`
              : (()=>{ const op=ciOpens(e); if(op&&Date.now()<op) return `<div class="cirow"><button type="button" class="mini cilock" disabled aria-disabled="true">Check In</button><span class="note">Opens ${esc(ciOpenText(op))}</span></div>`;
-               return `<div class="cirow"><button type="button" class="mini go" data-ci="on" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" data-ci-name="${esc((x.first||'')+' '+(x.last||''))}" ${busy?'disabled':''}>Check In</button></div>`; })(); };
+               return `<div class="cirow"><button type="button" class="mini go" data-ci="on" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" data-ci-name="${esc((x.first||'')+' '+(x.last||''))}" data-ci-party="${Math.max(1,+x.party||1)}" ${busy?'disabled':''}>Check In</button></div>`; })(); };
   // Check-in opens 1½ hours before the event's start time (Rick, Dec 8 2026), so nobody checks a guest in by accident days early.
   // Events without a start time open at midnight on the event day.
   function ciOpens(e){ if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date||'')) return 0; const t=/^\d{2}:\d{2}$/.test(e.sort||'')?e.sort:''; const d=new Date(`${e.date}T${t||'00:00'}:00`); return t? d.getTime()-90*60000 : d.getTime(); }
   function ciOpenText(ms){ const d=new Date(ms), today=new Date(); const sameDay=d.toDateString()===today.toDateString();
     const tm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); return sameDay?`at ${tm}`:`${d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, ${tm}`; }
-  const ciCount=(e,g)=>{ if(!S.full||!g.length) return ''; const n=g.filter(x=>x.k&&ciOf(e,x)).length; if(!n) return ''; const ppl=g.filter(x=>x.k&&ciOf(e,x)).reduce((a,x)=>a+(+x.party||1),0); return `<div class="note" style="text-align:right;color:var(--good)">${n} of ${g.length} checked in · ${ppl} guests</div>`; };
+  const ciCount=(e,g)=>{ if(!(S.full||S.role==='employee')||!g.length) return ''; const inn=g.filter(x=>x.k&&ciOf(e,x)); if(!inn.length) return ''; const ppl=inn.reduce((a,x)=>a+(+ciOf(e,x).arrived||+x.party||1),0); const booked=inn.reduce((a,x)=>a+(+x.party||1),0); return `<div class="note" style="text-align:right;color:var(--good)">${inn.length} of ${g.length} checked in · ${ppl} guest${ppl===1?'':'s'} arrived${ppl!==booked?` (of ${booked} booked)`:''}</div>`; };
   function evCard(e,artHtml){
     const isRes = Array.isArray(e.guests) || e.booked!=null;
     if(!isRes) return `<div class="evline"><span class="etime">${esc(e.time||'')}</span><span><b>${esc(e.name)}</b>${e.detail?`<span class="note"> · ${esc(e.detail)}</span>`:''}</span><span class="tag t-${esc((e.category||'').toLowerCase().replace(/[^a-z]+/g,'-'))}">${esc(e.category||'')}</span></div>${guestTag(e)}`;
@@ -2838,6 +2841,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     doc.complete = !!(prev&&prev.complete) || done; if(done){ doc.completedBy=doc.updatedBy; doc.completedAt=doc.updatedAt; } else if(prev&&prev.completedBy){ doc.completedBy=prev.completedBy; doc.completedAt=prev.completedAt; }
     if(done && !d.pours.length){ alertBox('Add at least one product before marking the recipe complete.'); return; }
     try{ await window.__db.collection('invrecipes').doc(id).set(doc); if(doc.complete) await sendMenuReq('bar',id,doc,t,prev&&prev.name); S.rec.edit=null; S.rec.draft=null; render(); }catch(x){ alertBox("Couldn't save that recipe. Check your connection."); } });
+  document.addEventListener('change',e=>{ const sel=e.target.closest&&e.target.closest('[data-ci-arr]'); if(!sel) return; const id=sel.dataset.ciArr, cur=(S.checkins||{})[id]; if(!cur) return;
+    const n=+sel.value, prev={...cur}; S.checkins[id]={...cur,arrived:n,arrivedBy:S.meName||'',arrivedAt:new Date().toISOString()}; render();
+    window.__db.collection('eventcheckins').doc(id).set(S.checkins[id]).catch(()=>{ S.checkins[id]=prev; render(); alert("Couldn't save how many arrived. Try again."); }); });
   document.addEventListener('change',e=>{ if(e.target&&e.target.id==='ev-date'){ const r=document.getElementById('ev-rep'), u=document.getElementById('ev-until'); if(r){ const was=r.value; r.innerHTML=repOptions(e.target.value,was); if(![...r.options].some(o=>o.value===was)) r.value='none'; } if(u&&e.target.value&&(!u.value||u.value<e.target.value)) u.value=repEndDefault(e.target.value); return; } });
   document.addEventListener('change',e=>{ if(e.target&&e.target.id==='rc-hh'){ const bx=document.getElementById('rc-hhbox'); if(bx) bx.hidden=!e.target.checked; if(S.rf) S.rf.hh=e.target.checked; return; } if(e.target&&e.target.id==='pe-type'){ const l=document.getElementById('pe-newtype-l'); if(l) l.hidden=e.target.value!=='__new'; } });
   document.addEventListener('submit',async e=>{ const pf=e.target.closest('[data-peditform]'); if(!pf) return; e.preventDefault(); const val=id=>(document.getElementById(id)||{value:''}).value.trim();
@@ -3069,7 +3075,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const cx=e.target.closest('[data-icancel]'); if(cx){ if(INV.st.cat.some(p=>INV.areas.some(([a])=>ival(p.id,a)!=null))&&!S.isOwner){ INV.st.confirmCancel=false; render(); return; } const v=cx.dataset.icancel; if(v==='ask'){ INV.st.confirmFinish=false; INV.st.confirmCancel=true; render(); } else if(v==='no'){ INV.st.confirmCancel=false; render(); } else { INV.st.confirmCancel=false; window.__db.doc(INV.pfx+'meta/current').set({...INV.st.cur,closed:true,cancelled:true,cancelledAt:new Date().toISOString()}).catch(()=>alertBox("Couldn't cancel the count. Try again.")); } return; }
     const ci=e.target.closest('[data-ci]'); if(ci){ e.preventDefault(); const ev=ci.dataset.ciEv, k=ci.dataset.ciK, id=ev+'--'+k; if(S.ciBusy===id) return; S.ciBusy=id;
       const ref=window.__db.collection('eventcheckins').doc(id); S.checkins=S.checkins||{}; const prev=S.checkins[id];
-      if(ci.dataset.ci==='on'){ S.checkins[id]={event:ev,k,name:ci.dataset.ciName||'',at:new Date().toISOString(),by:S.meName||''}; render();
+      if(ci.dataset.ci==='on'){ S.checkins[id]={event:ev,k,name:ci.dataset.ciName||'',party:+ci.dataset.ciParty||1,arrived:+ci.dataset.ciParty||1,at:new Date().toISOString(),by:S.meName||''}; render();
         ref.set(S.checkins[id]).catch(()=>{ if(prev) S.checkins[id]=prev; else delete S.checkins[id]; alert("Couldn't save the check-in. Try again."); }).finally(()=>{ S.ciBusy=null; render(); }); }
       else { delete S.checkins[id]; render();
         ref.delete().catch(()=>{ if(prev) S.checkins[id]=prev; alert("Couldn't undo the check-in. Try again."); }).finally(()=>{ S.ciBusy=null; render(); }); }
