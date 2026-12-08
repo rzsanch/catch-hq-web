@@ -969,6 +969,7 @@ nav.tabs a[hidden]{display:none!important}
 .mini.danger,.btn.danger{background:var(--warn);color:#fff;border-color:var(--warn)}
 .finishbtn{font-family:var(--body);text-transform:none;letter-spacing:0;color:var(--good);border-color:var(--good)}
 .mini.go{background:var(--good);color:#fff;border-color:var(--good)}
+.mini.cilock{background:var(--zebra);color:var(--muted);border-color:var(--line);cursor:not-allowed;min-height:40px;padding:0 18px}
 .finishwarn{background:var(--surface);border-color:var(--good)}
 .resrow{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:start}
 .resrow .thumb{width:96px}
@@ -1850,7 +1851,13 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const ciTime=iso=>{ try{ return new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }catch(err){ return ''; } };
   const ciRow=(e,x)=>{ const c=ciOf(e,x), busy=S.ciBusy===e.id+'--'+x.k;
     return c? `<div class="cirow"><span class="pill ok">✓ Checked in</span><span class="note">${esc(ciTime(c.at))}${c.by?' · '+esc(c.by):''}</span><button type="button" class="linkbtn" data-ci="off" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" ${busy?'disabled':''}>Undo</button></div>`
-             : `<div class="cirow"><button type="button" class="mini go" data-ci="on" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" data-ci-name="${esc((x.first||'')+' '+(x.last||''))}" ${busy?'disabled':''}>Check In</button></div>`; };
+             : (()=>{ const op=ciOpens(e); if(op&&Date.now()<op) return `<div class="cirow"><button type="button" class="mini cilock" disabled aria-disabled="true">Check In</button><span class="note">Opens ${esc(ciOpenText(op))}</span></div>`;
+               return `<div class="cirow"><button type="button" class="mini go" data-ci="on" data-ci-ev="${esc(e.id)}" data-ci-k="${esc(x.k)}" data-ci-name="${esc((x.first||'')+' '+(x.last||''))}" ${busy?'disabled':''}>Check In</button></div>`; })(); };
+  // Check-in opens 1½ hours before the event's start time (Rick, Dec 8 2026), so nobody checks a guest in by accident days early.
+  // Events without a start time open at midnight on the event day.
+  function ciOpens(e){ if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date||'')) return 0; const t=/^\d{2}:\d{2}$/.test(e.sort||'')?e.sort:''; const d=new Date(`${e.date}T${t||'00:00'}:00`); return t? d.getTime()-90*60000 : d.getTime(); }
+  function ciOpenText(ms){ const d=new Date(ms), today=new Date(); const sameDay=d.toDateString()===today.toDateString();
+    const tm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); return sameDay?`at ${tm}`:`${d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, ${tm}`; }
   const ciCount=(e,g)=>{ if(!S.full||!g.length) return ''; const n=g.filter(x=>x.k&&ciOf(e,x)).length; if(!n) return ''; const ppl=g.filter(x=>x.k&&ciOf(e,x)).reduce((a,x)=>a+(+x.party||1),0); return `<div class="note" style="text-align:right;color:var(--good)">${n} of ${g.length} checked in · ${ppl} guests</div>`; };
   function evCard(e,artHtml){
     const isRes = Array.isArray(e.guests) || e.booked!=null;
@@ -1865,7 +1872,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       ${g.length?`<ul class="guests">${g.slice().sort((a,b)=>String(a.last||'').localeCompare(String(b.last||''))).map(x=>`<li>
         <div class="gtop"><b>${esc(x.first)} ${esc(x.last)}</b><span class="pill ok">${+x.party||1} ${+x.party===1?'guest':'guests'}</span></div>
         ${(()=>{ const ct=S.isOwner?(((S.gcontacts||{})[e.id]||{})[x.k]||{}):{}; const ph=S.isOwner?(x.phone||ct.phone):'', em=S.isOwner?(x.email||ct.email):''; return (ph||em)?`<div class="gmeta">${ph?`<span>${phone(ph)}</span>`:''}${em?`<span class="email">${esc(em)}</span>`:''}</div>`:''; })()}
-        ${x.k&&S.full?ciRow(e,x):''}
+        ${x.k&&(S.full||S.role==='employee')?ciRow(e,x):''}
         <div class="gmeta">${x.table?`<span>Table ${esc(x.table)}</span>`:''}${x.paid?`<span>Paid ${money(x.paid)}</span>`:''}${x.booked?`<span>Booked ${esc(x.booked)}</span>`:''}${x.source?`<span>${esc(x.source)}</span>`:''}</div>
         ${x.notes?`<div class="gnote">${esc(x.notes)}</div>`:''}</li>`).join('')}</ul>`:`<div class="note" style="padding-top:6px">No one has registered yet.</div>`}
     </details>`;
@@ -3115,9 +3122,12 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   window.__prefDoc=k=> uid? db.collection('data/users/'+uid).doc(k) : db.doc('prefs/'+k);
   const subPref=(k,fn)=>{ let migrated=false; window.__prefDoc(k).onSnapshot(s=>{ if(s.exists) fn(s.data()); else if(S.full && uid && !migrated){ migrated=true; db.doc('prefs/'+k).get().then(o=>{ if(o.exists){ fn(o.data()); window.__prefDoc(k).set(o.data()).catch(()=>{}); } }).catch(()=>{}); } },()=>{}); };
   if(S.limited){ clearTimeout(timer); S.ok=true; applyTabs(); route(); }
+  // Refresh the Reservations tab each minute so event check-in unlocks on time (1½ hours before start).
+  setInterval(()=>{ if(S.panel==='reservations'&&!document.querySelector('main input:focus,main textarea:focus,main select:focus')) render(); },60000);
   if(S.limited&&S.role==='employee'){ // read-only feeds for staff on shift (RLS allows employees to read only these two collections)
     db.collection('events').onSnapshot(s=>{ S.events = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
-    db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{}); }
+    db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{});
+  db.collection('eventcheckins').onSnapshot(s=>{ S.checkins={}; s.docs.forEach(d=>S.checkins[d.id]=d.data()); render(); }, ()=>{}); }
   if(S.full){
   db.collection('days').onSnapshot(snap=>{
     clearTimeout(timer); S.ok=true;
