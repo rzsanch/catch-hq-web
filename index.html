@@ -1176,13 +1176,13 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   </script>
 
   <nav class="tabs" aria-label="Panels">
+    <a href="#team" data-p="team"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="14.5" r="1.8"/><path d="M8.8 19.5a3.4 3.4 0 0 1 6.4 0"/></svg>Team Schedule</a>
     <a href="#glance" data-p="glance"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Glance</a>
     <a href="#drawers" data-p="drawers"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Drawers</a>
     <a href="#tipouts" data-p="tipouts"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2 2.7 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.3-5-3.2"/></svg>Tips</a>
     <a href="#discounts" data-p="discounts"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>Discounts</a>
     <a href="#promos" data-p="promos"><svg viewBox="0 0 24 24"><path d="M3 11v2l13 5V6L3 11zM16 8a4 4 0 0 1 0 8M6 14l1 5h3l-1-4"/></svg>Specials</a>
     <a href="#events" data-p="events"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a>
-    <a href="#team" data-p="team"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="14.5" r="1.8"/><path d="M8.8 19.5a3.4 3.4 0 0 1 6.4 0"/></svg>Team Schedule</a>
     <a href="#reservations" data-p="reservations"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>Reserve</a>
     <a href="#inventory" data-p="inventory"><svg viewBox="0 0 24 24"><path d="M9 2h6M10 2v4l-3 4v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V10l-3-4V2M7 13h10"/></svg>Inventory</a>
     <a href="#costs" data-p="costs" hidden><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16V10M10 16V6M14 16v-4M18 16V8"/><path d="M3 4l5 3 4-3 5 4 4-2"/></svg>Owners</a>
@@ -2190,9 +2190,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       + `<div class="note">Guest details are private to this page. From Toast reservations and wine club replies.</div>`;
   }
 
-  const TABNAMES={glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',team:'Team Schedule',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
+  const TABNAMES={team:'Team Schedule',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
-  const limitedTabs=()=>S.role==='employee'?['events','team','reservations','club']:['inventory','team'];
+  const limitedTabs=()=>S.role==='employee'?['team','events','reservations','club']:['inventory','team']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
   const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
   function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
@@ -2924,7 +2924,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   document.addEventListener('focusin',e=>{ if(e.target.matches&&e.target.matches('.tcell')){ window.__tcBusy=true; clearTimeout(window.__tcT); } });
   document.addEventListener('focusout',e=>{ if(e.target.matches&&e.target.matches('.tcell')&&!(e.relatedTarget&&e.relatedTarget.matches&&e.relatedTarget.matches('.tcell'))){ clearTimeout(window.__tcT); window.__tcT=setTimeout(()=>{ window.__tcBusy=false; if(S.panel==='inventory') render(); },400); } });
   const hdr=document.querySelector('header'); const setHH=()=>document.documentElement.style.setProperty('--hh', hdr.offsetHeight+'px'); setHH(); try{ new ResizeObserver(setHH).observe(hdr); }catch(e){ window.addEventListener('resize',setHH); }
-  function route(){ const h=location.hash.slice(1); const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=Object.keys(TABNAMES).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; render(); }
+  function route(){ const h=location.hash.slice(1); const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; render(); }
   applyTabs();
   window.addEventListener('hashchange', route);
   (()=>{ const mainEl=document.getElementById('main'); let z=1, z0=1; try{ z=+localStorage.getItem('hq.zoom')||1; }catch(e){}
