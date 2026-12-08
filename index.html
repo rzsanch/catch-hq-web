@@ -886,6 +886,9 @@ span.evchip{cursor:default}
 .shlist{display:grid;gap:2px;margin-top:2px}.shline{display:block;font-size:.72rem;line-height:1.25;border-left:3px solid var(--teal);padding:1px 0 1px 5px;color:var(--ink);overflow-wrap:anywhere;cursor:default}.shline.boh{border-left-color:var(--warn)}.shline .shr{color:var(--muted)}.shline .sht{font-weight:600}.shcount{font-size:.68rem;color:var(--muted);font:inherit;font-size:.68rem;border:0;background:none;padding:0;text-align:left;cursor:pointer}
 @media (max-width:520px){.calweek:not(.rows) .shline{font-size:.58rem;padding-left:3px;border-left-width:2px}}
 .calweek.rows .shlist{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:12px}
+/* Rick, Dec 8 2026: a dividing line between each person's shift in the Week view */
+.calweek .shlist{gap:9px}.calweek .shline{position:relative}.calweek .shline+.shline::before{content:'';position:absolute;left:-3px;right:0;top:-5px;border-top:1px solid var(--line)}
+.calweek.rows .shline+.shline::before{display:none}.calweek.rows .shline{border-bottom:1px solid var(--line);padding-bottom:4px}
 .calweek.rows{grid-template-columns:1fr;gap:8px}
 .calweek.rows .calday{min-height:52px;padding:8px 10px;gap:5px}
 .calweek.rows .evchip{white-space:nowrap;font-size:.8rem;padding:4px 6px;border-left-width:3px}
