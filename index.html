@@ -1175,6 +1175,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     <a href="#discounts" data-p="discounts"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>Discounts</a>
     <a href="#promos" data-p="promos"><svg viewBox="0 0 24 24"><path d="M3 11v2l13 5V6L3 11zM16 8a4 4 0 0 1 0 8M6 14l1 5h3l-1-4"/></svg>Specials</a>
     <a href="#events" data-p="events"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a>
+    <a href="#team" data-p="team"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="14.5" r="1.8"/><path d="M8.8 19.5a3.4 3.4 0 0 1 6.4 0"/></svg>Schedule</a>
     <a href="#reservations" data-p="reservations"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>Reserve</a>
     <a href="#inventory" data-p="inventory"><svg viewBox="0 0 24 24"><path d="M9 2h6M10 2v4l-3 4v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V10l-3-4V2M7 13h10"/></svg>Inventory</a>
     <a href="#costs" data-p="costs" hidden><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16V10M10 16V6M14 16v-4M18 16V8"/><path d="M3 4l5 3 4-3 5 4 4-2"/></svg>Owners</a>
@@ -1188,9 +1189,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const money = (n, c=2) => n==null||isNaN(n) ? '–' : '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
-  const PANELS = ['glance','drawers','tipouts','discounts','promos','events','reservations','inventory','clockins','club','costs','settings','admin'];
+  const PANELS = ['glance','drawers','tipouts','discounts','promos','events','team','reservations','inventory','clockins','club','costs','settings','admin'];
   const DAILY = ['glance','drawers','tipouts','discounts'];
-  const S = { boh:{wk:null,draft:{},editing:false,roster:null,rosterOpen:false}, ta:{wk:null,saving:{}}, tipAudit:null, cost:{area:'food',tab:'sum',vendor:'',q:'',open:null,month:'',subbed:false}, fcinv:null, weekly:null, msales:null, fcUnits:null, mg:{tab:'drinks',q:'',open:null,sort:'sold',editU:null}, wk2:{id:null,tab:0}, binv:null, bmonths:null, bprod:null, fmonths:null, fnotes:null, bohTips:{}, bohHours:{}, bohRoster:null, bohReq:null, rep:{on:false,tab:'value'}, mq:{on:false,tab:'pending',f:'all',q:''}, rec:{on:false,kind:'bar',tab:'drinks',q:'',edit:null,draft:null,mods:null,confirmDel:false}, frec:{tab:'plate',q:'',edit:null,draft:null,confirmDel:false}, recipes:{}, recMods:[], frecipes:{}, tmenu:[], topts:[], menureqs:[], invKind:'bar', inv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'bar',q:'',all:false}, finv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'freezer',q:'',all:false}, dcounts:[], bags:[], editing:null, dayDocs:{}, tipView:'day', tipWk:0, days:[], idx:0, day:null, promos:null, pweeks:[], pw:0, evWhen:'up', evView:(()=>{try{return localStorage.getItem('hq.evview')||'list';}catch(e){return 'list';}})(), evWeekDir:(()=>{try{return localStorage.getItem('hq.evweekdir')||'h';}catch(e){return 'h';}})(), resWhen:'up', other:null, events:[], clock:[], wk:0, panel:'glance', ok:false };
+  const S = { boh:{wk:null,draft:{},editing:false,roster:null,rosterOpen:false}, ta:{wk:null,saving:{}}, tipAudit:null, cost:{area:'food',tab:'sum',vendor:'',q:'',open:null,month:'',subbed:false}, fcinv:null, weekly:null, msales:null, fcUnits:null, mg:{tab:'drinks',q:'',open:null,sort:'sold',editU:null}, wk2:{id:null,tab:0}, binv:null, bmonths:null, bprod:null, fmonths:null, fnotes:null, bohTips:{}, bohHours:{}, bohRoster:null, bohReq:null, rep:{on:false,tab:'value'}, mq:{on:false,tab:'pending',f:'all',q:''}, rec:{on:false,kind:'bar',tab:'drinks',q:'',edit:null,draft:null,mods:null,confirmDel:false}, frec:{tab:'plate',q:'',edit:null,draft:null,confirmDel:false}, recipes:{}, recMods:[], frecipes:{}, tmenu:[], topts:[], menureqs:[], invKind:'bar', inv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'bar',q:'',all:false}, finv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'freezer',q:'',all:false}, dcounts:[], bags:[], editing:null, dayDocs:{}, tipView:'day', tipWk:0, days:[], idx:0, day:null, promos:null, pweeks:[], pw:0, evWhen:'up', evView:(()=>{try{return localStorage.getItem('hq.evview')||'list';}catch(e){return 'list';}})(), evWeekDir:(()=>{try{return localStorage.getItem('hq.evweekdir')||'h';}catch(e){return 'h';}})(), tmView:(()=>{try{return localStorage.getItem('hq.tmview')||'week';}catch(e){return 'week';}})(), tmWeekDir:(()=>{try{return localStorage.getItem('hq.tmweekdir')||'h';}catch(e){return 'h';}})(), team:[], resWhen:'up', other:null, events:[], clock:[], wk:0, panel:'glance', ok:false };
 
   function fmtDay(iso){ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}); }
   function longDay(iso){ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}); }
@@ -2051,6 +2052,103 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     if(Array.isArray(ev.guests)&&ev.guests.length){ S.evDel=false; S.evMsg='This event has a guest list, so it can\'t be deleted here. Clear the guests first or ask Rick.'; render(); return; }
     try{ await window.__db.collection('eventsarchive').doc(`${id}--${Date.now().toString(36)}`).set({...ev,id:undefined,archivedAt:new Date().toISOString(),archivedBy:S.meName||''}); await window.__db.collection('events').doc(id).delete(); S.evEdit=null; S.evDraft=null; S.evDel=false; S.evMsg=''; render(); }
     catch(x){ S.evDel=false; S.evMsg="Couldn't delete. Check your connection."; render(); } }
+  // ---- Team Schedule (Rick, Dec 8 2026): a team-only calendar (meetings, trainings, team events) with the same Week / Month
+  // calendar, tap-a-day-to-add editor and repeating entries as Events, but no List view. Each entry is one 'teamsched' doc
+  // (id prefix-date, never changes). Owners & GMs add and edit; Employee and Inventory logins can look but not change.
+  const TMCATS=['Staff meeting','Training','Pre-shift','Team event','Inspection','Deadline','Closed / hours','Other'];
+  const TMPFX={'Staff meeting':'meeting','Training':'training','Pre-shift':'preshift','Team event':'team','Inspection':'inspection','Deadline':'deadline','Closed / hours':'hours','Other':'other'};
+  const TMWHO=['All staff','FOH','BOH','Bar','Managers'];
+  const tmList=()=>S.team||[];
+  const tmOn=iso=>tmList().filter(e=>e.date===iso).sort((a,b)=>String(a.sort||'').localeCompare(String(b.sort||'')));
+  const tmChip=(e,short)=>{ const t=/^\d{2}:\d{2}$/.test(e.sort||'')?t12(e.sort,true)+' ':''; const lbl=`${t}${e.name||''}${e.who&&e.who!=='All staff'?' ('+e.who+')':''}`, txt=short?(e.name||''):lbl;
+    return S.full?`<button type="button" class="evchip" data-tmedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<button type="button" class="evchip" data-tmshow="${esc(e.id)}" title="${esc(lbl)}" aria-label="Open ${esc(lbl)}">${esc(txt)}</button>`; };
+  function tmTile(e){ const cls=(e.category||'').toLowerCase().replace(/[^a-z]+/g,'-');
+    return `<article class="etile">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`}
+      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc([e.time,e.who].filter(Boolean).join(' · '))}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${e.seriesRule?`<div class="note">Repeats ${esc(e.seriesRule)}</div>`:''}${S.full?`<button type="button" class="linkbtn" data-tmedit="${esc(e.id)}">Edit</button>`:''}</div></article>`; }
+  function tmShowCard(){ const e=tmList().find(x=>x.id===S.tmShow); if(!e) return '';
+    return `<section class="daygroup" id="tmshow"><div class="dhead" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(longDay(e.date))}</span><button type="button" class="mini" data-tmshow="">Close</button></div>${tmTile(e)}</section>`; }
+  function team(){
+    const V=S.tmView==='month'?'month':'week';
+    const views=`<div class="seg evviews" role="group" aria-label="Team Schedule view">${[['week','Week'],['month','Month']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" aria-pressed="${V===k}" data-tmview="${k}">${l}</button>`).join('')}</div>`;
+    const add=(S.tmNote?`<div class="card note" role="status" style="color:var(--good)">${esc(S.tmNote)}</div>`:'')+(S.full&&!S.tmEdit?`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-tmedit="new">+ Add to schedule</button></div>`:'');
+    const ed=S.full&&S.tmEdit?tmEditor():'';
+    return `<div><h1>Team Schedule</h1><div class="sub">${V==='week'?'Week view':'Month view'}${S.full?' · tap a day to add something':' · tap an item to see it'}</div></div>${views}${add}${ed}${S.full?'':tmShowCard()}${tmCalendar(V)}`;
+  }
+  function tmCalendar(V){
+    const today=isoOf(new Date()), a=new Date((S.tmAnchor||today)+'T12:00:00'), dir=S.tmWeekDir||'h';
+    const dayBox=(d,inMonth,max)=>{ const iso=isoOf(d), l=tmOn(iso), shown=max?l.slice(0,max):l;
+      const rows=V==='week'&&dir==='v'; const hd=V==='week'?(rows?d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}):d.toLocaleDateString('en-US',{weekday:'short'})+' '+d.getDate()):String(d.getDate());
+      return `<div class="calday${iso===today?' today':''}${inMonth?'':' other'}"${S.full?` data-tmday="${iso}" role="button" tabindex="0" aria-label="Add to the team schedule on ${esc(longDay(iso))}"`:''}><div class="calhd">${esc(hd)}</div>${shown.map(e=>tmChip(e,V!=='week')).join('')}${max&&l.length>max?`<button type="button" class="calmore" data-tmweek="${iso}">+${l.length-max} more</button>`:''}${S.full&&V==='week'?`<span class="caladd">${rows?'+ Add to schedule':'+ Add'}</span>`:''}</div>`; };
+    if(V==='week'){ const m=monOf(a), days=[...Array(7)].map((_,i)=>{const x=new Date(m); x.setDate(m.getDate()+i); return x;});
+      const lbl=`${days[0].toLocaleDateString('en-US',{month:'short',day:'numeric'})} – ${days[6].toLocaleDateString('en-US',{month:days[0].getMonth()===days[6].getMonth()?undefined:'short',day:'numeric'})}`;
+      return `<div class="calnav"><button type="button" class="mini" data-tmnav="-1" aria-label="Previous week">‹</button><b>${esc(lbl)}</b><button type="button" class="mini" data-tmnav="1" aria-label="Next week">›</button><button type="button" class="mini" data-tmnav="0">Today</button><span class="seg" role="group" aria-label="Week layout" style="margin-left:auto">${[['h','Columns'],['v','Rows']].map(([k,l])=>`<button type="button" class="${dir===k?'on':''}" aria-pressed="${dir===k}" data-tmdir="${k}">${l}</button>`).join('')}</span></div><div class="calweek${dir==='v'?' rows':''}">${days.map(d=>dayBox(d,true,0)).join('')}</div>
+        <div class="note" style="margin-top:6px">${S.full?'Tap an item to edit it':'Tap an item to open it'}</div>`; }
+    const first=new Date(a.getFullYear(),a.getMonth(),1,12), start=monOf(first), last=new Date(a.getFullYear(),a.getMonth()+1,0,12);
+    const cells=[]; for(let d=new Date(start); d<=last||cells.length%7; d.setDate(d.getDate()+1)) cells.push(new Date(d));
+    return `<div class="calnav"><button type="button" class="mini" data-tmnav="-1" aria-label="Previous month">‹</button><b>${esc(first.toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</b><button type="button" class="mini" data-tmnav="1" aria-label="Next month">›</button><button type="button" class="mini" data-tmnav="0">Today</button></div>
+      <div class="calmonth">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="caldow">${x}</div>`).join('')}${cells.map(d=>dayBox(d,d.getMonth()===first.getMonth(),3)).join('')}</div>
+      <div class="note" style="margin-top:6px">${S.full?'Tap an item to edit it':'Tap an item to open it'}</div>`;
+  }
+  function tmEditor(){
+    const id=S.tmEdit, cur=id==='new'?{}:(tmList().find(x=>x.id===id)||{}), d={...cur,...(S.tmDraft||{})};
+    const start=d.start??(/^\d{2}:\d{2}$/.test(d.sort||'')?d.sort:''), stop=d.stop??evEndOf(d);
+    return `<section class="card" id="tmbox"><h2>${id==='new'?'Add to the team schedule':'Edit '+esc(cur.name||'item')}</h2>
+    <form class="newform" data-tmform="1">
+      <label for="tm-name">What<input id="tm-name" required value="${esc(d.name||'')}" placeholder="e.g. All-staff meeting"></label>
+      <div class="rfrow"><label for="tm-date" style="flex:1">Date<input id="tm-date" type="date" required value="${esc(d.date||'')}"></label>
+        <label for="tm-cat" style="flex:1">Type<select id="tm-cat">${TMCATS.map(c=>`<option${c===(d.category||'Staff meeting')?' selected':''}>${esc(c)}</option>`).join('')}${d.category&&!TMCATS.includes(d.category)?`<option selected>${esc(d.category)}</option>`:''}</select></label></div>
+      <label for="tm-who">Who<select id="tm-who">${TMWHO.map(c=>`<option${c===(d.who||'All staff')?' selected':''}>${esc(c)}</option>`).join('')}${d.who&&!TMWHO.includes(d.who)?`<option selected>${esc(d.who)}</option>`:''}</select></label>
+      ${id==='new'?`<div class="rfrow"><label for="tm-rep" style="flex:2">Repeats<select id="tm-rep">${repOptions(d.date,d.repeat)}</select></label>
+        <label for="tm-until" style="flex:1">Until<input id="tm-until" type="date" value="${esc(d.until||repEndDefault(d.date))}"></label></div>
+        <div class="note">Repeating items are added as separate days (up to 100), so you can still change or cancel one day on its own. Days that already have an item of the same type are skipped.</div>`
+       :(cur.seriesId?`<label class="chk" for="tm-series"><input type="checkbox" id="tm-series"${d.series?' checked':''}> Also apply these changes to every later day in this series (${tmList().filter(x=>x.seriesId===cur.seriesId&&x.date>=cur.date).length} days${cur.seriesRule?', '+esc(cur.seriesRule):''})</label>`:'')}
+      <div class="rfrow"><label for="tm-start" style="flex:1">Starts<input id="tm-start" type="time" value="${esc(start)}"></label>
+        <label for="tm-stop" style="flex:1">Ends (optional)<input id="tm-stop" type="time" value="${esc(stop)}"></label></div>
+      <label for="tm-detail">Details the team sees<textarea id="tm-detail" rows="2" placeholder="e.g. Dining room · new menu tasting · wear your uniform">${esc(d.detail||'')}</textarea></label>
+      <label for="tm-img">Artwork or flyer link (optional)<input id="tm-img" inputmode="url" value="${esc(d.img||'')}" placeholder="https://… or leave empty for the logo"></label>
+      ${S.tmMsg?`<div class="note" role="status" style="color:var(--warn)">${esc(S.tmMsg)}</div>`:''}
+      <div class="bagbtns"><button type="submit" class="btn">${id==='new'?'Add':'Save'}</button><button type="button" class="btn ghost" data-tmedit="">Cancel</button>${id!=='new'?(S.tmDel?`<span class="cancelwarn"><b>Delete ${cur.seriesId?'which days':'this item'}?</b> <button type="button" class="mini danger" data-tmdel="yes">${cur.seriesId?'Just this day':'Yes, delete'}</button>${cur.seriesId?` <button type="button" class="mini danger" data-tmdel="series">This and every later day</button>`:''} <button type="button" class="mini" data-tmdel="no">Keep</button></span>`:`<button type="button" class="btn ghost" data-tmdel="ask">Delete</button>`):''}</div>
+      ${cur.updatedBy?`<div class="note">Last changed by ${esc(cur.updatedBy)}${cur.updatedAt?' · '+new Date(cur.updatedAt).toLocaleDateString('en-US',{month:'numeric',day:'numeric'}):''}</div>`:''}
+    </form></section>`;
+  }
+  function readTmForm(){ const f=document.querySelector('[data-tmform]'); if(!f) return {}; const v=i=>(f.querySelector('#'+i)||{value:''}).value.trim();
+    return {name:v('tm-name'),date:v('tm-date'),category:v('tm-cat'),who:v('tm-who'),start:v('tm-start'),stop:v('tm-stop'),detail:v('tm-detail'),img:v('tm-img'),repeat:v('tm-rep')||'none',until:v('tm-until'),series:!!(f.querySelector('#tm-series')||{}).checked}; }
+  const TMKEYS=['name','category','who','detail','sort','time','img'];
+  async function saveTeam(){
+    const f=readTmForm(); S.tmDraft=f; S.tmMsg='';
+    if(!f.name||!/^\d{4}-\d{2}-\d{2}$/.test(f.date)){ S.tmMsg='Add what it is and a date.'; render(); return; }
+    if(f.stop&&!f.start){ S.tmMsg='Add a start time, or clear the end time.'; render(); return; }
+    if(f.img&&!/^https:\/\/\S+$/i.test(f.img)){ S.tmMsg='The artwork link must start with https://'; render(); return; }
+    const db=window.__db, now=new Date().toISOString(), who=S.meName||'', pfx=TMPFX[f.category]||'other';
+    const base={name:f.name,category:f.category,who:f.who,detail:f.detail}; if(f.start){ base.sort=f.start; base.time=evTimeText(f.start,f.stop); } if(f.img) base.img=f.img;
+    if(S.tmEdit==='new'&&f.repeat&&f.repeat!=='none'){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(f.until||'')||f.until<f.date){ S.tmMsg='Pick an Until date on or after the first date.'; render(); return; }
+      const dates=repDates(f.date,f.repeat,f.until); if(!dates.length){ S.tmMsg='No dates match that pattern before the Until date.'; render(); return; }
+      const p=repParts(f.date), rule=f.repeat==='weekly'?`every ${DOW[p.dow]}`:f.repeat==='last'?`last ${DOW[p.dow]} monthly`:`${ORD[p.nth-1]} ${DOW[p.dow]} monthly`, sid=`${pfx}-${f.date}-s${Date.now().toString(36)}`;
+      const taken=new Set(tmList().filter(x=>(x.category||'')===f.category).map(x=>x.date)); const skipped=[], made=[];
+      for(const dt of dates){ if(taken.has(dt)){ skipped.push(dt); continue; }
+        let id=`${pfx}-${dt}`, n=2; while(tmList().some(x=>x.id===id)||made.includes(id)) id=`${pfx}-${dt}-${n++}`;
+        try{ await db.collection('teamsched').doc(id).set({...base,date:dt,seriesId:sid,seriesRule:rule,createdBy:who,createdAt:now,updatedBy:who,updatedAt:now}); made.push(id); }
+        catch(x){ S.tmMsg=`Saved ${made.length} of ${dates.length} days, then lost the connection. Check the calendar and add the rest.`; render(); return; } }
+      const fmt=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+      S.tmNote=`Added ${made.length} day${made.length===1?'':'s'} of ${f.name} (${rule}, through ${fmt(f.until)}).`+(skipped.length?` Skipped ${skipped.length} that already had a ${f.category}: ${skipped.map(fmt).join(', ')}.`:'');
+      S.tmEdit=null; S.tmDraft=null; render(); return; }
+    let id=S.tmEdit, cur={};
+    if(id==='new'){ const b=`${pfx}-${f.date}`; id=b; let n=2; while(tmList().some(x=>x.id===id)) id=`${b}-${n++}`; }
+    else cur=tmList().find(x=>x.id===id)||{};
+    const doc={...cur}; delete doc.id; for(const k of TMKEYS) delete doc[k];
+    Object.assign(doc,base,{date:f.date,updatedBy:who,updatedAt:now}); if(id!==S.tmEdit){ doc.createdBy=who; doc.createdAt=now; }
+    try{ await db.collection('teamsched').doc(id).set(doc);
+      let extra=0; if(cur.seriesId&&f.series){ for(const x of tmList().filter(x=>x.seriesId===cur.seriesId&&x.date>cur.date&&x.id!==id)){ const o={...x}; delete o.id; for(const k of TMKEYS){ if(doc[k]!==undefined) o[k]=doc[k]; else delete o[k]; } o.updatedBy=who; o.updatedAt=now; await db.collection('teamsched').doc(x.id).set(o); extra++; } }
+      S.tmNote=extra?`Saved, and updated ${extra} later day${extra===1?'':'s'} in the series.`:''; S.tmEdit=null; S.tmDraft=null; S.tmDel=false; render(); }
+    catch(x){ S.tmMsg="Couldn't save. Check your connection, or ask Rick for access."; render(); }
+  }
+  async function deleteTeam(all){ const cur=tmList().find(x=>x.id===S.tmEdit); if(!cur) return;
+    const go=all&&cur.seriesId? tmList().filter(x=>x.seriesId===cur.seriesId&&x.date>=cur.date) : [cur];
+    const db=window.__db, now=new Date().toISOString(); let n=0;
+    try{ for(const x of go){ const {id,...rest}=x; await db.collection('teamschedarchive').doc(`${id}--${Date.now().toString(36)}`).set({...rest,archivedAt:now,archivedBy:S.meName||''}); await db.collection('teamsched').doc(id).delete(); n++; } }
+    catch(x){ S.tmMsg=n?`Deleted ${n}, then lost the connection. Try again.`:"Couldn't delete. Check your connection."; S.tmDel=false; render(); return; }
+    S.tmNote=go.length>1?`Deleted ${n} days of ${cur.name}.`:''; S.tmEdit=null; S.tmDraft=null; S.tmDel=false; render(); }
   function otherRes(isPast){
     const o=S.other; const days=(o&&o.days)||[];
     const t=new Date(); t.setHours(0,0,0,0);
@@ -2071,9 +2169,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       + `<div class="note">Guest details are private to this page. From Toast reservations and wine club replies.</div>`;
   }
 
-  const TABNAMES={glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
+  const TABNAMES={glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',team:'Team Schedule',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
-  const limitedTabs=()=>S.role==='employee'?['events','reservations','club']:['inventory'];
+  const limitedTabs=()=>S.role==='employee'?['events','team','reservations','club']:['inventory','team'];
   const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
   function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
@@ -2091,7 +2189,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     <details class="card admsec"><summary><h2>Security</h2></summary><div class="note">Every screen's data is locked on the server by role. Owners see everything plus this Admin page. GMs see every tab. Inventory sees bar and food counts only. Removing someone cuts off their access right away.</div></details>`; }
   function settings(){ const h=getHidden();
     return `<div><h1>Settings</h1><div class="sub">${S.limited?'Appearance and text size':'Choose which tabs show on this phone'}</div></div>
-    ${S.limited?`<section class="card"><h2>Your access</h2><div class="note">${S.role==='employee'?'You have access to Events, Reservations and Captain\'s Club.':'You have access to Inventory (bar and food).'} Ask Rick or Dave if you need more.</div></section>`:''}
+    ${S.limited?`<section class="card"><h2>Your access</h2><div class="note">${S.role==='employee'?'You have access to Events, Team Schedule, Reservations and Captain\'s Club.':'You have access to Inventory (bar and food) and the Team Schedule.'} Ask Rick or Dave if you need more.</div></section>`:''}
     <section class="card" ${S.limited?'hidden':''}><h2>My tabs</h2><div class="toggles">${Object.entries(TABNAMES).map(([k,v])=>`<label class="tog"><input type="checkbox" id="tab-${k}" data-tabtoggle="${k}" ${h.includes(k)?'':'checked'}><span>${v}</span></label>`).join('')}</div>
     <div class="note">Hidden tabs still keep their data. Turn them back on anytime. Saved to your account, so each person keeps their own tabs.</div></section>
     <section class="card"><h2>Appearance</h2>
@@ -2796,7 +2894,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? pillbar(S.days.map(d=>fmtDay(d)),'data-day',S.idx) : '');
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
-    m.innerHTML = {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events,reservations,inventory,clockins,club,settings,admin}[S.panel]();
+    m.innerHTML = {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events,team,reservations,inventory,clockins,club,settings,admin}[S.panel]();
   }
   function moveCtrls(){ const m=$('main'), c=$('ctrls'); c.innerHTML=''; const title=[...m.children].find(el=>el.tagName==='DIV'&&el.firstElementChild&&el.firstElementChild.tagName==='H1'); const ht=$('htitle'); ht.innerHTML=''; if(title){ const h1=title.querySelector(':scope > h1'); if(h1) ht.appendChild(h1); if(title.children.length){ title.classList.add('ptitle'); c.appendChild(title); } } document.body.classList.toggle('has-ptitle', !!ht.children.length); [...m.children].filter(el=>el.matches('.invtop')).forEach(el=>{ if(!ht.children.length){ c.appendChild(el); return; } const slot=ht.querySelector('h1 .bagbtns'); if(slot&&!el.querySelector('[data-rec]')){ [...el.children].forEach(x=>slot.appendChild(x)); } else { el.classList.add('hinv'); ht.appendChild(el); } }); [...m.children].filter(el=>el.matches('.seg,.wkpick,.ifilters,.invtools,.recsels')).forEach(el=>c.appendChild(el)); c.hidden=!c.children.length; }
   const fitTotals=()=>{ const t=document.querySelector('.tscroll'), m=$('main'); if(!t||!m) return; if(t.querySelector('.vartable')){ t.style.maxHeight=Math.max(240,m.clientHeight-12)+'px'; return; } const top=t.getBoundingClientRect().top-m.getBoundingClientRect().top+m.scrollTop; t.style.maxHeight=Math.max(Math.round(m.clientHeight*0.6),m.clientHeight-(top-m.scrollTop<0?0:top-m.scrollTop)-16)+'px'; };
@@ -2824,7 +2922,8 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     if(vv){ vv.addEventListener('resize',()=>setTimeout(unzoom,250)); vv.addEventListener('scroll',()=>{ if(vv.scale<=1.01&&(vv.offsetLeft||window.scrollX)) window.scrollTo(0,window.scrollY); }); }
     window.__setZoomLocal=v=>{ z=+v; apply(); };
   })();
-  document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-evday]')){ e.preventDefault(); e.target.click(); } });
+  document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-evday],[data-tmday]')){ e.preventDefault(); e.target.click(); } });
+  document.addEventListener('submit',e=>{ const f=e.target.closest('[data-tmform]'); if(!f) return; e.preventDefault(); if(!S.full) return; saveTeam(); });
   document.addEventListener('submit',e=>{ const f=e.target.closest('[data-evform]'); if(!f) return; e.preventDefault(); if(!S.full) return; saveEvent(); });
   document.addEventListener('submit',e=>{ const f=e.target.closest('.odform'); if(!f) return; e.preventDefault(); if(!S.isOwner) return; docsUpload(f); });
   document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-frform]'); if(!f) return; e.preventDefault();
@@ -2918,6 +3017,14 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const evw=e.target.closest('[data-evweek]'); if(evw){ S.evView='week'; S.evAnchor=evw.dataset.evweek; render(); return; }
     const evdy=e.target.closest('[data-evday]'); if(evdy){ if(!S.full) return; S.evEdit='new'; S.evDraft={date:evdy.dataset.evday}; S.evNote=''; S.evDel=false; S.evMsg=''; render(); setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'}); const n=document.getElementById('ev-name'); n&&n.focus({preventScroll:true});},40); return; }
     const evd=e.target.closest('[data-evdel]'); if(evd){ if(!S.full) return; const v=evd.dataset.evdel; if(v==='yes'){ deleteEvent(); } else if(v==='series'){ deleteSeries(); } else { S.evDel=v==='ask'; render(); } return; }
+    const tmE=e.target.closest('[data-tmedit]'); if(tmE){ if(!S.full) return; S.tmEdit=tmE.dataset.tmedit||null; S.tmDraft=null; S.tmNote=''; S.tmDel=false; S.tmMsg=''; render(); if(S.tmEdit) setTimeout(()=>{const b=document.getElementById('tmbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
+    const tmv=e.target.closest('[data-tmview]'); if(tmv){ S.tmView=tmv.dataset.tmview; try{localStorage.setItem('hq.tmview',S.tmView);}catch(x){} render(); return; }
+    const tmn=e.target.closest('[data-tmnav]'); if(tmn){ const k=+tmn.dataset.tmnav, a=new Date((S.tmAnchor||isoOf(new Date()))+'T12:00:00'); if(k===0) S.tmAnchor=isoOf(new Date()); else { if(S.tmView!=='month') a.setDate(a.getDate()+7*k); else { a.setDate(1); a.setMonth(a.getMonth()+k); } S.tmAnchor=isoOf(a); } render(); return; }
+    const tmsh=e.target.closest('[data-tmshow]'); if(tmsh){ S.tmShow=tmsh.dataset.tmshow||null; render(); if(S.tmShow) setTimeout(()=>{const b=document.getElementById('tmshow'); b&&b.scrollIntoView({block:'start',behavior:'smooth'});},40); return; }
+    const tmdr=e.target.closest('[data-tmdir]'); if(tmdr){ S.tmWeekDir=tmdr.dataset.tmdir; try{localStorage.setItem('hq.tmweekdir',S.tmWeekDir);}catch(x){} render(); return; }
+    const tmw=e.target.closest('[data-tmweek]'); if(tmw){ S.tmView='week'; S.tmAnchor=tmw.dataset.tmweek; render(); return; }
+    const tmdy=e.target.closest('[data-tmday]'); if(tmdy){ if(!S.full) return; S.tmEdit='new'; S.tmDraft={date:tmdy.dataset.tmday}; S.tmNote=''; S.tmDel=false; S.tmMsg=''; render(); setTimeout(()=>{const b=document.getElementById('tmbox'); b&&b.scrollIntoView({block:'start'}); const n=document.getElementById('tm-name'); n&&n.focus({preventScroll:true});},40); return; }
+    const tmd=e.target.closest('[data-tmdel]'); if(tmd){ if(!S.full) return; const v=tmd.dataset.tmdel; if(v==='yes') deleteTeam(false); else if(v==='series') deleteTeam(true); else { S.tmDel=v==='ask'; render(); } return; }
     const rs=e.target.closest('[data-res]'); if(rs){S.resWhen=rs.dataset.res==='1'?'past':'up'; render(); return;}
     const pw=e.target.closest('[data-pw]'); if(pw){S.pw=+pw.dataset.pw; render(); return;}
     const dok=e.target.closest('[data-dcok]'); if(dok){saveDc(dok.dataset.dcok, dok.dataset.drawer, dok.dataset.kind, +dok.dataset.exp, +dok.dataset.exp); return;}
@@ -3119,7 +3226,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   { const va=document.getElementById('viewas'); if(va&&S.realOwner){ va.hidden=false; va.value='owner';
       va.addEventListener('change',()=>{ const r=va.value; S.viewAs=r; S.role=r; S.full=(r==='owner'||r==='gm'); S.isOwner=r==='owner'; S.limited=!S.full;
         va.classList.toggle('on',r!=='owner'); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=r!=='owner';
-        S.evEdit=null; S.evDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance'; route(); }); } }
+        S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance'; route(); }); } }
   applyTabs();
   if(location.hash==='#admin'||location.hash==='#costs') route();
   if(S.full){ S.fees={}; S.bands={}; db.collection('bandfees').onSnapshot(s=>{ S.fees={}; s.docs.forEach(d=>S.fees[d.id]=d.data()); if(S.panel==='events') render(); },()=>{}); db.collection('bands').onSnapshot(s=>{ S.bands={}; s.docs.forEach(d=>S.bands[d.id]={id:d.id,...d.data()}); window.__hqBands=S.bands; if(S.panel==='events') render(); },()=>{}); }
@@ -3128,6 +3235,8 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   window.__prefDoc=k=> uid? db.collection('data/users/'+uid).doc(k) : db.doc('prefs/'+k);
   const subPref=(k,fn)=>{ let migrated=false; window.__prefDoc(k).onSnapshot(s=>{ if(s.exists) fn(s.data()); else if(S.full && uid && !migrated){ migrated=true; db.doc('prefs/'+k).get().then(o=>{ if(o.exists){ fn(o.data()); window.__prefDoc(k).set(o.data()).catch(()=>{}); } }).catch(()=>{}); } },()=>{}); };
   if(S.limited){ clearTimeout(timer); S.ok=true; applyTabs(); route(); }
+  // Team Schedule: every role reads it; owners & GMs write (RLS, migration 0007).
+  db.collection('teamsched').onSnapshot(s=>{ S.team=s.docs.map(d=>({id:d.id,...d.data()})); if(S.panel==='team') render(); },()=>{ S.team=[]; });
   // Refresh the Reservations tab each minute so event check-in unlocks on time (1½ hours before start).
   setInterval(()=>{ if(S.panel==='reservations'&&!document.querySelector('main input:focus,main textarea:focus,main select:focus')) render(); },60000);
   if(S.limited&&S.role==='employee'){ // read-only feeds for staff on shift (RLS allows employees to read only these two collections)
