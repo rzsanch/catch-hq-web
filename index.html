@@ -894,7 +894,7 @@ span.evchip{cursor:default}
 .evchip.res{border-left-color:var(--warn);background:var(--warn-bg)}
 .evchip.int{border-left-color:var(--muted);background:var(--zebra)}
 .caladd{font-size:.75rem;color:var(--teal);font-weight:600}
-.tmwho select{font:inherit;font-size:.85rem;min-height:34px;max-width:190px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.shcount.who{color:var(--teal);font-weight:600}
+.tmwho select{font:inherit;font-size:.85rem;min-height:34px;max-width:190px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.shcount.who{color:var(--teal);font-weight:600}.shcount .shn{color:var(--warn);font-weight:800;font-size:1.1em}
 .shlist{display:grid;gap:2px;margin-top:2px}.shline{display:block;font-size:.72rem;line-height:1.25;border-left:3px solid var(--teal);padding:1px 0 1px 5px;color:var(--ink);overflow-wrap:anywhere;cursor:default}.shline.boh{border-left-color:var(--warn)}.shline .shr{color:var(--muted)}.shline .sht{font-weight:600}.shcount{font-size:.68rem;color:var(--muted);font:inherit;font-size:.68rem;border:0;background:none;padding:0;text-align:left;cursor:pointer}
 @media (max-width:520px){.calweek:not(.rows) .shline{font-size:.58rem;padding-left:3px;border-left-width:2px}}
 .calweek.rows .shlist{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:12px}
@@ -2107,7 +2107,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const today=isoOf(new Date()), a=new Date((S.tmAnchor||today)+'T12:00:00'), dir=S.tmWeekDir||'h';
     const dayBox=(d,inMonth,max)=>{ const iso=isoOf(d), l=tmOn(iso), shown=max?l.slice(0,max):l;
       const rows=V==='week'&&dir==='v'; const hd=V==='week'?(rows?d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}):d.toLocaleDateString('en-US',{weekday:'short'})+' '+d.getDate()):String(d.getDate());
-      const sh=S.tmShifts===false?'':(V==='week'?shLines(iso,rows):(shOn(iso).length?`<button type="button" class="shcount${S.tmWho?' who':''}" data-tmweek="${iso}">${S.tmWho?esc(shOn(iso).map(shTime).join(', ')):shOn(iso).length+' on shift'}</button>`:''));
+      const sh=S.tmShifts===false?'':(V==='week'?shLines(iso,rows):(shOn(iso).length?`<button type="button" class="shcount${S.tmWho?' who':''}" data-tmweek="${iso}">${S.tmWho?esc(shOn(iso).map(shTime).join(', ')):`<b class="shn">${shOn(iso).length}</b> on shift`}</button>`:''));
       return `<div class="calday${iso===today?' today':''}${inMonth?'':' other'}"${S.full?` data-tmday="${iso}" role="button" tabindex="0" aria-label="Add to the team schedule on ${esc(longDay(iso))}"`:''}><div class="calhd">${esc(hd)}</div>${shown.map(e=>tmChip(e,V!=='week')).join('')}${max&&l.length>max?`<button type="button" class="calmore" data-tmweek="${iso}">+${l.length-max} more</button>`:''}${S.full&&V==='week'?`<span class="caladd">${rows?'+ Add to schedule':'+ Add'}</span>`:''}${sh}</div>`; };
     const shTog=`<button type="button" class="mini${S.tmShifts===false?'':' on'}" data-tmshifts="1" aria-pressed="${S.tmShifts!==false}">${S.tmShifts===false?'Show shifts':'Hide shifts'}</button>`+shWhoSel();
     const shNote=(()=>{ const any=Object.values(S.shifts||{}).find(d=>d&&d.syncedAt); return S.tmShifts===false?'':`${S.tmWho?` · Showing only ${esc(S.tmWho)}'s shifts`:''} · Shifts from the Toast schedule${any?', updated '+new Date(any.syncedAt).toLocaleDateString('en-US',{month:'short',day:'numeric'}):''} (teal = front of house, orange = kitchen)`; })();
