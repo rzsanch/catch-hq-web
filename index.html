@@ -895,6 +895,7 @@ span.evchip{cursor:default}
 .evchip.int{border-left-color:var(--muted);background:var(--zebra)}
 .caladd{font-size:.75rem;color:var(--teal);font-weight:600}
 main.mainwide{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.sbgb{display:inline-flex;align-items:center;gap:6px;font-size:.85rem}.sbgb select{font:inherit;font-size:.85rem;min-height:32px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.sbcount{font-weight:400;color:var(--muted)}
 .sbbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}.sbtbl{width:100%;table-layout:fixed;min-width:860px}.sbtbl td,.sbtbl th{vertical-align:top;overflow-wrap:anywhere}.sbtbl col.sbcn{width:130px}.sbtbl col.sbch{width:58px}.sbtbl .sbname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sbgrp th{background:var(--zebra);text-align:left;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}.sbsh{display:block;width:100%;text-align:left;font:inherit;font-size:.74rem;line-height:1.25;margin:0 0 3px;padding:3px 5px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.sbsh.pub{background:var(--zebra);color:var(--muted)}.sbsh.draft{border:1px dashed var(--teal);cursor:pointer}.sbsh.new{border:1px solid var(--good);background:color-mix(in srgb,var(--good) 12%,transparent);cursor:pointer}.sbsh.upd{border:1px solid var(--warn);background:var(--warn-bg);cursor:pointer}.sbsh.del{text-decoration:line-through;opacity:.6}.note span.sbsh{display:inline-block;width:auto;margin-right:4px}.sbadd{font:inherit;font-size:.8rem;border:1px dashed var(--line);background:none;color:var(--muted);border-radius:6px;width:100%;padding:1px 0;cursor:pointer}.sbot{color:var(--warn);font-weight:700}.sbfoot td,.sbfoot th{font-size:.78rem;font-weight:600}.sbedit{margin:10px 0}.linkish{background:none;border:0;color:var(--teal);text-decoration:underline;font:inherit;cursor:pointer;padding:0}
 .tmwho select{font:inherit;font-size:.85rem;min-height:34px;max-width:190px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.shcount.who{color:var(--teal);font-weight:600}.shcount .shn{color:var(--warn);font-weight:800;font-size:1.1em}
 .shlist{display:grid;gap:2px;margin-top:2px}.shline{display:block;font-size:.72rem;line-height:1.25;border-left:3px solid var(--teal);padding:1px 0 1px 5px;color:var(--ink);overflow-wrap:anywhere;cursor:default}.shline.boh{border-left-color:var(--warn)}.shline .shr{color:var(--muted)}.shline .sht{font-weight:600}.shcount{font-size:.68rem;color:var(--muted);font:inherit;font-size:.68rem;border:0;background:none;padding:0;text-align:left;cursor:pointer}
@@ -2945,20 +2946,29 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       <button type="button" class="mini" data-sb="staff"${B.busy?' disabled':''}>Refresh staff list</button>
       ${W&&!W.shifts.length&&!B.create.length?`<button type="button" class="mini" data-sb="copy"${B.busy?' disabled':''}>Copy previous week</button>`:''}
       ${nch?`<button type="button" class="btn" data-sb="save"${B.busy?' disabled':''}>Save ${nch} change${nch>1?'s':''} as 7shifts draft</button><button type="button" class="mini" data-sb="discard"${B.busy?' disabled':''}>Discard changes</button>`:''}
+      <label class="sbgb">Group by <select data-sbgroup="1"><option value="dept"${(S.sbGroup||'dept')==='dept'?' selected':''}>FOH / BOH</option><option value="role"${S.sbGroup==='role'?' selected':''}>Role</option><option value="none"${S.sbGroup==='none'?' selected':''}>No groups (A–Z)</option></select></label>
+      <label class="sbgb"><input type="checkbox" data-sbonly="1"${S.sbOnlySched?' checked':''}> Scheduled only</label>
       <span class="note" role="status">${esc(B.busy||B.msg||'')}</span></div>`;
     if(!ST) return head+bar+`<div class="empty">Staff list not loaded yet. Tap “Refresh staff list”.</div>`;
     if(!W) return head+bar+`<div class="empty">This week isn't loaded yet. Tap “Load from 7shifts”.</div>`;
     const rows=sbRows();
     const people=(ST.people||[]).filter(p=>!/^front counter/i.test(p.first+' '+p.last));
-    const deptOf=p=>{ const r=roles[(p.roles||[])[0]]; return r?r.department_id:0; };
-    const groups={}; people.forEach(p=>{ const d=deptOf(p); (groups[d]=groups[d]||[]).push(p); });
-    const order=Object.keys(groups).sort((a,b)=>{ const n=x=>({'Front of House':0,'Back of House':1}[deps[x]]??2); return n(a)-n(b); });
+    // Group by (Rick, Dec 9 2026): Department (FOH/BOH), Role (the role they work most this week, else their main role) or none (A–Z)
+    const GB=S.sbGroup||'dept', liveW=rows.filter(r=>r.pend!=='del');
+    const mainRole=p=>{ const c={}; liveW.filter(r=>r.user_id===p.id&&r.role_id).forEach(r=>c[r.role_id]=(c[r.role_id]||0)+sbHrs(r.start,r.end)); const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]; return top?+top:(p.roles||[])[0]||0; };
+    const deptOf=p=>{ const r=roles[mainRole(p)]; return r?r.department_id:0; };
+    const shown=S.sbOnlySched?people.filter(p=>liveW.some(r=>r.user_id===p.id)):people;
+    const keyOf=p=>GB==='role'?(liveW.some(r=>r.user_id===p.id)?'r'+mainRole(p):'zz'):GB==='none'?'all':'d'+deptOf(p);
+    const nameOf=k=>k==='all'?'':k==='zz'?'Not scheduled this week':k[0]==='r'?((roles[+k.slice(1)]||{}).name||'No role'):(deps[+k.slice(1)]||'Other');
+    const groups={}; shown.forEach(p=>{ const k=keyOf(p); (groups[k]=groups[k]||[]).push(p); });
+    const rank=k=>{ if(k==='zz') return [9,'']; if(k[0]==='r'){ const r=roles[+k.slice(1)]||{}; return [({'Front of House':0,'Back of House':1}[deps[r.department_id]]??2),r.name||'']; } return [({'Front of House':0,'Back of House':1}[deps[+k.slice(1)]]??2),'']; };
+    const order=Object.keys(groups).sort((a,b)=>{ const x=rank(a),y=rank(b); return x[0]-y[0]||x[1].localeCompare(y[1]); });
     const cell=(p,day)=>{ const mine=rows.filter(r=>r.user_id===p.id&&r.start.slice(0,10)===day).sort((a,b)=>a.start.localeCompare(b.start));
       return mine.map(r=>{ const cls=r.pend==='new'?'new':r.pend==='del'?'del':r.pend==='upd'?'upd':r.draft?'draft':'pub'; const lbl=`${sbHm(r.start)}–${sbHm(r.end)} ${(roles[r.role_id]||{}).name||''}`;
         return r.draft&&r.pend!=='del'?`<button type="button" class="sbsh ${cls}" data-sbedit="${r.id}" title="${r.pend==='new'?'New (not saved yet)':'Draft'}${r.notes?' · '+esc(r.notes):''}">${esc(lbl)}</button>`:`<span class="sbsh ${cls}" title="${r.pend==='del'?'Will be removed':'Published – change it in 7shifts'}${r.notes?' · '+esc(r.notes):''}">${esc(lbl)}${r.pend==='del'?` <button type="button" class="linkish" data-sbundo="${r.id}">undo</button>`:''}</span>`; }).join('')+`<button type="button" class="sbadd" data-sbnew="${p.id}|${day}" aria-label="Add shift for ${esc(p.first)} on ${esc(sbDayName(day))}">+</button>`; };
     const live=rows.filter(r=>r.pend!=='del');
     const hrsP=p=>live.filter(r=>r.user_id===p.id).reduce((a,r)=>a+sbHrs(r.start,r.end),0);
-    const body=order.map(d=>`<tr class="sbgrp"><th colspan="9">${esc(deps[d]||'Other')}</th></tr>`+groups[d].sort((a,b)=>(a.first+a.last).localeCompare(b.first+b.last)).map(p=>{ const h=hrsP(p); return `<tr><th scope="row" class="sbname">${esc(p.first)} ${esc((p.last||'').slice(0,1))}.</th>${days.map(day=>`<td>${cell(p,day)}</td>`).join('')}<td class="r${h>40?' sbot':''}">${h?h.toFixed(1):''}</td></tr>`; }).join('')).join('');
+    const body=order.map(d=>(nameOf(d)?`<tr class="sbgrp"><th colspan="9">${esc(nameOf(d))} <span class="sbcount">(${groups[d].length})</span></th></tr>`:'')+groups[d].sort((a,b)=>(a.first+a.last).localeCompare(b.first+b.last)).map(p=>{ const h=hrsP(p); return `<tr><th scope="row" class="sbname">${esc(p.first)} ${esc((p.last||'').slice(0,1))}.</th>${days.map(day=>`<td>${cell(p,day)}</td>`).join('')}<td class="r${h>40?' sbot':''}">${h?h.toFixed(1):''}</td></tr>`; }).join('')).join('');
     const openRows=live.filter(r=>!r.user_id);
     const foot=`<tr class="sbfoot"><th scope="row">Hours</th>${days.map(day=>{ const x=live.filter(r=>r.start.slice(0,10)===day); return `<td class="r">${x.reduce((a,r)=>a+sbHrs(r.start,r.end),0).toFixed(1)} h · ${new Set(x.map(r=>r.user_id)).size} ppl</td>`; }).join('')}<td class="r"><b>${live.reduce((a,r)=>a+sbHrs(r.start,r.end),0).toFixed(1)}</b></td></tr>`;
     const tbl=`<div class="scroll"><table class="wide sbtbl"><colgroup><col class="sbcn">${days.map(()=>'<col>').join('')}<col class="sbch"></colgroup><thead><tr><th>Team member</th>${days.map(d=>`<th>${esc(sbDayName(d))}</th>`).join('')}<th class="r">Hrs</th></tr></thead><tbody>${body}${openRows.length?`<tr class="sbgrp"><th colspan="9">Open shifts (${openRows.length}) – manage in 7shifts</th></tr>`:''}</tbody><tfoot>${foot}</tfoot></table></div>`;
@@ -2997,6 +3007,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       B.create=[]; B.upd={}; B.del={}; B.edit=null;
       return `Saved to 7shifts as draft: ${r.created} added, ${r.updated} changed, ${r.deleted} removed.`+(r.skipped&&r.skipped.length?` ${r.skipped.length} published shift(s) left alone.`:'')+(r.errors&&r.errors.length?` Problems: ${r.errors.join('; ')}`:''); });
   });
+  try{ S.sbGroup=localStorage.getItem('hq.sbgroup')||'dept'; S.sbOnlySched=localStorage.getItem('hq.sbonly')==='1'; }catch(x){}
+  document.addEventListener('change',e=>{ const g=e.target.closest&&e.target.closest('[data-sbgroup]'); if(g){ S.sbGroup=g.value; try{localStorage.setItem('hq.sbgroup',g.value);}catch(x){} render(); return; }
+    const o=e.target.closest&&e.target.closest('[data-sbonly]'); if(o){ S.sbOnlySched=o.checked; try{localStorage.setItem('hq.sbonly',o.checked?'1':'0');}catch(x){} render(); } });
   document.addEventListener('submit',e=>{ const f=e.target.closest('[data-sbform]'); if(!f) return; e.preventDefault(); const B=S.sb, E=B.edit; const roles=sbRoleTable(S.sbStaff);
     const st=f.st.value, en=f.en.value; if(!st||!en) return; const start=E.day+'T'+st, end=(en<=st?sbAdd(E.day,1):E.day)+'T'+en; const role_id=+f.role.value||null;
     const rec={user_id:E.user_id,role_id,department_id:(roles[role_id]||{}).department_id||null,start,end,notes:f.notes.value.trim()};
