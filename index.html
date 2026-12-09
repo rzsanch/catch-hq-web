@@ -3055,7 +3055,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   document.addEventListener('focusin',e=>{ if(e.target.matches&&e.target.matches('.tcell')){ window.__tcBusy=true; clearTimeout(window.__tcT); } });
   document.addEventListener('focusout',e=>{ if(e.target.matches&&e.target.matches('.tcell')&&!(e.relatedTarget&&e.relatedTarget.matches&&e.relatedTarget.matches('.tcell'))){ clearTimeout(window.__tcT); window.__tcT=setTimeout(()=>{ window.__tcBusy=false; if(S.panel==='inventory') render(); },400); } });
   const hdr=document.querySelector('header'); const setHH=()=>document.documentElement.style.setProperty('--hh', hdr.offsetHeight+'px'); setHH(); try{ new ResizeObserver(setHH).observe(hdr); }catch(e){ window.addEventListener('resize',setHH); }
-  function route(){ const h=location.hash.slice(1); const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl==='sched'&&!S.full) pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; render(); }
+  function route(){ const h=location.hash.slice(1); const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl==='sched'&&!S.full) pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
   applyTabs();
   window.addEventListener('hashchange', route);
   (()=>{ const mainEl=document.getElementById('main'); let z=1, z0=1; try{ z=+localStorage.getItem('hq.zoom')||1; }catch(e){}
@@ -3382,7 +3382,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
         va.classList.toggle('on',r!=='owner'); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=r!=='owner';
         S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance'; route(); }); } }
   applyTabs();
-  if(location.hash==='#admin'||location.hash==='#costs') route();
+  { const want=S.reqHash; S.reqHash=''; if(location.hash==='#admin'||location.hash==='#costs') route(); else if(['admin','costs','sched'].includes(want)){ try{ history.replaceState(null,'','#'+want); }catch(x){} route(); } } // re-open the requested tab once the sign-in role is known (Rick, Dec 9 2026: Build landed on Glance after a refresh and its tab link stopped working)
   if(S.full){ S.fees={}; S.bands={}; db.collection('bandfees').onSnapshot(s=>{ S.fees={}; s.docs.forEach(d=>S.fees[d.id]=d.data()); if(S.panel==='events') render(); },()=>{}); db.collection('bands').onSnapshot(s=>{ S.bands={}; s.docs.forEach(d=>S.bands[d.id]={id:d.id,...d.data()}); window.__hqBands=S.bands; if(S.panel==='events') render(); },()=>{}); }
   window.__hqEvents=()=>S.events||[];
   let uid=null; try{ uid=user? await user.id():null; }catch(e){}
