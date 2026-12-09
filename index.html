@@ -1140,6 +1140,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   nav.tabs{position:fixed;left:0;top:var(--hh,58px);bottom:0;height:auto;width:110px}
   .hlogo{position:fixed;left:0;top:0;width:110px;height:var(--hh,76px);object-fit:contain;padding:8px 10px;box-sizing:border-box;background:var(--teal);z-index:6;filter:none}
 }
+.newform label.sbgb{display:flex;flex-direction:row;align-items:center;gap:10px}.newform label.sbgb input{width:auto;margin:0}
 </style>
 
 <div class="app">
@@ -3615,7 +3616,7 @@ Dave and Rick</div></details></div>
   S.limited=!S.full;
   try{ S.isOwner=!!(user&&user.isOwner()); }catch(e){ S.isOwner=false; }
   try{ S.role=(user&&user.role&&user.role())||''; }catch(e){ S.role=''; }
-  if(window.__hqMe&&window.__hqMe.demo&&!document.getElementById('demobar')) document.body.insertAdjacentHTML('afterbegin','<div id="demobar" role="status" style="background:#F4C462;color:#0E2142;text-align:center;font:600 13px/1.4 system-ui,sans-serif;padding:6px 10px">Demo account · sample data only, no real staff or guests</div>');
+  if(window.__hqMe&&window.__hqMe.demo&&!document.getElementById('demobar')) (document.querySelector('header')||document.body).insertAdjacentHTML('beforeend','<div id="demobar" role="status" style="flex-basis:100%;width:100%;margin-top:6px;border-radius:6px;background:#F4C462;color:#0E2142;text-align:center;font:600 13px/1.4 system-ui,sans-serif;padding:6px 10px">Demo account · sample data only, no real staff or guests</div>');
   try{ if(user&&user.me){ const mm=await user.me(); S.meName=(mm&&(mm.name||mm.email))||''; } }catch(e){}
   { const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=!S.isOwner; }
   // View as (Rick, Dec 7 2026): owners can preview the app the way a GM, Inventory or Employee login sees it.
