@@ -3460,6 +3460,26 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
 .walletbtn{background:#000;color:#fff;border-color:#000;margin-top:10px}
 .mewin{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.metimes{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.metimes[hidden]{display:none}.meand{color:var(--muted,#667);font-size:.9rem}.linkish{background:none;border:0;padding:4px 0;color:var(--teal,#0f4c5c);font:inherit;font-weight:600;cursor:pointer}
 .etile.hasart{cursor:pointer}
+.navbadge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#c0392b;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}
+nav.tabs a{position:relative}
+.msglistcard{padding:0;overflow:hidden}.msgrow{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line,#e3e8ea);color:inherit;text-decoration:none}.msgrow:last-child{border-bottom:0}
+.msgrow.unread b{font-weight:800}.msgico{font-size:1.4rem;width:32px;text-align:center}.msgmid{flex:1;min-width:0;display:flex;flex-direction:column}.msgprev{color:var(--muted,#667);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92rem}
+.msgright{flex:none;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.msgcount{background:var(--teal,#0f4c5c);color:#fff;border-radius:10px;padding:0 7px;font:700 12px/20px system-ui,sans-serif}
+.msgpeople{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.msghead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.msgspacer{flex:1}
+.msgthread{display:flex;flex-direction:column;gap:10px}.msglist{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto;padding:4px}
+.msgb{max-width:85%;align-self:flex-start;background:var(--soft,#eef3f4);border-radius:14px;padding:8px 12px}.msgb.mine{align-self:flex-end;background:var(--teal,#0f4c5c);color:#fff}.msgb.mine .msgmeta{color:#cfe1e4}
+.msgb.special{border:2px solid #C69C4A}.msgmeta{font-size:.75rem;color:var(--muted,#667);display:flex;gap:6px;align-items:center}.msgtext{word-wrap:break-word}.msgtext.gone{font-style:italic;opacity:.7}
+.msgmore{background:none;border:0;color:inherit;font-size:1rem;cursor:pointer;padding:0 4px;min-width:28px}.msgacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.msgcompose{display:flex;gap:8px;align-items:flex-end}.msgcompose textarea{flex:1;font:inherit;padding:10px;border:1px solid var(--line,#d5dde3);border-radius:10px;resize:vertical;min-height:44px}
+.hbstmt{font-size:.92rem;line-height:1.5;background:var(--soft,#eef3f4);padding:12px;border-radius:10px}.hbchk{display:flex;gap:10px;align-items:flex-start;font-weight:600}.hbchk input{width:22px;height:22px;flex:none;margin-top:2px}
+.hbpadlbl{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-top:6px}.hbpad{width:100%;max-width:600px;aspect-ratio:3/1;background:#fff;border:1.5px dashed #9aa8ad;border-radius:10px;touch-action:none;display:block}
+.hbsigimg{display:block;max-width:300px;width:100%;background:#fff;border-radius:8px;border:1px solid var(--line,#d5dde3);margin-top:8px}.hbsigimg.small{max-width:180px}.hbwarn{color:#9a6200;font-weight:600}
+nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% - 16px);width:10px;height:10px;border-radius:50%;background:#c0392b}
+.hbform{display:grid;gap:10px}.hbform label:not(.hbchk){display:grid;gap:6px;font-weight:600}.hbform input[name=nm]{font:inherit;font-weight:400;padding:10px;border:1px solid var(--line,#d5dde3);border-radius:10px}
+.msgshifts{display:grid;gap:8px;margin:6px 0}.trcard{margin-top:8px;display:grid;gap:6px}.trstat{display:inline-block;font-size:.8rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#C69C4A;color:#2a1e12;justify-self:start}
+.trstat.approved{background:#2e7d32;color:#fff}.trstat.denied,.trstat.cancelled{background:#9aa8ad;color:#fff}.msgb.mine .trstat{box-shadow:0 0 0 1px #fff}
+.newform label.hbchk,.hbform label.hbchk{display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600}.newform label.hbchk input{width:22px;height:22px;flex:none;margin:0}
 </style>
 
 <div class="app">
@@ -3518,6 +3538,8 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     <a href="#team" data-p="team"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="14.5" r="1.8"/><path d="M8.8 19.5a3.4 3.4 0 0 1 6.4 0"/></svg>Team Schedule</a>
     <a href="#sched" data-p="sched" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Build</a>
     <a href="#me" data-p="me" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M17 3l2 2 3-3"/></svg>My Time</a>
+    <a href="#msgs" data-p="msgs"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.1A8 8 0 1 1 21 12z"/></svg>Messages<span class="navbadge" id="msgbadge" hidden></span></a>
+    <a href="#book" data-p="book"><svg viewBox="0 0 24 24"><path d="M4 4h9a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H4z"/><path d="M20 4h-3M20 4v13"/></svg>Handbook</a>
     <a href="#glance" data-p="glance"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Glance</a>
     <a href="#drawers" data-p="drawers"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Drawers</a>
     <a href="#tipouts" data-p="tipouts"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2 2.7 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.3-5-3.2"/></svg>Tips</a>
@@ -3537,7 +3559,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const money = (n, c=2) => n==null||isNaN(n) ? '–' : '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
-  const PANELS = ['sched','me','glance','drawers','tipouts','discounts','promos','events','team','reservations','inventory','clockins','club','costs','settings','admin'];
+  const PANELS = ['sched','me','msgs','book','glance','drawers','tipouts','discounts','promos','events','team','reservations','inventory','clockins','club','costs','settings','admin'];
   const DAILY = ['glance','drawers','tipouts','discounts'];
   const S = { boh:{wk:null,draft:{},editing:false,roster:null,rosterOpen:false}, ta:{wk:null,saving:{}}, tipAudit:null, cost:{area:'food',tab:'sum',vendor:'',q:'',open:null,month:'',subbed:false}, fcinv:null, weekly:null, msales:null, fcUnits:null, mg:{tab:'drinks',q:'',open:null,sort:'sold',editU:null}, wk2:{id:null,tab:0}, binv:null, bmonths:null, bprod:null, fmonths:null, fnotes:null, bohTips:{}, bohHours:{}, bohRoster:null, bohReq:null, rep:{on:false,tab:'value'}, mq:{on:false,tab:'pending',f:'all',q:''}, rec:{on:false,kind:'bar',tab:'drinks',q:'',edit:null,draft:null,mods:null,confirmDel:false}, frec:{tab:'plate',q:'',edit:null,draft:null,confirmDel:false}, recipes:{}, recMods:[], frecipes:{}, tmenu:[], topts:[], menureqs:[], invKind:'bar', inv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'bar',q:'',all:false}, finv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'freezer',q:'',all:false}, dcounts:[], bags:[], editing:null, dayDocs:{}, tipView:'day', tipWk:0, days:[], idx:0, day:null, promos:null, pweeks:[], pw:0, evWhen:'up', evView:(()=>{try{return localStorage.getItem('hq.evview')||'list';}catch(e){return 'list';}})(), evWeekDir:(()=>{try{return localStorage.getItem('hq.evweekdir')||'h';}catch(e){return 'h';}})(), tmView:(()=>{try{return localStorage.getItem('hq.tmview')||(window.innerWidth<700?'list':'week');}catch(e){return 'week';}})(), tmWeekDir:(()=>{try{return localStorage.getItem('hq.tmweekdir')||'h';}catch(e){return 'h';}})(), team:[], shifts:{}, tmShifts:(()=>{try{return localStorage.getItem('hq.tmshifts')!=='0';}catch(e){return true;}})(), tmWho:(()=>{try{return localStorage.getItem('hq.tmwho')||'';}catch(e){return '';}})(), resWhen:'up', other:null, events:[], clock:[], wk:0, panel:'glance', ok:false };
 
@@ -4545,9 +4567,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       + `<div class="note">Guest details are private to this page. From Toast reservations and wine club replies.</div>`;
   }
 
-  const TABNAMES={team:'Team Schedule',sched:'Build Schedule',me:'My Time',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
+  const TABNAMES={msgs:'Messages',book:'Handbook',team:'Team Schedule',sched:'Build Schedule',me:'My Time',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
-  const limitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.demo?['team','me','events','reservations']:['team','me','events','reservations','club']):['inventory','team']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
+  const limitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.demo?['team','me','msgs','book','events','reservations']:['team','me','msgs','book','events','reservations','club']):['inventory','team','msgs','book']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
   const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
   function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)||(a.dataset.p==='sched'&&!S.full)||(a.dataset.p==='me'&&S.role!=='employee')); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
@@ -4563,6 +4585,164 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     <details class="card admsec"><summary><h2>Team and passwords</h2></summary><div id="teamcard"></div></details>
     <details class="card admsec"><summary><h2>App data</h2></summary><div id="datacard"></div></details>
     <details class="card admsec"><summary><h2>Security</h2></summary><div class="note">Every screen's data is locked on the server by role. Owners see everything plus this Admin page. GMs see every tab. Inventory sees bar and food counts only. Removing someone cuts off their access right away.</div></details>`; }
+  // ---- Messages (Rick, Dec 9 2026): Announcements (managers post), Whole team, FOH, BOH, and private direct messages.
+  // DMs are private to the two people. Report/block/remove are here for Apple's user-content rules.
+  S.msg=S.msg||{inbox:[],msgs:[],people:null,blocks:[],loaded:false};
+  const MSGICON={announce:'📣',team:'👥',foh:'🍽️',boh:'🔪',dm:'💬'};
+  const msgTime=t=>{ const d=new Date(t), now=new Date(); return d.toDateString()===now.toDateString()?d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); };
+  async function msgInbox(){ try{ const { data, error } = await window.__sb.rpc('msg_inbox'); if(!error){ S.msg.inbox=data||[]; S.msg.loaded=true; msgBadge(); if(S.panel==='msgs'&&!S.msgChan) render(); } }catch(e){} }
+  function msgBadge(){ const n=(S.msg.inbox||[]).reduce((a,c)=>a+(c.muted?0:(+c.unread||0)),0); const b=document.getElementById('msgbadge'); if(b){ b.hidden=!n; b.textContent=n>99?'99+':String(n); } }
+  async function msgLoad(chan){ S.msg.loading=chan;
+    try{ const [m,bl]=await Promise.all([window.__sb.from('msg_messages').select('id,channel_id,author,author_name,body,kind,meta,created_at,deleted_at').eq('channel_id',chan).order('created_at',{ascending:false}).limit(150), window.__sb.rpc('msg_my_blocks')]);
+      if(S.msgChan!==chan) return; S.msg.msgs=(m.data||[]).reverse(); S.msg.blocks=(bl.data||[]); S.msg.loading=null; await window.__sb.rpc('msg_mark_read',{p_chan:chan}); msgInbox(); }
+    catch(e){ S.msg.loading=null; }
+    if(S.panel==='msgs'&&S.msgChan===chan){ render(); setTimeout(()=>{ const l=document.getElementById('msglist'); if(l) l.scrollTop=l.scrollHeight; },30); } }
+  let msgRT=null;
+  function msgLive(){ if(msgRT||!window.__sb) return; try{ msgRT=window.__sb.channel('hq-msgs').on('postgres_changes',{event:'*',schema:'public',table:'msg_messages'},p=>{ const r=p.new||{}; if(S.panel==='msgs'&&S.msgChan&&r.channel_id===S.msgChan) msgLoad(S.msgChan); else msgInbox(); }).subscribe(); }catch(e){} }
+  function msgsView(){ msgLive(); if(!S.msg.loaded&&!S.msg.inboxing){ S.msg.inboxing=true; msgInbox(); }
+    return S.msgChan?msgChanView(S.msgChan):msgInboxView(); }
+  function msgInboxView(){ const I=S.msg.inbox||[];
+    const row=c=>`<a class="msgrow${+c.unread&&!c.muted?' unread':''}" href="#msgs/${encodeURIComponent(c.id)}"><span class="msgico" aria-hidden="true">${MSGICON[c.kind]||'💬'}</span><span class="msgmid"><b>${esc(c.name)}</b>${c.muted?' <span class="note">· muted</span>':''}<span class="msgprev">${c.last_body?esc((c.kind==='dm'?'':(c.last_author||'').split(' ')[0]+': ')+c.last_body):'<i>No messages yet</i>'}</span></span><span class="msgright">${c.last_at?`<span class="note">${esc(msgTime(c.last_at))}</span>`:''}${+c.unread&&!c.muted?`<span class="msgcount">${c.unread}</span>`:''}</span></a>`;
+    const groups=I.filter(c=>c.kind!=='dm'), dms=I.filter(c=>c.kind==='dm'&&c.last_at);
+    const people=S.msg.picking?`<section class="card"><h2>New message</h2>${S.msg.people?`<div class="msgpeople">${S.msg.people.map(p=>`<button type="button" class="mini" data-msgdm="${esc(p.id)}">${esc(p.name||'')}</button>`).join('')||'<div class="note">No one else has a login yet.</div>'}</div>`:'<div class="note">Loading…</div>'}<div class="bagbtns"><button type="button" class="btn ghost" data-msgnew="0">Cancel</button></div></section>`:'';
+    return `<div><h1>Messages</h1><div class="sub">Team chat, announcements and direct messages</div></div>
+      <div class="bagbtns" style="margin:0 0 8px">${S.role==='employee'||S.full?msgActionBtns():''}<button type="button" class="btn" data-msgnew="1">New message</button></div>${people}${msgActionPanel()}
+      <section class="card msglistcard">${groups.map(row).join('')||'<div class="note" style="padding:12px">Loading…</div>'}</section>
+      ${dms.length?`<h2 style="margin:14px 4px 6px">Direct messages</h2><section class="card msglistcard">${dms.map(row).join('')}</section>`:''}
+      <div class="note" style="margin:10px 4px">Direct messages are private to the two people in them. Keep it professional. Anyone can report a message to the owners.</div>`; }
+  // Call-out and shift-trade buttons are added below (msgActionBtns / msgActionPanel)
+  let msgActionBtns=()=>'', msgActionPanel=()=>'';
+  function msgChanView(chan){ const c=(S.msg.inbox||[]).find(x=>x.id===chan)||{id:chan,kind:chan.startsWith('dm:')?'dm':'team',name:'Messages'};
+    if(S.msg.shown!==chan){ S.msg.shown=chan; S.msg.msgs=[]; S.msg.more=null; msgLoad(chan); }
+    const me=(window.__hqMe||{}).id; const canPost=c.kind!=='announce'||S.full||(window.__hqMe&&window.__hqMe.demo);
+    const blocked=c.kind==='dm'&&c.other_id&&(S.msg.blocks||[]).includes(c.other_id);
+    const msgs=(S.msg.msgs||[]).filter(m=>m.channel_id===chan);
+    const bub=m=>{ const mine=m.author&&m.author===me; const gone=!!m.deleted_at;
+      return `<div class="msgb${mine?' mine':''}${m.kind!=='text'?' special':''}"><div class="msgmeta">${mine?'You':esc(m.author_name||'')} · ${esc(msgTime(m.created_at))}${!gone?` <button type="button" class="msgmore" data-msgmore="${esc(m.id)}" aria-label="Message options">⋯</button>`:''}</div><div class="msgtext${gone?' gone':''}">${gone?'Message removed':esc(m.body).replace(/\n/g,'<br>')}</div>${msgExtra(m)}
+        ${S.msg.more===m.id?`<div class="msgacts">${mine||(S.full&&c.kind!=='dm')?`<button type="button" class="mini" data-msgdel="${esc(m.id)}">Remove</button>`:''}${!mine?`<button type="button" class="mini" data-msgrep="${esc(m.id)}">Report</button>`:''}${!mine&&m.author?`<button type="button" class="mini" data-msgblock="${esc(m.author)}">Block ${esc((m.author_name||'').split(' ')[0])}</button>`:''}<button type="button" class="mini" data-msgmore="">Close</button></div>`:''}</div>`; };
+    return `<div><h1>${esc(c.name)}</h1></div><div class="msghead"><a class="mini" href="#msgs" aria-label="Back to messages">‹ Back</a><span class="msgspacer"></span><button type="button" class="mini" data-msgmute="${c.muted?0:1}">${c.muted?'Unmute':'Mute'}</button>${c.kind==='dm'&&c.other_id?`<button type="button" class="mini" data-msgblock="${esc(c.other_id)}" data-unblock="${blocked?1:0}">${blocked?'Unblock':'Block'}</button>`:''}</div>
+      <section class="card msgthread"><div id="msglist" class="msglist">${S.msg.loading===chan&&!msgs.length?'<div class="note">Loading…</div>':msgs.map(bub).join('')||'<div class="note">No messages yet. Say hello!</div>'}</div>
+      ${blocked?'<div class="note">You blocked this person. Unblock to message them.</div>':canPost?`<form class="msgcompose" data-msgsend="${esc(chan)}"><textarea name="b" rows="2" maxlength="2000" placeholder="Write a message…" aria-label="Message" required></textarea><button type="submit" class="btn">Send</button></form>`:'<div class="note">Only managers post announcements.</div>'}</section>`; }
+  let msgExtra=()=>'';
+  document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-msgsend]'); if(!f) return; e.preventDefault(); const b=f.b.value.trim(); if(!b) return; const btn=f.querySelector('button'); btn.disabled=true;
+    const { error } = await window.__sb.rpc('msg_send',{p_chan:f.dataset.msgsend,p_body:b}); btn.disabled=false; if(error){ alert("Couldn't send: "+(error.message||'try again')); return; } f.b.value=''; msgLoad(f.dataset.msgsend); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&e.target.matches&&e.target.matches('.msgcompose textarea')&&!('ontouchstart' in window)){ e.preventDefault(); e.target.form.requestSubmit(); } });
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-msgnew],[data-msgdm],[data-msgmore],[data-msgdel],[data-msgrep],[data-msgblock],[data-msgmute]'); if(!t) return; const sb=window.__sb;
+    if(t.dataset.msgnew!==undefined){ S.msg.picking=t.dataset.msgnew==='1'; if(S.msg.picking&&!S.msg.people){ const { data } = await sb.rpc('msg_people'); S.msg.people=data||[]; } render(); return; }
+    if(t.dataset.msgdm){ const { data, error } = await sb.rpc('msg_open_dm',{p_other:t.dataset.msgdm}); if(error){ alert(error.message); return; } S.msg.picking=false; await msgInbox(); location.hash='#msgs/'+encodeURIComponent(data); return; }
+    if(t.dataset.msgmore!==undefined){ S.msg.more=t.dataset.msgmore||null; render(); return; }
+    if(t.dataset.msgdel){ if(!confirm('Remove this message for everyone?')) return; await sb.rpc('msg_delete',{p_id:t.dataset.msgdel}); S.msg.more=null; msgLoad(S.msgChan); return; }
+    if(t.dataset.msgrep){ const why=prompt('What is wrong with this message? The owners will review it.'); if(why==null) return; const { error } = await sb.rpc('msg_report',{p_id:t.dataset.msgrep,p_reason:why}); S.msg.more=null; alert(error?"Couldn't send the report.":'Thanks. The owners will review it.'); render(); return; }
+    if(t.dataset.msgblock){ const on=t.dataset.unblock!=='1'; if(on&&!confirm("Block this person? You won't see their messages and they can't message you directly.")) return; await sb.rpc('msg_block',{p_user:t.dataset.msgblock,p_on:on}); S.msg.more=null; msgLoad(S.msgChan); return; }
+    if(t.dataset.msgmute!==undefined){ await sb.rpc('msg_set_mute',{p_chan:S.msgChan,p_muted:t.dataset.msgmute==='1'}); await msgInbox(); render(); return; } });
+  setInterval(()=>{ if(window.__sb&&!document.hidden) msgInbox(); }, 60000);
+  setTimeout(()=>{ if(window.__sb) msgInbox(); }, 1500);
+  // ---- Employee Handbook (Rick, Dec 9 2026): read it in the app and sign with typed name + finger signature.
+  // Each new version needs a new signature. Owners upload new versions and see who has signed, on this same tab.
+  S.hb=S.hb||{loaded:false};
+  const HB_STATEMENT="I acknowledge receipt of the Fishermen's Catch Employee Handbook, including the Handbook Receipt and the Safety Pledge. I understand the Standards of Conduct and the rules, regulations and policies I am expected to follow, and I agree to abide by them. I understand the handbook is a general guide, is not an employment contract or a guarantee of continued employment, and that the Company may change its provisions at any time. I agree that my typed name and signature below are my electronic signature.";
+  async function hbLoad(){ S.hb.loading=true; try{ const { data } = await window.__sb.rpc('handbook_current'); S.hb.cur=data||null;
+      if(S.isOwner){ const st=await window.__sb.rpc('handbook_status'); S.hb.status=st.data||[]; } }catch(e){ S.hb.err=true; }
+    S.hb.loading=false; S.hb.loaded=true; hbBadge(); if(S.panel==='book') render(); }
+  function hbBadge(){ const a=document.querySelector('nav.tabs a[data-p="book"]'); if(a) a.classList.toggle('needsign', !!(S.hb.cur&&!S.hb.cur.signed)); }
+  async function hbOpen(){ const c=S.hb.cur; if(!c) return; try{ const { data, error } = await window.__sb.storage.from('handbook').createSignedUrl(c.path, 600); if(error) throw error;
+      if(window.ReactNativeWebView) toNative({type:'openUrl',url:data.signedUrl}); else window.open(data.signedUrl,'_blank','noopener'); S.hb.opened=true; render(); }catch(e){ alert("Couldn't open the handbook. Try again."); } }
+  function bookView(){ if(!S.hb.loaded&&!S.hb.loading) hbLoad(); const c=S.hb.cur;
+    const head=`<div><h1>Handbook</h1><div class="sub">The Fishermen's Catch Employee Handbook</div></div>`;
+    if(S.hb.loading&&!S.hb.loaded) return head+'<div class="card note">Loading…</div>';
+    let body='';
+    if(!c) body=`<section class="card"><div class="note">The handbook hasn't been posted yet.</div></section>`;
+    else {
+      body+=`<section class="card"><h2>${esc(c.label)}</h2><div class="note">${c.pages?c.pages+' pages · ':''}posted ${esc(new Date(c.published_at).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}))}</div><div class="bagbtns"><button type="button" class="btn" data-hbopen>Open the handbook</button></div></section>`;
+      if(c.signed) body+=`<section class="card hbsigned"><h2>✓ Signed</h2><div>Signed by <b>${esc(c.signed.name)}</b> on ${esc(new Date(c.signed.at).toLocaleString('en-US',{month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}.</div><img class="hbsigimg" src="${esc(c.signed.signature)}" alt="Your signature"></section>`;
+      else body+=`<form class="card hbform" data-hbsign><h2>Sign the handbook</h2>
+        ${S.hb.opened?'':'<div class="note hbwarn">Please open and read the handbook first.</div>'}
+        <p class="hbstmt">${esc(HB_STATEMENT)}</p>
+        <label class="hbchk"><input type="checkbox" name="ok" required> I have read the handbook and agree to the statement above</label>
+        <label>Your full name<input name="nm" autocomplete="name" required minlength="3" value="${esc((window.__hqMe||{}).name||'')}"></label>
+        <div class="hbpadlbl">Sign with your finger <button type="button" class="linkish" data-hbclear>Clear</button></div>
+        <canvas class="hbpad" id="hbpad" width="600" height="200" aria-label="Signature box"></canvas>
+        <div class="bagbtns"><button type="submit" class="btn">Sign</button></div></form>`;
+    }
+    if(S.isOwner) body+=hbOwnerHtml();
+    setTimeout(hbPadInit,0);
+    return head+body; }
+  function hbOwnerHtml(){ const st=S.hb.status||[]; const n=st.filter(r=>r.signed_at).length;
+    return `<section class="card"><h2>Owners: signatures</h2><div class="note">${n} of ${st.length} people with a login have signed the current version.</div>
+      <ul class="guests">${st.map(r=>`<li><div class="gtop"><b>${esc(r.name||'')}</b><span class="owedamt">${r.signed_at?`<span style="color:var(--good)">Signed ${esc(new Date(r.signed_at).toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</span>`:'<span class="sbot">Not yet</span>'}</span></div>${r.signature?`<img class="hbsigimg small" src="${esc(r.signature)}" alt="Signature of ${esc(r.typed_name||'')}"><div class="note">Typed name: ${esc(r.typed_name||'')}</div>`:''}</li>`).join('')}</ul></section>
+      <form class="card newform" data-hbpub><h2>Owners: post a new version</h2><div class="note">Upload the handbook as a PDF. Everyone will be asked to sign the new version and gets a notification.</div>
+        <label>Version label<input name="lbl" required placeholder="Revised May 1, 2026"></label><label>Handbook PDF<input type="file" name="f" accept="application/pdf" required></label>
+        <div class="bagbtns"><button type="submit" class="btn">Post new version</button></div></form>`; }
+  function hbPadInit(){ const cv=document.getElementById('hbpad'); if(!cv||cv.dataset.on) return; cv.dataset.on='1'; const x=cv.getContext('2d'); x.lineWidth=3; x.lineCap='round'; x.strokeStyle='#14202b'; let down=false, drew=false;
+    const pt=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]; };
+    cv.addEventListener('pointerdown',e=>{ down=true; cv.setPointerCapture(e.pointerId); const [a,b]=pt(e); x.beginPath(); x.moveTo(a,b); e.preventDefault(); });
+    cv.addEventListener('pointermove',e=>{ if(!down) return; const [a,b]=pt(e); x.lineTo(a,b); x.stroke(); drew=true; cv.dataset.drew='1'; e.preventDefault(); });
+    ['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,()=>{ down=false; })); }
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-hbopen],[data-hbclear]'); if(!t) return;
+    if(t.hasAttribute('data-hbopen')) hbOpen();
+    if(t.hasAttribute('data-hbclear')){ const cv=document.getElementById('hbpad'); if(cv){ cv.getContext('2d').clearRect(0,0,cv.width,cv.height); delete cv.dataset.drew; } } });
+  document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-hbsign]'); if(!f) return; e.preventDefault(); const cv=document.getElementById('hbpad');
+    if(!S.hb.opened&&!confirm("You haven't opened the handbook in the app yet. Sign anyway?")) return;
+    if(!cv||!cv.dataset.drew){ alert('Please sign in the box with your finger.'); return; }
+    const btn=f.querySelector('button[type=submit]'); btn.disabled=true;
+    const { error } = await window.__sb.rpc('handbook_sign',{p_version:S.hb.cur.id,p_name:f.nm.value.trim(),p_signature:cv.toDataURL('image/png'),p_statement:HB_STATEMENT,p_device:navigator.userAgent});
+    btn.disabled=false; if(error){ alert(error.message||"Couldn't save your signature."); return; } await hbLoad(); });
+  document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-hbpub]'); if(!f) return; e.preventDefault(); const file=f.f.files[0]; if(!file) return;
+    if(!/pdf$/i.test(file.type||file.name)){ alert('Please choose a PDF.'); return; } const btn=f.querySelector('button[type=submit]'); btn.disabled=true;
+    try{ const buf=await file.arrayBuffer(); const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(b=>b.toString(16).padStart(2,'0')).join('');
+      const pages=(new TextDecoder('latin1').decode(new Uint8Array(buf)).match(/\/Type\s*\/Page[^s]/g)||[]).length||null;
+      const path=`handbook-${new Date().toISOString().slice(0,10)}-${hash.slice(0,8)}.pdf`;
+      const up=await window.__sb.storage.from('handbook').upload(path,file,{contentType:'application/pdf',upsert:false}); if(up.error&&!/exists/i.test(up.error.message)) throw up.error;
+      const { error } = await window.__sb.rpc('handbook_publish',{p_label:f.lbl.value.trim(),p_path:path,p_sha:hash,p_pages:pages}); if(error) throw error;
+      alert('Posted. Everyone will be asked to sign the new version.'); await hbLoad(); }
+    catch(x){ alert("Couldn't post it: "+(x.message||'try again')); } btn.disabled=false; });
+  setTimeout(()=>{ if(window.__sb) hbLoad(); }, 2000);
+  // ---- Call-outs and shift trades (Rick, Dec 9 2026). Approving a trade records it; apply it in Build Schedule.
+  S.trades=S.trades||{};
+  const isDemo=()=>!!(window.__hqMe&&window.__hqMe.demo);
+  async function tradesLoad(){ try{ const { data } = await window.__sb.rpc('trades_list'); S.trades={}; (data||[]).forEach(t=>S.trades[t.id]=t);
+      if(S.full||isDemo()){ const c=await window.__sb.rpc('callouts_recent'); S.callouts=c.data||[]; } }catch(e){} }
+  const fmtShift=x=>`${new Date(x.shift_date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, ${mt12(x.start_time)}–${mt12(x.end_time)}`;
+  msgActionBtns=()=>`<button type="button" class="btn ghost" data-msgact="callout">Call out</button><button type="button" class="btn ghost" data-msgact="trade">Offer a shift</button>`;
+  msgActionPanel=()=>{ let h='';
+    const A=S.msg.act;
+    if(A){ const sh=S.msg.myShifts;
+      const pick=sh?(sh.length?sh.map((x,i)=>`<label class="hbchk"><input type="radio" name="sh" value="${i}"${i===0?' checked':''}> ${esc(fmtShift(x))}${x.role?` · ${esc(x.role)}`:''}</label>`).join(''):'<div class="note">You have no shifts on the posted schedule in the next 3 weeks.</div>'):'<div class="note">Loading your shifts…</div>';
+      h+=`<form class="card newform" data-msgactform="${A}"><h2>${A==='callout'?'Call out of a shift':'Offer a shift to the team'}</h2>
+        <div class="note">${A==='callout'?'Owners and managers get a notification right away. For emergencies, also call the restaurant at (805) 985-6200.':'Your coworkers see it in their FOH or kitchen chat. Someone taps "I\'ll take it", then a manager approves.'}</div>
+        <div class="msgshifts">${pick}</div>
+        <label>${A==='callout'?'Reason (for example: sick)':'Note (optional)'}<input name="why" maxlength="300"${A==='callout'?' required':''}></label>
+        ${A==='callout'?'<label class="hbchk"><input type="checkbox" name="cover" checked> Ask the team if someone can cover</label>':''}
+        <div class="bagbtns"><button type="submit" class="btn"${sh&&sh.length?'':' disabled'}>${A==='callout'?'Send call-out':'Offer shift'}</button><button type="button" class="btn ghost" data-msgact="">Cancel</button></div></form>`; }
+    if(S.full||isDemo()){ const C=(S.callouts||[]).filter(c=>!c.ack_at).slice(0,8), T=Object.values(S.trades||{}).filter(t=>t.status==='accepted');
+      if(C.length) h+=`<section class="card"><h2>Call-outs</h2><ul class="guests">${C.map(c=>`<li><div class="gtop"><b>${esc(c.name||'')}</b><span class="owedamt"><button type="button" class="mini" data-coack="${esc(c.id)}">Got it</button></span></div><div class="note">${esc(fmtShift(c))}${c.role?` · ${esc(c.role)}`:''}${c.reason?` · ${esc(c.reason)}`:''}</div></li>`).join('')}</ul></section>`;
+      if(T.length) h+=`<section class="card"><h2>Trades waiting for approval</h2><ul class="guests">${T.map(t=>`<li><div class="gtop"><b>${esc(t.to_name||'')} ← ${esc(t.from_name||'')}</b></div><div class="note">${esc(fmtShift(t))}${t.role?` · ${esc(t.role)}`:''}</div><div class="bagbtns"><button type="button" class="mini" data-trdec="${esc(t.id)}" data-ok="1">Approve</button><button type="button" class="mini" data-trdec="${esc(t.id)}" data-ok="0">Deny</button></div></li>`).join('')}</ul><div class="note">Approving records the trade and tells both people. Then move the shift in Build Schedule.</div></section>`; }
+    return h; };
+  msgExtra=m=>{ const id=m.meta&&m.meta.trade_id; if(!id||m.kind!=='trade') return ''; const t=S.trades[id]; if(!t) return '';
+    const me=(window.__hqMe||{}).id, mine=t.from_user===me;
+    const lbl={open:'Available',accepted:`${t.to_name} will take it · waiting for a manager`,approved:`Approved · ${t.to_name} works it`,denied:'Not approved',cancelled:'Taken back'}[t.status]||t.status;
+    let b='';
+    if(t.status==='open'&&!mine) b+=`<button type="button" class="mini" data-tracc="${esc(id)}">I'll take it</button>`;
+    if(mine&&(t.status==='open'||t.status==='accepted')) b+=`<button type="button" class="mini" data-trcan="${esc(id)}">Take it back</button>`;
+    if(t.status==='accepted'&&(S.full||isDemo())) b+=`<button type="button" class="mini" data-trdec="${esc(id)}" data-ok="1">Approve</button><button type="button" class="mini" data-trdec="${esc(id)}" data-ok="0">Deny</button>`;
+    return `<div class="trcard"><span class="trstat ${t.status}">${esc(lbl)}</span>${b?`<div class="msgacts">${b}</div>`:''}</div>`; };
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-msgact],[data-coack],[data-tracc],[data-trcan],[data-trdec]'); if(!t) return; const sb=window.__sb;
+    if(t.dataset.msgact!==undefined){ S.msg.act=t.dataset.msgact||null; S.msg.myShifts=null; render(); if(S.msg.act){ const { data } = await sb.rpc('my_upcoming_shifts'); S.msg.myShifts=data||[]; render(); } return; }
+    let r;
+    if(t.dataset.coack) r=await sb.rpc('callout_ack',{p_id:t.dataset.coack});
+    if(t.dataset.tracc){ if(!confirm('Pick up this shift? A manager still needs to approve.')) return; r=await sb.rpc('trade_accept',{p_id:t.dataset.tracc}); }
+    if(t.dataset.trcan){ if(!confirm('Take this shift back?')) return; r=await sb.rpc('trade_cancel',{p_id:t.dataset.trcan}); }
+    if(t.dataset.trdec){ const ok=t.dataset.ok==='1'; const note=prompt(ok?'Approve this trade. Note (optional):':'Deny this trade. Reason (optional):',''); if(note==null) return; r=await sb.rpc('trade_decide',{p_id:t.dataset.trdec,p_approve:ok,p_note:note}); }
+    if(r&&r.error){ alert(r.error.message||'Something went wrong.'); }
+    await tradesLoad(); if(S.msgChan) msgLoad(S.msgChan); else render(); });
+  document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-msgactform]'); if(!f) return; e.preventDefault(); const A=f.dataset.msgactform; const sh=(S.msg.myShifts||[])[+((f.sh&&f.sh.value)||(f.querySelector('input[name=sh]:checked')||{}).value||0)]; if(!sh) return;
+    const btn=f.querySelector('button[type=submit]'); btn.disabled=true; let r;
+    if(A==='callout') r=await window.__sb.rpc('callout_create',{p_date:sh.shift_date,p_start:sh.start_time,p_end:sh.end_time,p_role:sh.role||null,p_reason:f.why.value.trim(),p_ask_cover:!!(f.cover&&f.cover.checked)});
+    else r=await window.__sb.rpc('trade_post',{p_date:sh.shift_date,p_start:sh.start_time,p_end:sh.end_time,p_role:sh.role||null,p_dept:sh.dept||null,p_note:f.why.value.trim()});
+    btn.disabled=false; if(r.error){ alert(r.error.message||'Something went wrong.'); return; }
+    S.msg.act=null; alert(A==='callout'?'Sent. Your managers were notified.':'Your shift is posted for the team.'); await tradesLoad(); await msgInbox(); render(); });
+  const _msgLoad=msgLoad; msgLoad=async chan=>{ await tradesLoad(); return _msgLoad(chan); };
+  const _msgInbox=msgInbox; msgInbox=async()=>{ if(S.panel==='msgs'&&!S.msgChan) await tradesLoad(); return _msgInbox(); };
   // ---- Phone app features (Dec 9 2026): staff ID card, Face ID lock, push notifications
   // The phone app tells the page what it can do through window.__hqNative; the page asks it through postMessage.
   window.HQ_WALLET=true; // staff-pass function is live (Dec 9 2026)
@@ -5661,7 +5841,7 @@ Dave and Rick</div></details></div>
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? pillbar(S.days.map(d=>fmtDay(d)),'data-day',S.idx) : '');
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
-    m.innerHTML = {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events,team,sched:schedView,me:meView,reservations,inventory,clockins,club,settings,admin}[S.panel]();
+    m.innerHTML = {msgs:msgsView,book:bookView,glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events,team,sched:schedView,me:meView,reservations,inventory,clockins,club,settings,admin}[S.panel]();
   }
   function moveCtrls(){ const m=$('main'), c=$('ctrls'); c.innerHTML=''; const title=[...m.children].find(el=>el.tagName==='DIV'&&el.firstElementChild&&el.firstElementChild.tagName==='H1'); const ht=$('htitle'); ht.innerHTML=''; if(title){ const h1=title.querySelector(':scope > h1'); if(h1) ht.appendChild(h1); if(title.children.length){ title.classList.add('ptitle'); c.appendChild(title); } } document.body.classList.toggle('has-ptitle', !!ht.children.length); [...m.children].filter(el=>el.matches('.invtop')).forEach(el=>{ if(!ht.children.length){ c.appendChild(el); return; } const slot=ht.querySelector('h1 .bagbtns'); if(slot&&!el.querySelector('[data-rec]')){ [...el.children].forEach(x=>slot.appendChild(x)); } else { el.classList.add('hinv'); ht.appendChild(el); } }); [...m.children].filter(el=>el.matches('.seg,.wkpick,.ifilters,.invtools,.recsels')).forEach(el=>c.appendChild(el)); c.hidden=!c.children.length; }
   const fitTotals=()=>{ const t=document.querySelector('.tscroll'), m=$('main'); if(!t||!m) return; if(t.querySelector('.vartable')){ t.style.maxHeight=Math.max(240,m.clientHeight-12)+'px'; return; } const top=t.getBoundingClientRect().top-m.getBoundingClientRect().top+m.scrollTop; t.style.maxHeight=Math.max(Math.round(m.clientHeight*0.6),m.clientHeight-(top-m.scrollTop<0?0:top-m.scrollTop)-16)+'px'; };
@@ -5675,7 +5855,7 @@ Dave and Rick</div></details></div>
   document.addEventListener('focusin',e=>{ if(e.target.matches&&e.target.matches('.tcell')){ window.__tcBusy=true; clearTimeout(window.__tcT); } });
   document.addEventListener('focusout',e=>{ if(e.target.matches&&e.target.matches('.tcell')&&!(e.relatedTarget&&e.relatedTarget.matches&&e.relatedTarget.matches('.tcell'))){ clearTimeout(window.__tcT); window.__tcT=setTimeout(()=>{ window.__tcBusy=false; if(S.panel==='inventory') render(); },400); } });
   const hdr=document.querySelector('header'); const setHH=()=>document.documentElement.style.setProperty('--hh', hdr.offsetHeight+'px'); setHH(); try{ new ResizeObserver(setHH).observe(hdr); }catch(e){ window.addEventListener('resize',setHH); }
-  function route(){ if(/^#staff\/[0-9a-f-]{36}$/i.test(location.hash)){ staffVerify(location.hash.slice(7)); return; } const h=location.hash.slice(1); const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl==='sched'&&!S.full) pnl='glance'; if(pnl==='me'&&S.role!=='employee') pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
+  function route(){ if(/^#staff\/[0-9a-f-]{36}$/i.test(location.hash)){ staffVerify(location.hash.slice(7)); return; } let h=location.hash.slice(1); if(h.startsWith('msgs/')){ S.msgChan=decodeURIComponent(h.slice(5)); h='msgs'; } else if(h==='msgs') S.msgChan=null; const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl==='sched'&&!S.full) pnl='glance'; if(pnl==='me'&&S.role!=='employee') pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
   applyTabs();
   window.addEventListener('hashchange', route);
   (()=>{ const mainEl=document.getElementById('main'); let z=1, z0=1; try{ z=+localStorage.getItem('hq.zoom')||1; }catch(e){}
