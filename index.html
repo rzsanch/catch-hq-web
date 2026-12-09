@@ -2924,6 +2924,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const sbHrs=(a,b)=>Math.max(0,(new Date(b+':00')-new Date(a+':00'))/36e5);
   const sbDayName=iso=>new Date(iso+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
   function sbSub(){ const B=S.sb; if(B.subbed||!window.__db) return; B.subbed=true; const db=window.__db;
+    db.doc('schedroles/map').onSnapshot(s=>{ S.sbRoleMap=s.exists?(s.data().roles||[]):[]; if(S.panel==='sched') render(); },()=>{ S.sbRoleMap=[]; });
     db.doc('schedstaff/current').onSnapshot(s=>{ S.sbStaff=s.exists?s.data():null; if(S.panel==='sched') render(); },()=>{ S.sbStaff=null; });
     db.collection('schedweek').onSnapshot(s=>{ S.sbWeeks={}; s.docs.forEach(d=>S.sbWeeks[d.id]=d.data()); if(S.panel==='sched') render(); },()=>{ S.sbWeeks={}; }); }
   async function sbRpc(action,args){ const { data, error } = await window.__sb.rpc('hq_sched',{ p_action:action, p_args:args||{} }); if(error) throw error; return data||{}; }
@@ -2935,7 +2936,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     return out; }
   const sbChanges=()=>{ const B=S.sb; return B.create.length+Object.keys(B.upd).length+Object.keys(B.del).length; };
   function schedView(){ sbSub(); const B=S.sb; if(!B.week) B.week=sbNextMon(); const ST=S.sbStaff, W=(S.sbWeeks||{})[B.week];
-    const days=[0,1,2,3,4,5,6].map(i=>sbAdd(B.week,i)); const roles=Object.fromEntries(((ST&&ST.roles)||[]).map(r=>[r.id,r])); const deps=Object.fromEntries(((ST&&ST.departments)||[]).map(d=>[d.id,d.name]));
+    const days=[0,1,2,3,4,5,6].map(i=>sbAdd(B.week,i)); const roles=sbRoleTable(ST); const deps=Object.fromEntries(((ST&&ST.departments)||[]).map(d=>[d.id,d.name]));
     const head=`<div><h1>Build Schedule</h1><div class="sub">Build the week here. Saves to 7shifts as an unpublished draft (no staff notices); review and publish in 7shifts, which sends it to Toast for clock-in enforcement. Published shifts are locked here.</div></div>`;
     const nch=sbChanges();
     const bar=`<div class="sbbar no-print"><button type="button" class="mini" data-sb="prev" aria-label="Previous week">‹</button><b>Week of ${esc(sbDayName(days[0]))} – ${esc(sbDayName(days[6]))}</b><button type="button" class="mini" data-sb="next" aria-label="Next week">›</button>
@@ -2962,10 +2963,13 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const tbl=`<div class="scroll"><table class="wide sbtbl"><thead><tr><th>Team member</th>${days.map(d=>`<th>${esc(sbDayName(d))}</th>`).join('')}<th class="r">Hrs</th></tr></thead><tbody>${body}${openRows.length?`<tr class="sbgrp"><th colspan="9">Open shifts (${openRows.length}) – manage in 7shifts</th></tr>`:''}</tbody><tfoot>${foot}</tfoot></table></div>`;
     const legend=`<div class="note no-print"><span class="sbsh pub">Published</span> <span class="sbsh draft">Draft in 7shifts</span> <span class="sbsh new">New – not saved</span> <span class="sbsh upd">Changed – not saved</span> · Loaded ${W.loadedAt?esc(new Date(W.loadedAt).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):''}</div>`;
     return head+bar+sbEditor(roles)+legend+tbl; }
+  // HQ role names (Rick, Dec 9 2026): the two 7shifts "Manager" roles show as FOH Manager and BOH Manager (schedroles/map)
+  function sbRoleTable(ST){ const t=Object.fromEntries(((ST&&ST.roles)||[]).map(r=>[r.id,{...r}])); (S.sbRoleMap||[]).forEach(o=>{ if(t[o.id]) Object.assign(t[o.id],{name:o.name,department_id:o.department_id}); }); return t; }
   function sbEditor(roles){ const B=S.sb, E=B.edit; if(!E) return ''; const ST=S.sbStaff; const p=(ST.people||[]).find(x=>x.id===E.user_id)||{first:'?',last:'',roles:[]};
     const ropts=(p.roles||[]).map(id=>roles[id]).filter(Boolean); if(E.role_id&&!ropts.some(r=>r.id===E.role_id)&&roles[E.role_id]) ropts.push(roles[E.role_id]);
+    const other=Object.values(roles).filter(r=>!ropts.some(x=>x.id===r.id)&&r.name!=='Owner').sort((a,b)=>a.name.localeCompare(b.name));
     return `<form class="card sbedit no-print" data-sbform="1"><h2>${E.id&&!String(E.id).startsWith('n')?'Edit draft shift':'New shift'} · ${esc(p.first)} ${esc(p.last)} · ${esc(sbDayName(E.day))}</h2>
-      <div class="newform"><label>Role<select name="role">${ropts.map(r=>`<option value="${r.id}"${r.id===E.role_id?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
+      <div class="newform"><label>Role<select name="role">${ropts.map(r=>`<option value="${r.id}"${r.id===E.role_id?' selected':''}>${esc(r.name)}</option>`).join('')}${other.length?`<optgroup label="Other roles">${other.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</optgroup>`:''}</select></label>
       <label>Start<input type="time" name="st" value="${esc(E.st||'16:00')}" step="900" required></label><label>End<input type="time" name="en" value="${esc(E.en||'21:00')}" step="900" required></label>
       <label>Notes<input name="notes" value="${esc(E.notes||'')}" maxlength="200"></label></div>
       <div class="bagbtns"><button type="submit" class="btn">Done</button>${E.id?`<button type="button" class="mini" data-sb="remove">Remove shift</button>`:''}<button type="button" class="mini" data-sb="cancel">Cancel</button><span class="note">End before start = ends after midnight. Changes save to 7shifts when you tap Save.</span></div></form>`; }
@@ -2992,7 +2996,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       B.create=[]; B.upd={}; B.del={}; B.edit=null;
       return `Saved to 7shifts as draft: ${r.created} added, ${r.updated} changed, ${r.deleted} removed.`+(r.skipped&&r.skipped.length?` ${r.skipped.length} published shift(s) left alone.`:'')+(r.errors&&r.errors.length?` Problems: ${r.errors.join('; ')}`:''); });
   });
-  document.addEventListener('submit',e=>{ const f=e.target.closest('[data-sbform]'); if(!f) return; e.preventDefault(); const B=S.sb, E=B.edit; const roles=Object.fromEntries(((S.sbStaff&&S.sbStaff.roles)||[]).map(r=>[r.id,r]));
+  document.addEventListener('submit',e=>{ const f=e.target.closest('[data-sbform]'); if(!f) return; e.preventDefault(); const B=S.sb, E=B.edit; const roles=sbRoleTable(S.sbStaff);
     const st=f.st.value, en=f.en.value; if(!st||!en) return; const start=E.day+'T'+st, end=(en<=st?sbAdd(E.day,1):E.day)+'T'+en; const role_id=+f.role.value||null;
     const rec={user_id:E.user_id,role_id,department_id:(roles[role_id]||{}).department_id||null,start,end,notes:f.notes.value.trim()};
     if(E.id==null) B.create.push(rec); else if(String(E.id).startsWith('n')) B.create[+String(E.id).slice(1)]=rec; else B.upd[E.id]=rec;
