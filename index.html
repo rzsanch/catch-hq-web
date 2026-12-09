@@ -2975,7 +2975,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     // Two-level grouping (Rick, Dec 9 2026): first and second "Group by"; the second can't repeat the first. Not-scheduled people get their own section at the bottom, grouped the same way.
     const G1=S.sbGroup||'dept', G2=G1==='none'||S.sbGroup2===G1?'none':(S.sbGroup2||'none');
     const dRank=id=>({'Front of House':0,'Back of House':1}[deps[id]]??2);
-    const DCOL={'Front of House':'#0f4c5c','Back of House':'#7a3e1d'};
+    const DCOL={'Front of House':'#0f4c5c','Back of House':'#0f4c5c'};
     const DIM={dept:p=>{ const d=deptOf(p); return {k:'d'+d,name:deps[d]||'Other',rank:[dRank(d),''],color:DCOL[deps[d]]||'#3d4752',dept:1}; }, role:p=>{ const id=mainRole(p), r=roles[id]||{}; return {k:'r'+id,name:r.name||'No role',rank:[dRank(r.department_id),r.name||''],color:sbColor(roles[id])}; }, none:()=>({k:'',name:'',rank:[0,'']})};
     const items=shown.map(p=>{ const z=liveW.some(r=>r.user_id===p.id)?0:1, a1=DIM[G1](p), a2=DIM[G2](p); return {p,z,a1,a2}; });
     const cmpR=(x,y)=>x[0]-y[0]||x[1].localeCompare(y[1]);
