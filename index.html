@@ -3305,7 +3305,7 @@ nav.tabs a[hidden]{display:none!important}
 .mini.cilock{background:var(--zebra);color:var(--muted);border-color:var(--line);cursor:not-allowed;min-height:40px;padding:0 18px}
 .finishwarn{background:var(--surface);border-color:var(--good)}
 .resrow{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:start}
-.resrow .thumb{width:96px}
+.resrow .thumb{width:96px}.resrow{cursor:pointer}
 .resdesc{display:grid;gap:3px;min-width:0}
 .rdet{font-size:.85rem;line-height:1.35}
 .glink{align-self:end;font-weight:600;color:var(--teal)}
@@ -4281,6 +4281,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${S.full&&isBand(e)?bandFee(e):''}${e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${S.full?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
   }
   // Tapping anywhere on an event card opens its artwork/flyer (Rick, Dec 9 2026); buttons inside keep their own action
+  /* Reserve page: tapping the event's picture or description opens its flyer or details card (Rick, Dec 9 2026) */
+  document.addEventListener('click',e=>{ const r=e.target.closest&&e.target.closest('.resrow'); if(!r||e.target.closest('[data-img],[data-evcard],a,input,select,textarea,label')) return; const im=r.querySelector('[data-img],[data-evcard]'); if(im){ e.preventDefault(); im.click(); } });
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('.etile.hasart'); if(!t||e.target.closest('button,a,input,select,textarea,label')) return; const im=t.querySelector('[data-img],[data-evcard]'); im&&im.click(); });
   function events(){
     const end=new Date(); end.setHours(0,0,0,0); end.setDate(end.getDate()+31);
@@ -4304,7 +4306,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const evChip=(e,short)=>{ const cls=isRes(e)?' res':(guestMode(e)==='internal'?' int':''); const t=/^\d{2}:\d{2}$/.test(e.sort||'')?t12(e.sort,true)+' ':''; const lbl=`${t}${e.name||''}`, txt=short?(e.name||''):lbl;
     return S.full?`<button type="button" class="evchip${cls}" data-evedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<button type="button" class="evchip${cls}" data-evshow="${esc(e.id)}" title="${esc(lbl)}" aria-label="Open ${esc(lbl)}">${esc(txt)}</button>`; };
   // Read-only logins (Employee, Inventory) tap an event in Week/Month to open the same card the List view shows.
-  const evArt=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`;
+  const evArt=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<button type="button" class="thumb" data-evcard="${esc(JSON.stringify({n:e.name||'',d:e.date||'',t:e.time||'',x:e.detail||'',c:e.category||''}))}" aria-label="View ${esc(e.name)} details"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></button>`;
   function evShowCard(){ const e=(S.events||[]).find(x=>x.id===S.evShow); if(!e) return '';
     return `<section class="daygroup" id="evshow"><div class="dhead" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(longDay(e.date))}</span><button type="button" class="mini" data-evshow="">Close</button></div>${isRes(e)?evCard({...e},evArt(e)):evTile(e)}</section>`; }
   function evCalendar(V){
@@ -4566,8 +4568,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const list=isPast? past().filter(isRes) : upcoming().filter(isRes);
     const bar=pillbar(['Upcoming','Past'],'data-res',isPast?1:0);
     const guests=list.reduce((a,e)=>a+(e.guests||[]).reduce((s,x)=>s+(+x.party||0),0),0);
-    const art=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`;
-    return `<div><h1>Reservations</h1><div class="sub">${isPast?'Past reservations':'Taking reservations'} · ${guests} guests booked · tap an event for its guest list</div></div>${bar}`
+    const art=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<button type="button" class="thumb" data-evcard="${esc(JSON.stringify({n:e.name||'',d:e.date||'',t:e.time||'',x:e.detail||'',c:e.category||''}))}" aria-label="View ${esc(e.name)} details"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></button>`;
+    return `<div><h1>Reservations</h1><div class="sub">${isPast?'Past reservations':'Taking reservations'} · ${guests} guests booked · tap Guest list to see who's coming</div></div>${bar}`
       + (list.length? list.map(e=>`<section class="daygroup"><div class="dhead">${longDay(e.date)}</div>${evCard(e,art(e))}</section>`).join('') : `<div class="card note">${isPast?'Past reservation events will collect here.':'No events are taking reservations.'}</div>`)
       + otherRes(isPast)
       + `<div class="note">Guest details are private to this page. From Toast reservations and wine club replies.</div>`;
