@@ -2752,10 +2752,10 @@ var qrcode = function() {
     const s0 = savedMe();
     if (!background && s0 && s0.id === me.id && s0.role) {
       // Open right away as who this phone last knew; check with the server in the background
-      me.name = s0.name || ''; me.role = s0.role; me.demo = !!s0.demo;
+      me.name = s0.name || ''; me.role = s0.role; me.demo = !!s0.demo; me.instore = !!s0.instore;
       loadProfile(session, true).then(okay => {
         if (okay === false) { lockOff(); store.clear(true).then(() => hqReload()); return; } // removed from the team: lock the app
-        if (okay && (me.role !== s0.role)) hqReload(); // access level changed: reopen with the right tabs
+        if (okay && (me.role !== s0.role || !!me.instore !== !!s0.instore)) hqReload(); // access level changed: reopen with the right tabs
       });
       return true;
     }
@@ -2764,7 +2764,7 @@ var qrcode = function() {
     catch (e) { error = e; }
     if (error && isNet(error)) { // no signal: sign in with who this phone last knew
       const s = savedMe();
-      if (s && s.id === me.id && s.role) { me.name = s.name || ''; me.role = s.role; me.demo = !!s.demo; markOffline(); return true; }
+      if (s && s.id === me.id && s.role) { me.name = s.name || ''; me.role = s.role; me.demo = !!s.demo; me.instore = !!s.instore; markOffline(); return true; }
       show('login', "You're offline. Connect once to sign in on this phone; after that the app works without signal.");
       return false;
     }
@@ -2774,8 +2774,8 @@ var qrcode = function() {
       show('noaccess', "This email isn't on The Catch HQ team list yet. Ask Rick or Dave to add you.");
       return false;
     }
-    me.name = data.full_name || ''; me.demo = data.role === 'demo'; me.role = me.demo ? 'employee' : data.role;
-    try { localStorage.setItem(ME_KEY, JSON.stringify({ id: me.id, email: me.email, name: me.name, role: me.role, demo: !!me.demo })); } catch (e) {}
+    me.name = data.full_name || ''; me.demo = data.role === 'demo'; me.instore = data.role === 'instore'; me.role = (me.demo || me.instore) ? 'employee' : data.role;
+    try { localStorage.setItem(ME_KEY, JSON.stringify({ id: me.id, email: me.email, name: me.name, role: me.role, demo: !!me.demo, instore: !!me.instore })); } catch (e) {}
     return true;
   }
   let started = false;
@@ -2836,7 +2836,7 @@ var qrcode = function() {
   window.__hqSignOut = signOut;
 
   /* ---------- owner tools: who can use the app ---------- */
-  const ROLE_NAMES = { owner: 'Owner – everything, plus team access', gm: 'GM / Asst. GM – every tab', inventory: 'Inventory – bar and food counts only', employee: 'Employee – Events, Reservations and Captain\'s Club' };
+  const ROLE_NAMES = { owner: 'Owner – everything, plus team access', gm: 'GM / Asst. GM – every tab', inventory: 'Inventory – bar and food counts only', employee: 'Employee – Events, Reservations and Captain\'s Club', instore: 'In Store – shared login: schedule, events, reservations, read-only messages and handbook' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   async function fillTeam(el) {
     el.dataset.filled = '1';
@@ -2847,7 +2847,7 @@ var qrcode = function() {
     ]);
     const signed = new Set((prof || []).map(p => p.email));
     el.innerHTML = `<div class="note">People on this list can create a password and sign in with their email. Owners see everything and manage this list. GMs see every tab. Inventory sees bar and food counts only. Employees (staff on shift) see Events, Reservations and Captain's Club.</div>
-      <ul class="guests">${(inv || []).map(p => `<li><div class="gtop"><b>${esc(p.full_name)}</b><span class="owedamt">${p.email === me.email ? `<span class="note">Owner (you)</span>` : `<select class="mini" data-team-role="${esc(p.email)}" aria-label="Access for ${esc(p.full_name)}">${['owner','gm','inventory','employee'].map(r => `<option value="${r}"${r === p.role ? ' selected' : ''}>${r === 'gm' ? 'GM' : r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select>`}${p.email === me.email ? '' : `${signed.has(p.email) ? `<button type="button" class="mini" data-team-reset="${esc(p.email)}">Reset password</button>` : ''}<button type="button" class="mini" data-team-remove="${esc(p.email)}">Remove</button>`}</span></div><div class="note">${esc(p.email)} · ${signed.has(p.email) ? 'signed in' : 'not signed in yet'}</div></li>`).join('')}</ul>
+      <ul class="guests">${(inv || []).map(p => `<li><div class="gtop"><b>${esc(p.full_name)}</b><span class="owedamt">${p.email === me.email ? `<span class="note">Owner (you)</span>` : `<select class="mini" data-team-role="${esc(p.email)}" aria-label="Access for ${esc(p.full_name)}">${['owner','gm','inventory','employee','instore'].map(r => `<option value="${r}"${r === p.role ? ' selected' : ''}>${r === 'gm' ? 'GM' : r === 'instore' ? 'In Store' : r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select>`}${p.email === me.email ? '' : `${signed.has(p.email) ? `<button type="button" class="mini" data-team-reset="${esc(p.email)}">Reset password</button>` : ''}<button type="button" class="mini" data-team-remove="${esc(p.email)}">Remove</button>`}</span></div><div class="note">${esc(p.email)} · ${signed.has(p.email) ? 'signed in' : 'not signed in yet'}</div></li>`).join('')}</ul>
       <form class="newform" data-team-add><label>Name<input name="n" required placeholder="e.g. Francisco"></label>
       <label>Email<input name="e" type="email" required placeholder="name@example.com" autocomplete="off"></label>
       <label>Access<select name="r">${Object.entries(ROLE_NAMES).map(([k, v]) => `<option value="${k}"${k === 'inventory' ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
@@ -4580,7 +4580,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
 
   const TABNAMES={msgs:'Messages',book:'Handbook',team:'Team Schedule',sched:'Build Schedule',me:'My Time',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
-  const limitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.demo?['team','me','msgs','book','events','reservations']:['team','me','msgs','book','events','reservations','club']):['inventory','team','msgs','book']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
+  const limitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.instore?['team','msgs','book','events','reservations','club']:window.__hqMe&&window.__hqMe.demo?['team','me','msgs','book','events','reservations']:['team','me','msgs','book','events','reservations','club']):['inventory','team','msgs','book']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
   const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
   function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)||(a.dataset.p==='sched'&&!S.full)||(a.dataset.p==='me'&&S.role!=='employee')); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
@@ -4615,11 +4615,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function msgTabs(active){ const I=S.msg.inbox||[]; const groups=I.filter(c=>c.kind!=='dm'), dms=I.filter(c=>c.kind==='dm');
     const badge=n=>n?`<span class="msgcount">${n}</span>`:'';
     const dmUnread=dms.reduce((a,c)=>a+(c.muted?0:+c.unread||0),0);
-    return `<nav class="msgtabs" aria-label="Message channels">${groups.map(c=>`<a class="msgtab${c.id===active?' on':''}" href="#msgs/${encodeURIComponent(c.id)}"${c.id===active?' aria-current="page"':''}><span class="mtico" aria-hidden="true">${MSGICON[c.kind]||'💬'}</span><span class="mtlbl">${esc(MSGSHORT[c.kind]||c.name)}</span>${c.muted?'':badge(+c.unread||0)}</a>`).join('')}<a class="msgtab${active==='dms'?' on':''}" href="#msgs/dms"${active==='dms'?' aria-current="page"':''}><span class="mtico" aria-hidden="true">💬</span><span class="mtlbl">DMs</span>${badge(dmUnread)}</a></nav>`; }
+    return `<nav class="msgtabs" aria-label="Message channels">${groups.map(c=>`<a class="msgtab${c.id===active?' on':''}" href="#msgs/${encodeURIComponent(c.id)}"${c.id===active?' aria-current="page"':''}><span class="mtico" aria-hidden="true">${MSGICON[c.kind]||'💬'}</span><span class="mtlbl">${esc(MSGSHORT[c.kind]||c.name)}</span>${c.muted?'':badge(+c.unread||0)}</a>`).join('')}${window.__hqMe&&window.__hqMe.instore?'':`<a class="msgtab${active==='dms'?' on':''}" href="#msgs/dms"${active==='dms'?' aria-current="page"':''}><span class="mtico" aria-hidden="true">💬</span><span class="mtlbl">DMs</span>${badge(dmUnread)}</a>`}</nav>`; }
   function msgsView(){ msgLive(); if(!S.msg.loaded&&!S.msg.inboxing){ S.msg.inboxing=true; msgInbox(); }
     if(!S.msgChan){ const I=S.msg.inbox; if(!I) return `<div><h1>Messages</h1></div><div class="note">Loading…</div>`;
-      const g=I.filter(c=>c.kind!=='dm'); const pick=g.find(c=>+c.unread&&!c.muted)||(I.some(c=>c.kind==='dm'&&+c.unread&&!c.muted)?{id:'dms'}:null)||g[0]||{id:'dms'};
+      const g=I.filter(c=>c.kind!=='dm'); const pick=g.find(c=>+c.unread&&!c.muted)||(!(window.__hqMe&&window.__hqMe.instore)&&I.some(c=>c.kind==='dm'&&+c.unread&&!c.muted)?{id:'dms'}:null)||g[0]||{id:'dms'};
       setTimeout(()=>{ if(S.panel==='msgs'&&!S.msgChan) location.replace('#msgs/'+encodeURIComponent(pick.id)); },0); return `<div><h1>Messages</h1></div><div class="note">Loading…</div>`; }
+    if(S.msgChan==='dms'&&window.__hqMe&&window.__hqMe.instore){ setTimeout(()=>location.replace('#msgs'),0); S.msgChan=null; return `<div><h1>Messages</h1></div><div class="note">Loading…</div>`; }
     return S.msgChan==='dms'?msgInboxView():msgChanView(S.msgChan); }
   function msgInboxView(){ const I=S.msg.inbox||[];
     const row=c=>`<a class="msgrow${+c.unread&&!c.muted?' unread':''}" href="#msgs/${encodeURIComponent(c.id)}"><span class="msgico" aria-hidden="true">${MSGICON[c.kind]||'💬'}</span><span class="msgmid"><b>${esc(c.name)}</b>${c.muted?' <span class="note">· muted</span>':''}<span class="msgprev">${c.last_body?esc((c.kind==='dm'?'':(c.last_author||'').split(' ')[0]+': ')+c.last_body):'<i>No messages yet</i>'}</span></span><span class="msgright">${c.last_at?`<span class="note">${esc(msgTime(c.last_at))}</span>`:''}${+c.unread&&!c.muted?`<span class="msgcount">${c.unread}</span>`:''}</span></a>`;
@@ -4633,15 +4634,15 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   let msgActionBtns=()=>'', msgActionPanel=()=>'';
   function msgChanView(chan){ const c=(S.msg.inbox||[]).find(x=>x.id===chan)||{id:chan,kind:chan.startsWith('dm:')?'dm':'team',name:'Messages'};
     if(S.msg.shown!==chan){ S.msg.shown=chan; S.msg.msgs=[]; S.msg.more=null; msgLoad(chan); }
-    const me=(window.__hqMe||{}).id; const canPost=c.kind!=='announce'||S.full||(window.__hqMe&&window.__hqMe.demo);
+    const me=(window.__hqMe||{}).id; const canPost=!window.__isInStore()&&(c.kind!=='announce'||S.full||(window.__hqMe&&window.__hqMe.demo));
     const blocked=c.kind==='dm'&&c.other_id&&(S.msg.blocks||[]).includes(c.other_id);
     const msgs=(S.msg.msgs||[]).filter(m=>m.channel_id===chan);
     const bub=m=>{ const mine=m.author&&m.author===me; const gone=!!m.deleted_at;
       return `<div class="msgb${mine?' mine':''}${m.kind!=='text'?' special':''}"><div class="msgmeta">${mine?'You':esc(m.author_name||'')} · ${esc(msgTime(m.created_at))}${!gone?` <button type="button" class="msgmore" data-msgmore="${esc(m.id)}" aria-label="Message options">⋯</button>`:''}</div><div class="msgtext${gone?' gone':''}">${gone?'Message removed':esc(m.body).replace(/\n/g,'<br>')}</div>${msgExtra(m)}
         ${S.msg.more===m.id?`<div class="msgacts">${mine||(S.full&&c.kind!=='dm')?`<button type="button" class="mini" data-msgdel="${esc(m.id)}">Remove</button>`:''}${!mine?`<button type="button" class="mini" data-msgrep="${esc(m.id)}">Report</button>`:''}${!mine&&m.author?`<button type="button" class="mini" data-msgblock="${esc(m.author)}">Block ${esc((m.author_name||'').split(' ')[0])}</button>`:''}<button type="button" class="mini" data-msgmore="">Close</button></div>`:''}</div>`; };
-    return `<div><h1>Messages</h1></div>${c.kind==='dm'?'':msgTabs(chan)}<div class="msghead">${c.kind==='dm'?`<a class="mini" href="#msgs/dms" aria-label="Back to direct messages">‹ DMs</a> <b>${esc(c.name)}</b>`:`<div class="bagbtns msgacts">${S.role==='employee'||S.full?msgActionBtns():''}</div>`}<span class="msgspacer"></span><button type="button" class="mini" data-msgmute="${c.muted?0:1}">${c.muted?'Unmute':'Mute'}</button>${c.kind==='dm'&&c.other_id?`<button type="button" class="mini" data-msgblock="${esc(c.other_id)}" data-unblock="${blocked?1:0}">${blocked?'Unblock':'Block'}</button>`:''}</div>
+    return `<div><h1>Messages</h1></div>${c.kind==='dm'?'':msgTabs(chan)}<div class="msghead">${c.kind==='dm'?`<a class="mini" href="#msgs/dms" aria-label="Back to direct messages">‹ DMs</a> <b>${esc(c.name)}</b>`:`<div class="bagbtns msgacts">${(S.role==='employee'&&!window.__isInStore())||S.full?msgActionBtns():''}</div>`}<span class="msgspacer"></span><button type="button" class="mini" data-msgmute="${c.muted?0:1}">${c.muted?'Unmute':'Mute'}</button>${c.kind==='dm'&&c.other_id?`<button type="button" class="mini" data-msgblock="${esc(c.other_id)}" data-unblock="${blocked?1:0}">${blocked?'Unblock':'Block'}</button>`:''}</div>
       ${c.kind==='dm'?'':msgActionPanel()}${c.kind==='dm'&&!c.other_id&&/:g:/.test(chan)?`<div class="note">${esc(c.name)} hasn't set up their login yet. Your messages will be waiting when they do.</div>`:''}<section class="card msgthread"><div id="msglist" class="msglist">${S.msg.loading===chan&&!msgs.length?'<div class="note">Loading…</div>':msgs.map(bub).join('')||'<div class="note">No messages yet. Say hello!</div>'}</div>
-      ${blocked?'<div class="note">You blocked this person. Unblock to message them.</div>':canPost?`<form class="msgcompose" data-msgsend="${esc(chan)}"><textarea name="b" rows="2" maxlength="2000" placeholder="Write a message…" aria-label="Message" required></textarea><button type="submit" class="btn">Send</button></form>`:'<div class="note">Only managers post announcements.</div>'}</section>`; }
+      ${blocked?'<div class="note">You blocked this person. Unblock to message them.</div>':canPost?`<form class="msgcompose" data-msgsend="${esc(chan)}"><textarea name="b" rows="2" maxlength="2000" placeholder="Write a message…" aria-label="Message" required></textarea><button type="submit" class="btn">Send</button></form>`:`<div class="note">${window.__isInStore()?'The In Store login can read messages but not post. Use your own login to reply.':'Only managers post announcements.'}</div>`}</section>`; }
   let msgExtra=()=>'';
   document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-msgsend]'); if(!f) return; e.preventDefault(); const b=f.b.value.trim(); if(!b) return; const btn=f.querySelector('button'); btn.disabled=true;
     const { error } = await window.__sb.rpc('msg_send',{p_chan:f.dataset.msgsend,p_body:b}); btn.disabled=false; if(error){ alert("Couldn't send: "+(error.message||'try again')); return; } f.b.value=''; if('ontouchstart' in window) f.b.blur(); msgLoad(f.dataset.msgsend); });
@@ -4666,7 +4667,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   async function hbLoad(){ S.hb.loading=true; try{ const { data } = await window.__sb.rpc('handbook_current'); S.hb.cur=data||null;
       if(S.isOwner){ const st=await window.__sb.rpc('handbook_status'); S.hb.status=st.data||[]; } }catch(e){ S.hb.err=true; }
     S.hb.loading=false; S.hb.loaded=true; hbBadge(); if(S.panel==='book') render(); }
-  function hbBadge(){ const a=document.querySelector('nav.tabs a[data-p="book"]'); if(a) a.classList.toggle('needsign', !!(S.hb.cur&&!S.hb.cur.signed)); }
+  function hbBadge(){ const a=document.querySelector('nav.tabs a[data-p="book"]'); if(a) a.classList.toggle('needsign', !!(S.hb.cur&&!S.hb.cur.signed)&&!window.__isInStore()); }
   async function hbOpen(){ const c=S.hb.cur; if(!c) return; try{ const { data, error } = /^https:\/\//.test(c.path)?{data:{signedUrl:c.path}}:await window.__sb.storage.from('handbook').createSignedUrl(c.path, 600); if(error) throw error;
       if(window.ReactNativeWebView) toNative({type:'openUrl',url:data.signedUrl}); else window.open(data.signedUrl,'_blank','noopener'); S.hb.opened=true; render(); }catch(e){ alert("Couldn't open the handbook. Try again."); } }
   function bookView(){ if(!S.hb.loaded&&!S.hb.loading) hbLoad(); const c=S.hb.cur;
@@ -4676,7 +4677,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(!c) body=`<section class="card"><div class="note">The handbook hasn't been posted yet.</div></section>`;
     else {
       body+=`<section class="card"><h2>${esc(c.label)}</h2><div class="note">${c.pages?c.pages+' pages · ':''}posted ${esc(new Date(c.published_at).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}))}</div><div class="bagbtns"><button type="button" class="btn" data-hbopen>Open the handbook</button></div></section>`;
-      if(c.signed) body+=`<section class="card hbsigned"><h2>✓ Signed</h2><div>Signed by <b>${esc(c.signed.name)}</b> on ${esc(new Date(c.signed.at).toLocaleString('en-US',{month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}.</div><img class="hbsigimg" src="${esc(c.signed.signature)}" alt="Your signature"></section>`;
+      if(window.__isInStore()) body+=`<section class="card"><div class="note">This shared In Store login is for reading the handbook. Each team member signs it in the app with their own login.</div></section>`;
+      else if(c.signed) body+=`<section class="card hbsigned"><h2>✓ Signed</h2><div>Signed by <b>${esc(c.signed.name)}</b> on ${esc(new Date(c.signed.at).toLocaleString('en-US',{month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}.</div><img class="hbsigimg" src="${esc(c.signed.signature)}" alt="Your signature"></section>`;
       else body+=`<form class="card hbform" data-hbsign><h2>Sign the handbook</h2>
         ${S.hb.opened?'':'<div class="note hbwarn">Please open and read the handbook first.</div>'}
         <p class="hbstmt">${esc(HB_STATEMENT)}</p>
@@ -4722,6 +4724,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // ---- Call-outs and shift trades (Rick, Dec 9 2026). Approving a trade records it; apply it in Build Schedule.
   S.trades=S.trades||{};
   const isDemo=()=>!!(window.__hqMe&&window.__hqMe.demo);
+  window.__isInStore=()=>!!(window.__hqMe&&window.__hqMe.instore);
   async function tradesLoad(){ try{ const { data } = await window.__sb.rpc('trades_list'); S.trades={}; (data||[]).forEach(t=>S.trades[t.id]=t);
       if(S.full||isDemo()){ const c=await window.__sb.rpc('callouts_recent'); S.callouts=c.data||[]; } }catch(e){} }
   const fmtShift=x=>`${new Date(x.shift_date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, ${mt12(x.start_time)}–${mt12(x.end_time)}`;
@@ -4812,7 +4815,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function settings(){ const h=getHidden();
     return `<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>
     ${staffCardHtml()}${phoneCardHtml()}
-    ${S.limited?`<section class="card"><h2>Your access</h2><div class="note">${S.role==='employee'?'You have access to Events, Team Schedule, Reservations and Captain\'s Club.':'You have access to Inventory (bar and food) and the Team Schedule.'} Ask Rick or Dave if you need more.</div></section>`:''}
+    ${S.limited?`<section class="card"><h2>Your access</h2><div class="note">${window.__isInStore&&window.__isInStore()?'This is the shared In Store login: Team Schedule, Events, Reservations, Captain\'s Club, and read-only Messages and Handbook.':S.role==='employee'?'You have access to Events, Team Schedule, Reservations and Captain\'s Club.':'You have access to Inventory (bar and food) and the Team Schedule.'} Ask Rick or Dave if you need more.</div></section>`:''}
     <section class="card" ${S.limited?'hidden':''}><h2>My tabs</h2><div class="toggles">${Object.entries(TABNAMES).map(([k,v])=>`<label class="tog"><input type="checkbox" id="tab-${k}" data-tabtoggle="${k}" ${h.includes(k)?'':'checked'}><span>${v}</span></label>`).join('')}</div>
     <div class="note">Hidden tabs still keep their data. Turn them back on anytime. Saved to your account, so each person keeps their own tabs.</div></section>
     <section class="card"><h2>Appearance</h2>
