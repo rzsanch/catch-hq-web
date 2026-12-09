@@ -2928,6 +2928,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   function sbSub(){ const B=S.sb; if(B.subbed||!window.__db) return; B.subbed=true; const db=window.__db;
     db.doc('schedroles/map').onSnapshot(s=>{ S.sbRoleMap=s.exists?(s.data().roles||[]):[]; if(S.panel==='sched') render(); },()=>{ S.sbRoleMap=[]; });
     db.doc('schedstaff/current').onSnapshot(s=>{ S.sbStaff=s.exists?s.data():null; if(S.panel==='sched') render(); },()=>{ S.sbStaff=null; });
+    db.collection('schedpending').onSnapshot(s=>{ S.sbPend={}; s.docs.forEach(d=>S.sbPend[d.id]=d.data()); const B=S.sb, P=S.sbPend[B.week]; if(B.loaded===B.week&&P&&P.updatedAt&&P.updatedAt!==B.savedAt&&P.by!==B.me){ sbLoadPend(); } if(S.panel==='sched') render(); },()=>{ S.sbPend={}; });
     db.collection('schedweek').onSnapshot(s=>{ S.sbWeeks={}; s.docs.forEach(d=>S.sbWeeks[d.id]=d.data()); if(S.panel==='sched') render(); },()=>{ S.sbWeeks={}; }); }
   async function sbRpc(action,args){ const { data, error } = await window.__sb.rpc('hq_sched',{ p_action:action, p_args:args||{} }); if(error) throw error; return data||{}; }
   // all shifts for the week as local rows, with pending edits applied
@@ -2937,7 +2938,12 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     B.create.forEach((c,i)=>out.push({...c,id:'n'+i,draft:true,pend:'new'}));
     return out; }
   const sbChanges=()=>{ const B=S.sb; return B.create.length+Object.keys(B.upd).length+Object.keys(B.del).length; };
-  function schedView(){ sbSub(); const B=S.sb; if(!B.week) B.week=sbNextMon(); const ST=S.sbStaff, W=(S.sbWeeks||{})[B.week];
+  // Unsaved changes are kept in the database per week (schedpending/<week>) so they survive a refresh and show on every device until Saved to 7shifts or Discarded (Rick, Dec 9 2026)
+  function sbLoadPend(){ const B=S.sb, P=(S.sbPend||{})[B.week]||{}; B.create=(P.create||[]).slice(); B.upd={...(P.upd||{})}; B.del={...(P.del||{})}; B.savedAt=P.updatedAt||''; B.lastJson=JSON.stringify([B.create,B.upd,B.del]); B.loaded=B.week; }
+  function sbPersist(){ const B=S.sb; if(B.loaded!==B.week) return; const j=JSON.stringify([B.create,B.upd,B.del]); if(j===B.lastJson) return; B.lastJson=j; const wk=B.week;
+    clearTimeout(B.pt); B.pt=setTimeout(()=>{ const at=new Date().toISOString(); B.savedAt=at; const ref=window.__db.collection('schedpending').doc(wk);
+      (B.create.length||Object.keys(B.upd).length||Object.keys(B.del).length? ref.set({create:B.create,upd:B.upd,del:B.del,updatedAt:at,by:B.me}) : ref.delete()).catch(()=>{ B.msg="Couldn't keep the unsaved changes on the server; they're only on this screen."; render(); }); },400); }
+  function schedView(){ sbSub(); const B=S.sb; if(!B.me) B.me=Math.random().toString(36).slice(2); if(!B.week) B.week=sbNextMon(); if(S.sbPend&&B.loaded!==B.week) sbLoadPend(); sbPersist(); const ST=S.sbStaff, W=(S.sbWeeks||{})[B.week];
     const days=[0,1,2,3,4,5,6].map(i=>sbAdd(B.week,i)); const roles=sbRoleTable(ST); const deps=Object.fromEntries(((ST&&ST.departments)||[]).map(d=>[d.id,d.name]));
     const head=`<div><h1>Build Schedule</h1><div class="sub">Build the week here. Saves to 7shifts as an unpublished draft (no staff notices); review and publish in 7shifts, which sends it to Toast for clock-in enforcement. Published shifts are locked here.</div></div>`;
     const nch=sbChanges();
@@ -3004,7 +3010,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const ed=e.target.closest('[data-sbedit]'); if(ed){ const r=sbRows().find(x=>String(x.id)===ed.dataset.sbedit); if(!r) return; B.edit={id:r.id,user_id:r.user_id,day:r.start.slice(0,10),role_id:r.role_id,st:r.start.slice(11,16),en:r.end.slice(11,16),notes:r.notes}; render(); return; }
     const un=e.target.closest('[data-sbundo]'); if(un){ delete B.del[un.dataset.sbundo]; render(); return; }
     const b=e.target.closest('[data-sb]'); if(!b) return; const a=b.dataset.sb;
-    if(a==='prev'||a==='next'){ if(sbChanges()&&!confirm('Discard unsaved changes for this week?')) return; B.week=sbAdd(B.week,a==='prev'?-7:7); B.create=[]; B.upd={}; B.del={}; B.edit=null; B.msg=''; render(); return; }
+    if(a==='prev'||a==='next'){ B.week=sbAdd(B.week,a==='prev'?-7:7); B.loaded=null; B.edit=null; B.msg=''; render(); return; }
     if(a==='cancel'){ B.edit=null; render(); return; }
     if(a==='discard'){ B.create=[]; B.upd={}; B.del={}; B.edit=null; B.msg='Changes discarded.'; render(); return; }
     if(a==='remove'){ const E=B.edit; if(String(E.id).startsWith('n')) B.create.splice(+String(E.id).slice(1),1); else { delete B.upd[E.id]; B.del[E.id]=true; } B.edit=null; render(); return; }
@@ -3020,7 +3026,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       const changes={create:B.create.map(c=>({...c})),update:Object.entries(B.upd).map(([id,u])=>({id:+id,department_id:(orig[id]||{}).department_id,...u})),delete:Object.keys(B.del).map(Number)};
       const r=await sbRpc('save',{week:B.week,changes}); if(r.error) throw new Error(r.error);
       B.create=[]; B.upd={}; B.del={}; B.edit=null;
-      return `Saved to 7shifts as draft: ${r.created} added, ${r.updated} changed, ${r.deleted} removed.`+(r.skipped&&r.skipped.length?` ${r.skipped.length} published shift(s) left alone.`:'')+(r.errors&&r.errors.length?` Problems: ${r.errors.join('; ')}`:''); });
+      B.loaded=B.week; return `Saved to 7shifts as draft: ${r.created} added, ${r.updated} changed, ${r.deleted} removed.`+(r.skipped&&r.skipped.length?` ${r.skipped.length} published shift(s) left alone.`:'')+(r.errors&&r.errors.length?` Problems: ${r.errors.join('; ')}`:''); });
   });
 
   // Drag and drop (Rick, Dec 9 2026): drag a draft/new shift card to another person and/or day. Keeps the start/end times and length.
