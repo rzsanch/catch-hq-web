@@ -2995,7 +2995,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       ${nch?`<button type="button" class="btn" data-sb="save"${B.busy?' disabled':''}>Save ${nch} change${nch>1?'s':''} as 7shifts draft</button><button type="button" class="mini" data-sb="discard"${B.busy?' disabled':''}>Discard changes</button>`:''}
       <label class="sbgb">Group by <select data-sbgroup="1"><option value="dept"${(S.sbGroup||'dept')==='dept'?' selected':''}>FOH / BOH</option><option value="role"${(S.sbGroup||'dept')==='role'?' selected':''}>Role</option><option value="none"${(S.sbGroup||'dept')==='none'?' selected':''}>No groups (A–Z)</option></select></label>
       ${(S.sbGroup||'dept')!=='none'?`<label class="sbgb">then by <select data-sbgroup2="1">${(S.sbGroup||'dept')!=='none'?`<option value="none"${S.sbGroup2==='none'?' selected':''}>Nothing</option>`:''}${(S.sbGroup||'dept')!=='dept'?`<option value="dept"${S.sbGroup2==='dept'?' selected':''}>FOH / BOH</option>`:''}${(S.sbGroup||'dept')!=='role'?`<option value="role"${S.sbGroup2==='role'?' selected':''}>Role</option>`:''}</select></label>`:''}
-      <label class="sbgb"><input type="checkbox" data-sbonly="1"${S.sbOnlySched?' checked':''}> Scheduled only</label>
+      <button type="button" class="mini" data-sb="legend" aria-pressed="${!!S.sbLegend}">${S.sbLegend?'Hide legend':'Show legend'}</button><label class="sbgb"><input type="checkbox" data-sbonly="1"${S.sbOnlySched?' checked':''}> Scheduled only</label>
       <span class="note" role="status">${esc(B.busy||B.msg||'')}</span></div>`;
     if(!ST) return head+bar+`<div class="empty">Staff list not loaded yet. Tap “Refresh staff list”.</div>`;
     if(!W) return head+bar+`<div class="empty">This week isn't loaded yet. Tap “Load from 7shifts”.</div>`;
@@ -3057,7 +3057,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const legend=`<div class="note no-print"><span class="sbsh pub">Published</span> <span class="sbsh draft">Draft in 7shifts</span> <span class="sbsh new">New – not saved</span> <span class="sbsh upd">Changed – not saved</span> · Loaded ${W.loadedAt?esc(new Date(W.loadedAt).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):''}</div>`;
     const used=[...new Set(liveW.map(r=>r.role_id).concat(shown.map(p=>mainRole(p))))].map(id=>roles[id]).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
     const rkey=used.length?`<div class="sbkey no-print">${used.map(r=>`<span class="sbkeyi" style="--rc:${sbColor(r)}">${esc(r.name)}</span>`).join('')}</div>`:'';
-    return head+bar+sbEditor(roles)+legend+rkey+tbl; }
+    return head+bar+sbEditor(roles)+(S.sbLegend?legend+rkey:'')+tbl; }
   // HQ role names (Rick, Dec 9 2026): the two 7shifts "Manager" roles show as FOH Manager and BOH Manager (schedroles/map)
   function sbRoleTable(ST){ const t=Object.fromEntries(((ST&&ST.roles)||[]).map(r=>[r.id,{...r}])); (S.sbRoleMap||[]).forEach(o=>{ if(t[o.id]) Object.assign(t[o.id],{name:o.name,department_id:o.department_id}); }); return t; }
   // Role colors (Rick, Dec 9 2026): each person's row is tinted with the color of their main role that week; shift chips carry their own role's color on the left edge
@@ -3078,6 +3078,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const un=e.target.closest('[data-sbundo]'); if(un){ delete B.del[un.dataset.sbundo]; render(); return; }
     const b=e.target.closest('[data-sb]'); if(!b) return; const a=b.dataset.sb;
     if(a==='undo'||a==='redo'){ sbHist(a); return; }
+    if(a==='legend'){ S.sbLegend=!S.sbLegend; try{localStorage.setItem('hq.sblegend',S.sbLegend?'1':'0');}catch(x){} render(); return; }
     if(a==='admin'){ B.admin=!B.admin; B.edit=null; render(); return; }
     if(a==='today'){ const t=sbToday(), dw=(new Date(t+'T12:00').getDay()+6)%7; B.week=sbAdd(t,-dw); B.loaded=null; B.edit=null; B.msg=''; render(); return; }
     if(a==='prev'||a==='next'){ B.week=sbAdd(B.week,a==='prev'?-7:7); B.loaded=null; B.edit=null; B.msg=''; render(); return; }
@@ -3121,7 +3122,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   document.addEventListener('dragover',e=>{ const t=e.target.closest&&e.target.closest('[data-sbdrop]'); if(!t) return; e.preventDefault(); e.dataTransfer.dropEffect=(e.ctrlKey||e.altKey||e.metaKey)?'copy':'move'; document.querySelectorAll('.sbdrop.over').forEach(x=>{ if(x!==t) x.classList.remove('over'); }); t.classList.add('over'); });
   document.addEventListener('drop',e=>{ const t=e.target.closest&&e.target.closest('[data-sbdrop]'); if(!t) return; const v=e.dataTransfer.getData('text/plain')||''; if(!v.startsWith('sb:')) return; e.preventDefault(); t.classList.remove('over');
     const [uid,day,gr]=t.dataset.sbdrop.split('|'); sbMove(v.slice(3),+uid,day,gr,e.ctrlKey||e.altKey||e.metaKey); });
-  try{ S.sbGroup=localStorage.getItem('hq.sbgroup')||'dept'; S.sbGroup2=localStorage.getItem('hq.sbgroup2')||'none'; S.sbOnlySched=localStorage.getItem('hq.sbonly')==='1'; }catch(x){}
+  try{ S.sbGroup=localStorage.getItem('hq.sbgroup')||'dept'; S.sbGroup2=localStorage.getItem('hq.sbgroup2')||'none'; S.sbOnlySched=localStorage.getItem('hq.sbonly')==='1'; S.sbLegend=localStorage.getItem('hq.sblegend')==='1'; }catch(x){}
   document.addEventListener('change',e=>{ const g2=e.target.closest&&e.target.closest('[data-sbgroup2]'); if(g2){ S.sbGroup2=g2.value; try{localStorage.setItem('hq.sbgroup2',g2.value);}catch(x){} render(); return; }
     const g=e.target.closest&&e.target.closest('[data-sbgroup]'); if(g){ S.sbGroup=g.value; try{localStorage.setItem('hq.sbgroup',g.value);}catch(x){} render(); return; }
     const o=e.target.closest&&e.target.closest('[data-sbonly]'); if(o){ S.sbOnlySched=o.checked; try{localStorage.setItem('hq.sbonly',o.checked?'1':'0');}catch(x){} render(); } });
