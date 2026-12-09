@@ -2952,7 +2952,15 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     return head+(M.msg?`<div class="note" role="status">${esc(M.msg)}</div>`:'')
       +`<form class="card" data-meav="1"><h2>My weekly availability</h2>${avRows}<div class="bagbtns"><button type="submit" class="btn">Save availability</button></div></form>`
       +`<form class="card newform" data-meto="1"><h2>Request time off</h2><div class="note">Please ask at least ${notice} days ahead.</div><label>From<input type="date" name="a" min="${today}" required></label><label>To<input type="date" name="b" min="${today}" required></label><label class="sbgb"><input type="checkbox" name="part"> Only part of the day</label><span class="metimes" data-mepart hidden><label>From<input type="time" name="f" step="900"></label><label>To<input type="time" name="t" step="900"></label></span><label>Reason (optional)<input name="why" maxlength="300"></label><div class="bagbtns"><button type="submit" class="btn">Send request</button></div></form>`
-      +`<section class="card"><h2>My requests</h2>${list?`<ul class="guests">${list}</ul>`:'<div class="note">No requests yet.</div>'}</section>`; }
+      +`<section class="card"><h2>My requests</h2>${list?`<ul class="guests">${list}</ul>`:'<div class="note">No requests yet.</div>'}</section>`
+      +(S.role==='employee'?`<section class="card"><h2>My account</h2><div class="note">Deleting your account removes your login, your saved availability and any time-off requests still waiting. Approved or denied requests stay with the restaurant as work records. You can be invited again later.</div><div class="bagbtns"><button type="button" class="btn danger" data-medelete="1">Delete my account</button></div></section>`:''); }
+  document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-medelete]'); if(!b) return;
+    if(!confirm('Delete your Catch HQ account? This removes your login and cannot be undone.')) return;
+    if(prompt('Type DELETE to confirm')!=='DELETE') return;
+    b.disabled=true; const { error } = await window.__sb.rpc('emp_delete_my_account');
+    if(error){ b.disabled=false; S.me.msg="Couldn't delete the account: "+(error.message||'try again'); render(); return; }
+    try{ await window.__sb.auth.signOut(); }catch(_){}
+    alert('Your account has been deleted.'); location.hash=''; location.reload(); });
   document.addEventListener('change',e=>{ const s1=e.target.closest&&e.target.closest('[data-mest]'); if(s1){ const sp=s1.parentElement.querySelector('.metimes'); if(sp) sp.hidden=s1.value!=='some'; return; }
     if(e.target.name==='part'&&e.target.closest('[data-meto]')){ const sp=e.target.closest('form').querySelector('[data-mepart]'); if(sp) sp.hidden=!e.target.checked; } });
   document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-meav]'); if(!f) return; e.preventDefault(); const M=S.me;
