@@ -2737,6 +2737,8 @@ var qrcode = function() {
     location.reload();
   };
   window.__hqReload = hqReload;
+  // Signing out turns the phone's Face ID lock off, so the next person isn't asked for Face ID before signing in (Rick, Dec 9 2026)
+  const lockOff = () => { if (window.ReactNativeWebView && window.__hqNative && window.__hqNative.lockOn) { try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'setLock', on: false })); } catch (e) {} } };
   function show(step, msg) {
     const g = $('gate'); if (!g) return;
     g.hidden = false;
@@ -2752,7 +2754,7 @@ var qrcode = function() {
       // Open right away as who this phone last knew; check with the server in the background
       me.name = s0.name || ''; me.role = s0.role; me.demo = !!s0.demo;
       loadProfile(session, true).then(okay => {
-        if (okay === false) { store.clear(true).then(() => hqReload()); return; } // removed from the team: lock the app
+        if (okay === false) { lockOff(); store.clear(true).then(() => hqReload()); return; } // removed from the team: lock the app
         if (okay && (me.role !== s0.role)) hqReload(); // access level changed: reopen with the right tabs
       });
       return true;
@@ -2828,6 +2830,7 @@ var qrcode = function() {
     try { await sb.auth.signOut(); } catch (x) {}
     try { localStorage.removeItem('hq.hidden'); localStorage.removeItem(ME_KEY); localStorage.removeItem('catchhq-auth'); } catch (x) {}
     await store.clear(true); // remove every saved copy from this phone
+    lockOff();
     hqReload();
   }
   window.__hqSignOut = signOut;
