@@ -2730,6 +2730,13 @@ var qrcode = function() {
 
   /* ---------- sign-in screen ---------- */
   const $ = id => document.getElementById(id);
+  // Inside the phone app the page isn't loaded from a real web address, so a plain reload fails
+  // ("server could not be found"). Ask the app to reopen the page instead (Dec 9 2026).
+  const hqReload = () => {
+    if (window.ReactNativeWebView && window.__hqNative && window.__hqNative.canReload) { try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'reload' })); return; } catch (e) {} }
+    location.reload();
+  };
+  window.__hqReload = hqReload;
   function show(step, msg) {
     const g = $('gate'); if (!g) return;
     g.hidden = false;
@@ -2745,8 +2752,8 @@ var qrcode = function() {
       // Open right away as who this phone last knew; check with the server in the background
       me.name = s0.name || ''; me.role = s0.role; me.demo = !!s0.demo;
       loadProfile(session, true).then(okay => {
-        if (okay === false) { store.clear(true).then(() => location.reload()); return; } // removed from the team: lock the app
-        if (okay && (me.role !== s0.role)) location.reload(); // access level changed: reopen with the right tabs
+        if (okay === false) { store.clear(true).then(() => hqReload()); return; } // removed from the team: lock the app
+        if (okay && (me.role !== s0.role)) hqReload(); // access level changed: reopen with the right tabs
       });
       return true;
     }
@@ -2821,7 +2828,7 @@ var qrcode = function() {
     try { await sb.auth.signOut(); } catch (x) {}
     try { localStorage.removeItem('hq.hidden'); localStorage.removeItem(ME_KEY); localStorage.removeItem('catchhq-auth'); } catch (x) {}
     await store.clear(true); // remove every saved copy from this phone
-    location.reload();
+    hqReload();
   }
   window.__hqSignOut = signOut;
 
@@ -3451,6 +3458,8 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
 .scsheet .note{color:#5a4a36}
 .scqr{background:#fff;border-radius:12px;padding:10px;width:210px;height:210px;border:1.5px solid #d9c89c}.scqr svg{width:100%;height:100%;display:block}
 .walletbtn{background:#000;color:#fff;border-color:#000;margin-top:10px}
+.mewin{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.metimes{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.metimes[hidden]{display:none}.meand{color:var(--muted,#667);font-size:.9rem}.linkish{background:none;border:0;padding:4px 0;color:var(--teal,#0f4c5c);font:inherit;font-weight:600;cursor:pointer}
+.etile.hasart{cursor:pointer}
 </style>
 
 <div class="app">
@@ -3496,7 +3505,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       if(pull<GO){ pull=0; set(0,true); return; }
       busy=true; ptr.classList.remove('ready'); ptr.classList.add('busy'); ico.textContent='↻'; txt.textContent='Refreshing…'; set(48,true);
       const t0=Date.now();
-      try{ if(window.__hqRefreshAll) await window.__hqRefreshAll(); else { location.reload(); return; } }catch(e){}
+      try{ if(window.__hqRefreshAll) await window.__hqRefreshAll(); else { (window.__hqReload?window.__hqReload():location.reload()); return; } }catch(e){}
       await new Promise(r=>setTimeout(r,Math.max(0,600-(Date.now()-t0))));
       ptr.classList.remove('busy'); ico.textContent='✓'; txt.textContent='Updated';
       setTimeout(()=>{ set(0,true); pull=0; busy=false; },500);
@@ -4240,9 +4249,11 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const bandSpend=list=>{ if(!S.full) return ''; const m=new Map(); list.filter(isBand).forEach(e=>{ const f=feeOf(e); if(!f) return; const k=new Date(e.date+'T12:00').toLocaleDateString('en-US',{month:'short'}); m.set(k,(m.get(k)||0)+f.fee); }); return m.size?` · band spend ${[...m.entries()].map(([k,v])=>k+' '+money(v,0)).join(', ')}`:''; };
   function evTile(e){
     const cls=(e.category||'').toLowerCase().replace(/[^a-z]+/g,'-');
-    return `<article class="etile">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`}
+    return `<article class="etile${e.img?' hasart':''}">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`}
       <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${S.full&&isBand(e)?bandFee(e):''}${e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${S.full?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
   }
+  // Tapping anywhere on an event card opens its artwork/flyer (Rick, Dec 9 2026); buttons inside keep their own action
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('.etile.hasart'); if(!t||e.target.closest('button,a,input,select,textarea,label')) return; const im=t.querySelector('[data-img]'); im&&im.click(); });
   function events(){
     const end=new Date(); end.setHours(0,0,0,0); end.setDate(end.getDate()+31);
     const W=S.evWhen, isPast=W==='past';
@@ -4415,7 +4426,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const tmChip=(e,short)=>{ const t=/^\d{2}:\d{2}$/.test(e.sort||'')?t12(e.sort,true)+' ':''; const lbl=`${t}${e.name||''}${e.who&&e.who!=='All staff'?' ('+e.who+')':''}`, txt=short?(e.name||''):lbl;
     return S.full?`<button type="button" class="evchip" data-tmedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<button type="button" class="evchip" data-tmshow="${esc(e.id)}" title="${esc(lbl)}" aria-label="Open ${esc(lbl)}">${esc(txt)}</button>`; };
   function tmTile(e){ const cls=(e.category||'').toLowerCase().replace(/[^a-z]+/g,'-');
-    return `<article class="etile">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`}
+    return `<article class="etile${e.img?' hasart':''}">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<div class="thumb"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></div>`}
       <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc([e.time,e.who].filter(Boolean).join(' · '))}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${e.seriesRule?`<div class="note">Repeats ${esc(e.seriesRule)}</div>`:''}${S.full?`<button type="button" class="linkbtn" data-tmedit="${esc(e.id)}">Edit</button>`:''}</div></article>`; }
   function tmShowCard(){ const e=tmList().find(x=>x.id===S.tmShow); if(!e) return '';
     return `<section class="daygroup" id="tmshow"><div class="dhead" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(longDay(e.date))}</span><button type="button" class="mini" data-tmshow="">Close</button></div>${tmTile(e)}</section>`; }
@@ -5299,12 +5310,18 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       if(M.guid){ const [a,t]=await Promise.all([window.__sb.from('emp_availability').select('*').eq('toast_guid',M.guid), window.__sb.from('emp_timeoff').select('*').eq('toast_guid',M.guid).order('start_date',{ascending:false}).limit(60)]);
         M.av={}; (a.data||[]).forEach(r=>M.av[r.dow]=r); M.to=t.data||[]; } }catch(x){ M.msg="Couldn't load your info. Check your connection."; }
     M.loading=false; M.loaded=true; if(S.panel==='me') render(); }
+  // Availability can have two windows a day, e.g. 9–12 and 6–10 (Rick, Dec 9 2026)
+  const avWins=a=>{ const w=[]; if(a&&a.start_time&&a.end_time) w.push([String(a.start_time).slice(0,5),String(a.end_time).slice(0,5)]); if(a&&a.start_time2&&a.end_time2) w.push([String(a.start_time2).slice(0,5),String(a.end_time2).slice(0,5)]); return w; };
+  const avText=a=>avWins(a).map(([f,t])=>`${mt12(f)}–${mt12(t)}`).join(' & ');
+  const avFits=(a,st,en)=>avWins(a).some(([f,t])=>st>=f&&en<=t);
   function meView(){ const M=S.me=S.me||{}; if(!M.loaded&&!M.loading) meLoad();
     const head=`<div><h1>My Time</h1><div class="sub">Your weekly availability and time-off requests. Managers see these when they build the schedule.</div></div>`;
     if(!M.loaded) return head+'<div class="empty">Loading…</div>';
     if(!M.guid) return head+`<div class="empty">Your login isn't linked to your employee record yet. Ask a manager to send you a personal invite.</div>`;
     const av=M.av||{}, today=sbToday();
-    const avRows=DOWN.map((d,i)=>{ const r=av[i]||{status:'all'}; return `<div class="meday"><b>${d}</b><select name="st${i}" data-mest="${i}"><option value="all"${r.status==='all'?' selected':''}>Available all day</option><option value="some"${r.status==='some'?' selected':''}>Available only…</option><option value="none"${r.status==='none'?' selected':''}>Not available</option></select><span class="metimes"${r.status==='some'?'':' hidden'}><input type="time" name="fr${i}" value="${esc((r.start_time||'').slice(0,5))}" step="900" aria-label="${d} from"> to <input type="time" name="to${i}" value="${esc((r.end_time||'').slice(0,5))}" step="900" aria-label="${d} until"></span></div>`; }).join('');
+    const avRows=DOWN.map((d,i)=>{ const r=av[i]||{status:'all'}; return `<div class="meday"><b>${d}</b><select name="st${i}" data-mest="${i}"><option value="all"${r.status==='all'?' selected':''}>Available all day</option><option value="some"${r.status==='some'?' selected':''}>Available only…</option><option value="none"${r.status==='none'?' selected':''}>Not available</option></select><span class="metimes"${r.status==='some'?'':' hidden'}><span class="mewin"><input type="time" name="fr${i}" value="${esc((r.start_time||'').slice(0,5))}" step="900" aria-label="${d} from"> to <input type="time" name="to${i}" value="${esc((r.end_time||'').slice(0,5))}" step="900" aria-label="${d} until"></span>
+      <span class="mewin" data-mew2="${i}"${r.start_time2?'':' hidden'}><span class="meand">and</span> <input type="time" name="fr2${i}" value="${esc((r.start_time2||'').slice(0,5))}" step="900" aria-label="${d} second window from"> to <input type="time" name="to2${i}" value="${esc((r.end_time2||'').slice(0,5))}" step="900" aria-label="${d} second window until"> <button type="button" class="mini" data-mew2rm="${i}" aria-label="Remove ${d} second time">✕</button></span>
+      <button type="button" class="linkish" data-mew2add="${i}"${r.start_time2?' hidden':''}>+ Add another time</button></span></div>`; }).join('');
     const notice=+sbSetV('timeoffNotice',14);
     const st={pending:'Waiting',approved:'Approved',denied:'Denied',cancelled:'Cancelled'};
     const list=(M.to||[]).map(r=>`<li class="mereq ${r.status}"><div><b>${esc(r.start_date===r.end_date?dFmt(r.start_date):dFmt(r.start_date)+' – '+dFmt(r.end_date))}</b>${r.partial?` · ${mt12(r.start_time)}–${mt12(r.end_time)}`:' · all day'} <span class="mestat ${r.status}">${st[r.status]||r.status}</span>${r.late?' <span class="note">(short notice)</span>':''}</div>${r.reason?`<div class="note">${esc(r.reason)}</div>`:''}${r.manager_note?`<div class="note">Manager: ${esc(r.manager_note)}</div>`:''}${(r.status==='pending'||r.status==='approved')&&r.start_date>today?`<button type="button" class="mini" data-mecancel="${r.id}">Cancel request</button>`:''}</li>`).join('');
@@ -5318,14 +5335,18 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     if(prompt('Type DELETE to confirm')!=='DELETE') return;
     b.disabled=true; const { data:dr, error } = await window.__sb.rpc('emp_delete_my_account');
     if(error){ b.disabled=false; S.me.msg="Couldn't delete the account: "+(error.message||'try again'); render(); return; }
-    if(dr&&dr.demo){ alert('Demo account: your sample availability and requests were deleted. This shared review login is kept so review can continue. For a real employee, the login itself is deleted.'); location.reload(); return; }
+    if(dr&&dr.demo){ alert('Demo account: your sample availability and requests were deleted. This shared review login is kept so review can continue. For a real employee, the login itself is deleted.'); (window.__hqReload?window.__hqReload():location.reload()); return; }
     try{ await window.__sb.auth.signOut(); }catch(_){}
-    alert('Your account has been deleted.'); location.hash=''; location.reload(); });
+    alert('Your account has been deleted.'); location.hash=''; (window.__hqReload?window.__hqReload():location.reload()); });
   document.addEventListener('change',e=>{ const s1=e.target.closest&&e.target.closest('[data-mest]'); if(s1){ const sp=s1.parentElement.querySelector('.metimes'); if(sp) sp.hidden=s1.value!=='some'; return; }
     if(e.target.name==='part'&&e.target.closest('[data-meto]')){ const sp=e.target.closest('form').querySelector('[data-mepart]'); if(sp) sp.hidden=!e.target.checked; } });
+  document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('[data-mew2add],[data-mew2rm]'); if(!a) return; const i=a.dataset.mew2add??a.dataset.mew2rm, f=a.closest('form'); const w=f.querySelector(`[data-mew2="${i}"]`), add=f.querySelector(`[data-mew2add="${i}"]`);
+    if(a.dataset.mew2add!==undefined){ w.hidden=false; add.hidden=true; const x=w.querySelector('input'); x&&x.focus(); } else { w.hidden=true; add.hidden=false; w.querySelectorAll('input').forEach(x=>x.value=''); } });
   document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-meav]'); if(!f) return; e.preventDefault(); const M=S.me;
-    const rows=DOWN.map((d,i)=>({dow:i,status:f['st'+i].value,start:f['fr'+i].value,end:f['to'+i].value}));
+    const rows=DOWN.map((d,i)=>{ const on2=!f.querySelector(`[data-mew2="${i}"]`).hidden; return {dow:i,status:f['st'+i].value,start:f['fr'+i].value,end:f['to'+i].value,start2:on2?f['fr2'+i].value:'',end2:on2?f['to2'+i].value:''}; });
     const bad=rows.find(r=>r.status==='some'&&(!r.start||!r.end)); if(bad){ M.msg=`Add the times for ${DOWN[bad.dow]}.`; render(); return; }
+    const bad2=rows.find(r=>r.status==='some'&&(r.start2||r.end2)&&(!r.start2||!r.end2||r.start2<r.end||r.end2<=r.start2)); if(bad2){ M.msg=`Check ${DOWN[bad2.dow]}'s second time. It needs a start and end, after the first time.`; render(); return; }
+    const bad1=rows.find(r=>r.status==='some'&&r.end<=r.start); if(bad1){ M.msg=`${DOWN[bad1.dow]}: the "to" time is before the "from" time.`; render(); return; }
     const { error } = await window.__sb.rpc('emp_set_availability',{p_rows:rows}); M.msg=error?"Couldn't save. Try again.":'Availability saved.'; await meLoad(); });
   document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-meto]'); if(!f) return; e.preventDefault(); const M=S.me;
     if(f.b.value<f.a.value){ M.msg='The "To" date is before the "From" date.'; render(); return; }
@@ -5377,7 +5398,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const e=((S.sbEmp&&S.sbEmp.people)||[]).find(x=>String(x.first+x.last).toLowerCase().replace(/[^a-z]/g,'')===k); if(!e) return '';
     const off=(S.sbTO||[]).find(r=>r.toast_guid===e.guid&&r.start_date<=day&&r.end_date>=day); if(off) return ` Heads up: ${p.first} has ${off.status==='approved'?'approved time off':'a time-off request waiting'} that day.`;
     const a=S.sbAv&&S.sbAv[e.guid]&&S.sbAv[e.guid][(new Date(day+'T12:00').getDay()+6)%7]; if(a&&a.status==='none') return ` Heads up: ${p.first} marked ${DOWN[a.dow]}s as not available.`;
-    if(a&&a.status==='some'&&st&&en&&(st<String(a.start_time).slice(0,5)||en>String(a.end_time).slice(0,5))) return ` Heads up: ${p.first} is only available ${mt12(a.start_time)}–${mt12(a.end_time)} on ${DOWN[a.dow]}s.`; return ''; }
+    if(a&&a.status==='some'&&st&&en&&!avFits(a,st,en)) return ` Heads up: ${p.first} is only available ${avText(a)} on ${DOWN[a.dow]}s.`; return ''; }
   async function sbLoadTO(wk){ try{ const end=sbAdd(wk,6); const [a,t,p]=await Promise.all([window.__sb.from('emp_availability').select('*'), window.__sb.from('emp_timeoff').select('*').in('status',['pending','approved']).lte('start_date',end).gte('end_date',wk), window.__sb.from('emp_timeoff').select('*').eq('status','pending').order('start_date')]);
       S.sbAv={}; (a.data||[]).forEach(r=>{ (S.sbAv[r.toast_guid]=S.sbAv[r.toast_guid]||{})[r.dow]=r; }); S.sbTO=t.data||[]; S.sbPendTO=p.data||[]; S.sbTOWeek=wk; if(S.panel==='sched') render(); }catch(x){} }
   const sbSetV=(k,d)=>{ const v=S.sbSet&&S.sbSet[k]; return v==null||v===''?d:v; };
@@ -5471,7 +5492,7 @@ Dave and Rick</div></details></div>
     const offOn=(p,day)=>{ const g=guidOf(p); return g?(S.sbTO||[]).filter(r=>r.toast_guid===g&&r.start_date<=day&&r.end_date>=day):[]; };
     const avOn=(p,day)=>{ const g=guidOf(p); const i=(new Date(day+'T12:00').getDay()+6)%7; return g&&S.sbAv&&S.sbAv[g]?S.sbAv[g][i]:null; };
     const marks=(p,day,half)=>{ let h=''; offOn(p,day).forEach(r=>{ if(!r.partial||((r.start_time||'').slice(0,5)<sbSetV('ampmCut','14:00'))===(half==='am')||!half) h+=`<span class="sbto ${r.status}" title="${r.status==='approved'?'Approved time off':'Time-off request waiting'}${r.reason?' · '+esc(r.reason):''}">${r.status==='approved'?'Time off':'Off? (pending)'}${r.partial?' '+mt12(r.start_time)+'–'+mt12(r.end_time):''}</span>`; });
-      const a=avOn(p,day); if(a&&half==='am'){ if(a.status==='none') h+='<span class="sbav none">Unavailable</span>'; else if(a.status==='some') h+=`<span class="sbav">Avail ${mt12(a.start_time)}–${mt12(a.end_time)}</span>`; } return h; };
+      const a=avOn(p,day); if(a&&half==='am'){ if(a.status==='none') h+='<span class="sbav none">Unavailable</span>'; else if(a.status==='some') h+=`<span class="sbav">Avail ${avText(a)}</span>`; } return h; };
     const cell=(p,day,half)=>{ const mine=rows.filter(r=>r.user_id===p.id&&r.start.slice(0,10)===day&&(!half||sbHalf(r)===half)).sort((a,b)=>a.start.localeCompare(b.start));
       return mine.map(r=>{ const cls=r.pend==='new'?'new':r.pend==='del'?'del':r.pend==='upd'?'upd':r.draft?'draft':'pub'; const lbl=`${sbHm(r.start)}–${sbHm(r.end)} ${(roles[r.role_id]||{}).name||''}`, cc=sbColor(roles[r.role_id]);
         return canEd(r)&&r.pend!=='del'?`<button type="button" class="sbsh ${cls}" style="--cc:${cc}" data-sbedit="${r.id}" draggable="true" data-sbdrag="${r.id}" title="${r.pend==='new'?'New (not saved yet)':r.draft?'Draft':'Published – changes go live in 7shifts when you Save'} · drag to move (hold Ctrl/Option to copy)${r.notes?' · '+esc(r.notes):''}">${esc(lbl)}</button>`:`<span class="sbsh ${cls}" style="--cc:${cc}" title="${r.pend==='del'?'Will be removed':'Already started – locked'}${r.notes?' · '+esc(r.notes):''}">${esc(lbl)}${r.pend==='del'?` <button type="button" class="linkish" data-sbundo="${r.id}">undo</button>`:''}</span>`; }).join('')+marks(p,day,half)+punchesFor(p,day,half).map(x=>`<span class="sbpunch" title="Toast time clock${x.job?' · '+esc(x.job):''}${x.auto==='Yes'?' · auto clock-out':''}">⏱ ${sbHm(x.in)}–${x.out?sbHm(x.out):'…'}${x.hours!=null?' · '+(+x.hours).toFixed(1)+'h':''}</span>`).join('')+(day>=todayL?`<button type="button" class="sbadd" data-sbnew="${p.id}|${day}|${half||'pm'}" aria-label="Add shift for ${esc(p.first)} on ${esc(sbDayName(day))}">+</button>`:''); };
@@ -5522,7 +5543,7 @@ Dave and Rick</div></details></div>
     const g=e&&e.guid, av=(g&&S.sbAv&&S.sbAv[g])||{}, mine=live.filter(r=>r.user_id===id).sort((a,b)=>a.start.localeCompare(b.start)), hrs=mine.reduce((a,r)=>a+sbHrs(r.start,r.end),0);
     if(g&&B.profFor!==g){ B.profFor=g; B.profTO=null; window.__sb.from('emp_timeoff').select('*').eq('toast_guid',g).order('start_date',{ascending:false}).limit(25).then(({data})=>{ if(S.sb.profFor===g){ S.sb.profTO=data||[]; render(); } }); }
     const st={pending:'Waiting',approved:'Approved',denied:'Denied',cancelled:'Cancelled'};
-    const avRows=DOWN.map((d,i)=>{ const a=av[i]; return `<tr><td>${d}</td><td>${!a||a.status==='all'?'Available all day':a.status==='none'?'<b class="sbot">Not available</b>':`Only ${mt12(a.start_time)}–${mt12(a.end_time)}`}</td></tr>`; }).join('');
+    const avRows=DOWN.map((d,i)=>{ const a=av[i]; return `<tr><td>${d}</td><td>${!a||a.status==='all'?'Available all day':a.status==='none'?'<b class="sbot">Not available</b>':`Only ${avText(a)}`}</td></tr>`; }).join('');
     const toRows=(B.profTO||[]).map(r=>`<li class="mereq"><div><b>${esc(r.start_date===r.end_date?dFmt(r.start_date):dFmt(r.start_date)+' – '+dFmt(r.end_date))}</b>${r.partial?` · ${mt12(r.start_time)}–${mt12(r.end_time)}`:' · all day'} <span class="mestat ${r.status}">${st[r.status]||r.status}</span>${r.late?' <span class="note">(short notice)</span>':''}</div>${r.reason?`<div class="note">${esc(r.reason)}</div>`:''}${r.manager_note?`<div class="note">Note: ${esc(r.manager_note)}${r.decided_by?' – '+esc(r.decided_by):''}</div>`:''}${r.status==='pending'?`<div class="bagbtns"><input class="sbreqnote" data-reqnote="${r.id}" placeholder="Note (optional)" maxlength="300"><button type="button" class="btn" data-reqdo="approved|${r.id}">Approve</button><button type="button" class="mini" data-reqdo="denied|${r.id}">Deny</button></div>`:''}</li>`).join('');
     return `<div class="sbmodal no-print" role="dialog" aria-modal="true" aria-label="${esc(p.first)} ${esc(p.last)}"><div class="card sbedit sbprof"><div class="sbprofhd"><h2>${esc(p.first)} ${esc(p.last)}</h2><button type="button" class="mini" data-sb="profclose">Close</button></div>
       <div class="note">${(p.roles||[]).map(r=>(roles[r]||{}).name).filter(Boolean).map(n=>`<span class="sbkeyi" style="--rc:${sbColor(Object.values(roles).find(x=>x.name===n))}">${esc(n)}</span>`).join(' ')}</div>
