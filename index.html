@@ -3038,10 +3038,25 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
         <form class="card newform" data-sbovform="1"><h2>Set a sales target for a specific day</h2><div class="note">Use for holidays, events or private parties. It replaces last year +% for that date, including holidays that otherwise show *.</div>
         <label>Date<input type="date" name="d" required></label><label>Sales target ($)<input type="number" name="amt" min="0" step="1" required></label><label>Note<input name="note" maxlength="80" placeholder="e.g. Christmas Eve, closing 3 PM"></label><div class="bagbtns"><button type="submit" class="btn">Add</button></div>
         ${ovRows?`<div class="scroll"><table class="wide"><thead><tr><th>Date</th><th class="r">Target</th><th>Note</th><th></th></tr></thead><tbody>${ovRows}</tbody></table></div>`:''}</form>`; }
-    if(A.tab==='app'){ const O=S.sbOwnStaff, list=(O&&O.people)||[]; if(!A.inv&&!A.invLoading){ A.invLoading=true; window.__sb.from('staff_invites').select('email,full_name,role,toast_guid').then(({data})=>{ A.inv=data||[]; A.invLoading=false; if(S.panel==='sched') render(); }); }
-      const inv=A.inv||[]; const byG=Object.fromEntries(inv.filter(x=>x.toast_guid).map(x=>[x.toast_guid,x]));
-      body=`<div class="card"><h2>Personal logins for the employee app</h2><div class="note">Adding someone puts their email on the team list as an Employee linked to their Toast record. They then open hq.fishermenscatch.com (or the app), choose <b>Create password</b> with that email, and see only Team Schedule, My Time, Events, Reservations and Captain's Club. Nothing is emailed to them from here.</div></div>
-        <div class="scroll"><table class="wide"><thead><tr><th>Employee</th><th>Email (from Toast)</th><th>Login</th></tr></thead><tbody>${list.map(p=>{ const i=byG[p.guid]; return `<tr><td><b>${esc(p.first)} ${esc(p.last)}</b></td><td>${esc(p.email||'')}</td><td>${i?`✓ on list (${esc(i.email)})`:p.email?`<button type="button" class="mini" data-sbinvite="${esc(p.guid)}">Add to team list</button>`:'<span class="note">No email in Toast</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+    if(A.tab==='app'){ const O=S.sbOwnStaff, list=(O&&O.people)||[]; if(!A.inv&&!A.invLoading){ A.invLoading=true; window.__sb.rpc('owner_staff_logins').then(({data})=>{ A.inv=data||[]; A.invLoading=false; if(S.panel==='sched') render(); }); }
+      const inv=A.inv||[]; const byE=Object.fromEntries(inv.map(x=>[String(x.email||'').toLowerCase(),x])), byG=Object.fromEntries(inv.filter(x=>x.toast_guid).map(x=>[x.toast_guid,x]));
+      const dt=v=>v?new Date(v).toLocaleString('en-US',{month:'numeric',day:'numeric',year:'2-digit',hour:'numeric',minute:'2-digit'}):'';
+      body=`<div class="card"><h2>Employee app logins</h2><div class="note"><b>Invite</b> adds the person to the team list as an Employee (linked to their Toast record) and emails them the set-up note below. They create their own password, then see Team Schedule, My Time, Events, Reservations and Captain's Club. You can tap Invite again to resend.</div>
+        <details><summary class="note">Preview the invite email</summary><div class="note" style="white-space:pre-wrap">Subject: Set up your Catch HQ team app login
+
+Hi [first name],
+The Fishermen's Catch now has its own team app, The Catch HQ. It's where you'll see the team schedule, set the days and hours you're available, and request time off.
+Please set up your login and profile:
+1. On your phone, go to hq.fishermenscatch.com.
+2. Tap Create password and use this email address: [their email].
+3. Open My Time and set your weekly availability. Update it any time it changes.
+4. Use Request time off for days you need off (please ask at least 2 weeks ahead).
+Tip: add the page to your phone's home screen so it opens like an app.
+Questions? Ask Julio or Fernando.
+Thank you!
+Dave and Rick</div></details></div>
+        <div class="scroll"><table class="wide"><thead><tr><th>Employee</th><th>Email (from Toast)</th><th>Status</th><th>Invite sent</th><th>Last login</th><th></th></tr></thead><tbody>${list.map(p=>{ const i=byG[p.guid]||byE[String(p.email||'').toLowerCase()]; const status=!i?'<span class="note">Not invited</span>':i.has_login?'<b style="color:var(--good)">Signed up</b>':'<span class="sbot">Invited – no login yet</span>';
+          return `<tr><td><b>${esc(p.first)} ${esc(p.last)}</b></td><td>${esc(p.email||'')}</td><td>${status}</td><td>${esc(dt(i&&i.invite_sent_at))}</td><td>${i&&i.last_sign_in?esc(dt(i.last_sign_in)):'<span class="note">Never</span>'}</td><td>${p.email?`<button type="button" class="mini" data-sbinvite="${esc(p.guid)}">${i&&i.invite_sent_at?'Resend invite':'Invite'}</button>`:'<span class="note">No email in Toast</span>'}</td></tr>`; }).join('')}</tbody></table></div>
         <form class="card newform" data-sbnotice="1"><h2>Time-off rules</h2><label>Days of notice needed<input type="number" min="0" max="90" name="n" value="${esc(sbSetV('timeoffNotice',14))}"></label><div class="note">Requests with less notice can still be sent; they're marked “short notice”. New requests email the owners and GMs.</div><div class="bagbtns"><button type="submit" class="btn">Save</button></div></form>`; }
     if(A.tab==='set'){ const f=(k,l,d)=>`<label>${l}<input type="time" step="900" data-sbset="${k}" value="${esc(sbSetV(k,d))}"></label>`;
       body=`<form class="card newform" data-sbsetform="1"><h2>AM / PM</h2>${f('ampmCut','Shifts starting before this go in AM','14:00')}<h2>New shift defaults</h2>${f('amStart','AM start','10:30')}${f('amEnd','AM end','15:30')}${f('pmStart','PM start','16:00')}${f('pmEnd','PM end','21:00')}<div class="bagbtns"><button type="submit" class="btn">Save settings</button></div></form>`; }
@@ -3224,10 +3239,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   document.addEventListener('change',async e=>{ const c=e.target.closest&&e.target.closest('[data-sbcolor]'); if(!c||!S.isOwner) return; const cur=(S.sbColors||{}); const colors={...cur,[c.dataset.sbcolor]:c.value};
     try{ const ref=window.__db.doc('schedroles/map'); await ref.set({roles:S.sbRoleMap||[],colors,note:'HQ role names and colors (Build Schedule admin)',updatedAt:new Date().toISOString()}); S.sbA.msg='Color saved.'; }catch(x){ S.sbA.msg="Couldn't save the color."; } render(); });
   document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-sbinvite]'); if(!b||!S.isOwner) return; const p=((S.sbOwnStaff&&S.sbOwnStaff.people)||[]).find(x=>x.guid===b.dataset.sbinvite); if(!p||!p.email) return;
-    if(!confirm(`Add ${p.first} ${p.last} (${p.email}) as an Employee login?`)) return; const em=p.email.trim().toLowerCase();
-    const { error } = await window.__sb.from('staff_invites').upsert({ email:em, full_name:`${p.first} ${p.last}`, role:'employee', toast_guid:p.guid });
-    if(!error) await window.__sb.from('profiles').update({ toast_guid:p.guid }).eq('email',em);
-    S.sbA.msg=error?"Couldn't add them.":`${p.first} added. They can now create a password with ${em}.`; S.sbA.inv=null; render(); });
+    if(!confirm(`Email the Catch HQ set-up invite to ${p.first} ${p.last} at ${p.email}?`)) return; b.disabled=true;
+    const { error } = await window.__sb.rpc('owner_send_invite',{ p_email:p.email, p_name:`${p.first} ${p.last}`, p_guid:p.guid });
+    S.sbA.msg=error?"Couldn't send the invite.":`Invite emailed to ${p.first} (${p.email.toLowerCase()}).`; S.sbA.inv=null; render(); });
   document.addEventListener('submit',e=>{ const f=e.target.closest&&e.target.closest('[data-sbnotice]'); if(!f) return; e.preventDefault(); sbSaveSet({timeoffNotice:+f.n.value||0},'Time-off rules saved.'); });
   async function sbSaveSet(patch,msg){ if(!S.isOwner) return; const d={...(S.sbSet||{}),...patch,updatedAt:new Date().toISOString()}; try{ await window.__db.doc('schedsettings/main').set(d); S.sbSet=d; S.sbA.msg=msg; }catch(x){ S.sbA.msg="Couldn't save."; } render(); }
   document.addEventListener('submit',e=>{ const f=e.target.closest&&e.target.closest('[data-sbtgtform]'); if(!f) return; e.preventDefault(); const byD={}; for(let i=0;i<7;i++){ const v=f['dow'+i].value; if(v!=='') byD[i]=+v; }
