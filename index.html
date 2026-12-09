@@ -365,8 +365,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
   }
 
+  // App-store reviewer login (Dec 9 2026): reads sample copies (demo_*) of the employee tabs, never real staff or guests
+  const DEMO_COLS = new Set(['events', 'reservations', 'teamsched', 'teamshifts', 'eventcheckins']);
   function collection(path) {
     if (path.startsWith('data/users/')) return { doc: key => PrefDoc(key) };
+    if (me.demo && DEMO_COLS.has(path)) path = 'demo_' + path;
     return Query(path);
   }
   function doc(path) {
@@ -442,7 +445,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     const s0 = savedMe();
     if (!background && s0 && s0.id === me.id && s0.role) {
       // Open right away as who this phone last knew; check with the server in the background
-      me.name = s0.name || ''; me.role = s0.role;
+      me.name = s0.name || ''; me.role = s0.role; me.demo = !!s0.demo;
       loadProfile(session, true).then(okay => {
         if (okay === false) { store.clear(true).then(() => location.reload()); return; } // removed from the team: lock the app
         if (okay && (me.role !== s0.role)) location.reload(); // access level changed: reopen with the right tabs
@@ -454,7 +457,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     catch (e) { error = e; }
     if (error && isNet(error)) { // no signal: sign in with who this phone last knew
       const s = savedMe();
-      if (s && s.id === me.id && s.role) { me.name = s.name || ''; me.role = s.role; markOffline(); return true; }
+      if (s && s.id === me.id && s.role) { me.name = s.name || ''; me.role = s.role; me.demo = !!s.demo; markOffline(); return true; }
       show('login', "You're offline. Connect once to sign in on this phone; after that the app works without signal.");
       return false;
     }
@@ -464,8 +467,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       show('noaccess', "This email isn't on The Catch HQ team list yet. Ask Rick or Dave to add you.");
       return false;
     }
-    me.name = data.full_name || ''; me.role = data.role;
-    try { localStorage.setItem(ME_KEY, JSON.stringify({ id: me.id, email: me.email, name: me.name, role: me.role })); } catch (e) {}
+    me.name = data.full_name || ''; me.demo = data.role === 'demo'; me.role = me.demo ? 'employee' : data.role;
+    try { localStorage.setItem(ME_KEY, JSON.stringify({ id: me.id, email: me.email, name: me.name, role: me.role, demo: !!me.demo })); } catch (e) {}
     return true;
   }
   let started = false;
@@ -2222,7 +2225,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
 
   const TABNAMES={team:'Team Schedule',sched:'Build Schedule',me:'My Time',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
-  const limitedTabs=()=>S.role==='employee'?['team','me','events','reservations','club']:['inventory','team']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
+  const limitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.demo?['team','me','events','reservations']:['team','me','events','reservations','club']):['inventory','team']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
   const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
   function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)||(a.dataset.p==='sched'&&!S.full)||(a.dataset.p==='me'&&S.role!=='employee')); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
@@ -2957,8 +2960,9 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-medelete]'); if(!b) return;
     if(!confirm('Delete your Catch HQ account? This removes your login and cannot be undone.')) return;
     if(prompt('Type DELETE to confirm')!=='DELETE') return;
-    b.disabled=true; const { error } = await window.__sb.rpc('emp_delete_my_account');
+    b.disabled=true; const { data:dr, error } = await window.__sb.rpc('emp_delete_my_account');
     if(error){ b.disabled=false; S.me.msg="Couldn't delete the account: "+(error.message||'try again'); render(); return; }
+    if(dr&&dr.demo){ alert('Demo account: your sample availability and requests were deleted. This shared review login is kept so review can continue. For a real employee, the login itself is deleted.'); location.reload(); return; }
     try{ await window.__sb.auth.signOut(); }catch(_){}
     alert('Your account has been deleted.'); location.hash=''; location.reload(); });
   document.addEventListener('change',e=>{ const s1=e.target.closest&&e.target.closest('[data-mest]'); if(s1){ const sp=s1.parentElement.querySelector('.metimes'); if(sp) sp.hidden=s1.value!=='some'; return; }
@@ -3611,6 +3615,7 @@ Dave and Rick</div></details></div>
   S.limited=!S.full;
   try{ S.isOwner=!!(user&&user.isOwner()); }catch(e){ S.isOwner=false; }
   try{ S.role=(user&&user.role&&user.role())||''; }catch(e){ S.role=''; }
+  if(window.__hqMe&&window.__hqMe.demo&&!document.getElementById('demobar')) document.body.insertAdjacentHTML('afterbegin','<div id="demobar" role="status" style="background:#F4C462;color:#0E2142;text-align:center;font:600 13px/1.4 system-ui,sans-serif;padding:6px 10px">Demo account · sample data only, no real staff or guests</div>');
   try{ if(user&&user.me){ const mm=await user.me(); S.meName=(mm&&(mm.name||mm.email))||''; } }catch(e){}
   { const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=!S.isOwner; }
   // View as (Rick, Dec 7 2026): owners can preview the app the way a GM, Inventory or Employee login sees it.
