@@ -894,6 +894,7 @@ span.evchip{cursor:default}
 .evchip.res{border-left-color:var(--warn);background:var(--warn-bg)}
 .evchip.int{border-left-color:var(--muted);background:var(--zebra)}
 .caladd{font-size:.75rem;color:var(--teal);font-weight:600}
+.sbbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}.sbtbl td,.sbtbl th{vertical-align:top;min-width:96px}.sbtbl .sbname{white-space:nowrap;min-width:110px}.sbgrp th{background:var(--zebra);text-align:left;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}.sbsh{display:block;width:100%;text-align:left;font:inherit;font-size:.74rem;line-height:1.25;margin:0 0 3px;padding:3px 5px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}.sbsh.pub{background:var(--zebra);color:var(--muted)}.sbsh.draft{border:1px dashed var(--teal);cursor:pointer}.sbsh.new{border:1px solid var(--good);background:color-mix(in srgb,var(--good) 12%,transparent);cursor:pointer}.sbsh.upd{border:1px solid var(--warn);background:var(--warn-bg);cursor:pointer}.sbsh.del{text-decoration:line-through;opacity:.6}.note span.sbsh{display:inline-block;width:auto;margin-right:4px}.sbadd{font:inherit;font-size:.8rem;border:1px dashed var(--line);background:none;color:var(--muted);border-radius:6px;width:100%;padding:1px 0;cursor:pointer}.sbot{color:var(--warn);font-weight:700}.sbfoot td,.sbfoot th{font-size:.78rem;font-weight:600}.sbedit{margin:10px 0}.linkish{background:none;border:0;color:var(--teal);text-decoration:underline;font:inherit;cursor:pointer;padding:0}
 .tmwho select{font:inherit;font-size:.85rem;min-height:34px;max-width:190px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.shcount.who{color:var(--teal);font-weight:600}.shcount .shn{color:var(--warn);font-weight:800;font-size:1.1em}
 .shlist{display:grid;gap:2px;margin-top:2px}.shline{display:block;font-size:.72rem;line-height:1.25;border-left:3px solid var(--teal);padding:1px 0 1px 5px;color:var(--ink);overflow-wrap:anywhere;cursor:default}.shline.boh{border-left-color:var(--warn)}.shline .shr{color:var(--muted)}.shline .sht{font-weight:600}.shcount{font-size:.68rem;color:var(--muted);font:inherit;font-size:.68rem;border:0;background:none;padding:0;text-align:left;cursor:pointer}
 @media (max-width:520px){.calweek:not(.rows) .shline{font-size:.58rem;padding-left:3px;border-left-width:2px}}
@@ -1188,6 +1189,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
 
   <nav class="tabs" aria-label="Panels">
     <a href="#team" data-p="team"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="14.5" r="1.8"/><path d="M8.8 19.5a3.4 3.4 0 0 1 6.4 0"/></svg>Team Schedule</a>
+    <a href="#sched" data-p="sched" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>Build</a>
     <a href="#glance" data-p="glance"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Glance</a>
     <a href="#drawers" data-p="drawers"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Drawers</a>
     <a href="#tipouts" data-p="tipouts"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2 2.7 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.3-5-3.2"/></svg>Tips</a>
@@ -1207,7 +1209,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const money = (n, c=2) => n==null||isNaN(n) ? '–' : '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
-  const PANELS = ['glance','drawers','tipouts','discounts','promos','events','team','reservations','inventory','clockins','club','costs','settings','admin'];
+  const PANELS = ['sched','glance','drawers','tipouts','discounts','promos','events','team','reservations','inventory','clockins','club','costs','settings','admin'];
   const DAILY = ['glance','drawers','tipouts','discounts'];
   const S = { boh:{wk:null,draft:{},editing:false,roster:null,rosterOpen:false}, ta:{wk:null,saving:{}}, tipAudit:null, cost:{area:'food',tab:'sum',vendor:'',q:'',open:null,month:'',subbed:false}, fcinv:null, weekly:null, msales:null, fcUnits:null, mg:{tab:'drinks',q:'',open:null,sort:'sold',editU:null}, wk2:{id:null,tab:0}, binv:null, bmonths:null, bprod:null, fmonths:null, fnotes:null, bohTips:{}, bohHours:{}, bohRoster:null, bohReq:null, rep:{on:false,tab:'value'}, mq:{on:false,tab:'pending',f:'all',q:''}, rec:{on:false,kind:'bar',tab:'drinks',q:'',edit:null,draft:null,mods:null,confirmDel:false}, frec:{tab:'plate',q:'',edit:null,draft:null,confirmDel:false}, recipes:{}, recMods:[], frecipes:{}, tmenu:[], topts:[], menureqs:[], invKind:'bar', inv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'bar',q:'',all:false}, finv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'freezer',q:'',all:false}, dcounts:[], bags:[], editing:null, dayDocs:{}, tipView:'day', tipWk:0, days:[], idx:0, day:null, promos:null, pweeks:[], pw:0, evWhen:'up', evView:(()=>{try{return localStorage.getItem('hq.evview')||'list';}catch(e){return 'list';}})(), evWeekDir:(()=>{try{return localStorage.getItem('hq.evweekdir')||'h';}catch(e){return 'h';}})(), tmView:(()=>{try{return localStorage.getItem('hq.tmview')||'week';}catch(e){return 'week';}})(), tmWeekDir:(()=>{try{return localStorage.getItem('hq.tmweekdir')||'h';}catch(e){return 'h';}})(), team:[], shifts:{}, tmShifts:(()=>{try{return localStorage.getItem('hq.tmshifts')!=='0';}catch(e){return true;}})(), tmWho:(()=>{try{return localStorage.getItem('hq.tmwho')||'';}catch(e){return '';}})(), resWhen:'up', other:null, events:[], clock:[], wk:0, panel:'glance', ok:false };
 
@@ -2201,12 +2203,12 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
       + `<div class="note">Guest details are private to this page. From Toast reservations and wine club replies.</div>`;
   }
 
-  const TABNAMES={team:'Team Schedule',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
+  const TABNAMES={team:'Team Schedule',sched:'Build Schedule',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
   const limitedTabs=()=>S.role==='employee'?['team','events','reservations','club']:['inventory','team']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
   const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
-  function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
+  function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)||(a.dataset.p==='sched'&&!S.full)); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
   const ACCENTS=[['teal','Harbor teal','#0f4c5c'],['navy','Navy','#1f3a68'],['ocean','Ocean blue','#0b6e99'],['burgundy','Burgundy','#7a1f35'],['forest','Forest green','#2f5d3a'],['slate','Slate','#3d4752']];
   const getLook=()=>{ if(S.look) return S.look; try{ return JSON.parse(localStorage.getItem('hq.look')||'{}'); }catch(e){ return {}; } };
   function applyLook(){ const L=getLook(), r=document.documentElement; if(L.theme==='light'||L.theme==='dark') r.setAttribute('data-theme',L.theme); else if(S.lookTouched) r.removeAttribute('data-theme'); r.setAttribute('data-accent',L.accent||'teal'); }
@@ -2911,6 +2913,90 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   }
 
   // ---------- render & routing ----------
+  // ---- Schedule builder (Rick, Dec 9 2026): build next week's schedule in HQ; saves to 7shifts as UNPUBLISHED drafts until Toast grants shift write access.
+  // Owners and GMs only (hq_sched RPC checks is_manager). Published shifts are read-only here; publish happens in 7shifts after review.
+  S.sb=S.sb||{week:null,create:[],upd:{},del:{},edit:null,busy:'',msg:'',subbed:false};
+  const SB_TZ='America/Los_Angeles';
+  const sbNextMon=()=>{ const d=new Date(new Date().toLocaleString('en-US',{timeZone:SB_TZ})); d.setDate(d.getDate()+((8-d.getDay())%7||7)); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const sbAdd=(iso,n)=>{ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const sbLocal=iso=>{ const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:SB_TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(iso)).map(x=>[x.type,x.value])); return `${p.year}-${p.month}-${p.day}T${String(+p.hour%24).padStart(2,'0')}:${p.minute}`; };
+  const sbHm=t=>{ const [h,m]=t.slice(11,16).split(':').map(Number); const ap=h<12?'a':'p', hh=h%12||12; return hh+(m?':'+String(m).padStart(2,'0'):'')+ap; };
+  const sbHrs=(a,b)=>Math.max(0,(new Date(b+':00')-new Date(a+':00'))/36e5);
+  const sbDayName=iso=>new Date(iso+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+  function sbSub(){ const B=S.sb; if(B.subbed||!window.__db) return; B.subbed=true; const db=window.__db;
+    db.doc('schedstaff/current').onSnapshot(s=>{ S.sbStaff=s.exists?s.data():null; if(S.panel==='sched') render(); },()=>{ S.sbStaff=null; });
+    db.collection('schedweek').onSnapshot(s=>{ S.sbWeeks={}; s.docs.forEach(d=>S.sbWeeks[d.id]=d.data()); if(S.panel==='sched') render(); },()=>{ S.sbWeeks={}; }); }
+  async function sbRpc(action,args){ const { data, error } = await window.__sb.rpc('hq_sched',{ p_action:action, p_args:args||{} }); if(error) throw error; return data||{}; }
+  // all shifts for the week as local rows, with pending edits applied
+  function sbRows(){ const B=S.sb, W=(S.sbWeeks||{})[B.week]; const out=[];
+    ((W&&W.shifts)||[]).forEach(s=>{ const u=B.upd[s.id]; const base={id:s.id,user_id:s.user_id,role_id:s.role_id,department_id:s.department_id,start:sbLocal(s.start),end:sbLocal(s.end),notes:s.notes||'',draft:s.draft||s.status!=='published',open:s.open};
+      out.push(u?{...base,...u,pend:'upd'}:B.del[s.id]?{...base,pend:'del'}:base); });
+    B.create.forEach((c,i)=>out.push({...c,id:'n'+i,draft:true,pend:'new'}));
+    return out; }
+  const sbChanges=()=>{ const B=S.sb; return B.create.length+Object.keys(B.upd).length+Object.keys(B.del).length; };
+  function schedView(){ sbSub(); const B=S.sb; if(!B.week) B.week=sbNextMon(); const ST=S.sbStaff, W=(S.sbWeeks||{})[B.week];
+    const days=[0,1,2,3,4,5,6].map(i=>sbAdd(B.week,i)); const roles=Object.fromEntries(((ST&&ST.roles)||[]).map(r=>[r.id,r])); const deps=Object.fromEntries(((ST&&ST.departments)||[]).map(d=>[d.id,d.name]));
+    const head=`<div><h1>Build Schedule</h1><div class="sub">Build the week here. Saves to 7shifts as an unpublished draft (no staff notices); review and publish in 7shifts, which sends it to Toast for clock-in enforcement. Published shifts are locked here.</div></div>`;
+    const nch=sbChanges();
+    const bar=`<div class="sbbar no-print"><button type="button" class="mini" data-sb="prev" aria-label="Previous week">‹</button><b>Week of ${esc(sbDayName(days[0]))} – ${esc(sbDayName(days[6]))}</b><button type="button" class="mini" data-sb="next" aria-label="Next week">›</button>
+      <button type="button" class="mini" data-sb="load"${B.busy?' disabled':''}>${W?'Reload from 7shifts':'Load from 7shifts'}</button>
+      <button type="button" class="mini" data-sb="staff"${B.busy?' disabled':''}>Refresh staff list</button>
+      ${W&&!W.shifts.length&&!B.create.length?`<button type="button" class="mini" data-sb="copy"${B.busy?' disabled':''}>Copy previous week</button>`:''}
+      ${nch?`<button type="button" class="btn" data-sb="save"${B.busy?' disabled':''}>Save ${nch} change${nch>1?'s':''} as 7shifts draft</button><button type="button" class="mini" data-sb="discard"${B.busy?' disabled':''}>Discard changes</button>`:''}
+      <span class="note" role="status">${esc(B.busy||B.msg||'')}</span></div>`;
+    if(!ST) return head+bar+`<div class="empty">Staff list not loaded yet. Tap “Refresh staff list”.</div>`;
+    if(!W) return head+bar+`<div class="empty">This week isn't loaded yet. Tap “Load from 7shifts”.</div>`;
+    const rows=sbRows();
+    const people=(ST.people||[]).filter(p=>!/^front counter/i.test(p.first+' '+p.last));
+    const deptOf=p=>{ const r=roles[(p.roles||[])[0]]; return r?r.department_id:0; };
+    const groups={}; people.forEach(p=>{ const d=deptOf(p); (groups[d]=groups[d]||[]).push(p); });
+    const order=Object.keys(groups).sort((a,b)=>{ const n=x=>({'Front of House':0,'Back of House':1}[deps[x]]??2); return n(a)-n(b); });
+    const cell=(p,day)=>{ const mine=rows.filter(r=>r.user_id===p.id&&r.start.slice(0,10)===day).sort((a,b)=>a.start.localeCompare(b.start));
+      return mine.map(r=>{ const cls=r.pend==='new'?'new':r.pend==='del'?'del':r.pend==='upd'?'upd':r.draft?'draft':'pub'; const lbl=`${sbHm(r.start)}–${sbHm(r.end)} ${(roles[r.role_id]||{}).name||''}`;
+        return r.draft&&r.pend!=='del'?`<button type="button" class="sbsh ${cls}" data-sbedit="${r.id}" title="${r.pend==='new'?'New (not saved yet)':'Draft'}${r.notes?' · '+esc(r.notes):''}">${esc(lbl)}</button>`:`<span class="sbsh ${cls}" title="${r.pend==='del'?'Will be removed':'Published – change it in 7shifts'}${r.notes?' · '+esc(r.notes):''}">${esc(lbl)}${r.pend==='del'?` <button type="button" class="linkish" data-sbundo="${r.id}">undo</button>`:''}</span>`; }).join('')+`<button type="button" class="sbadd" data-sbnew="${p.id}|${day}" aria-label="Add shift for ${esc(p.first)} on ${esc(sbDayName(day))}">+</button>`; };
+    const live=rows.filter(r=>r.pend!=='del');
+    const hrsP=p=>live.filter(r=>r.user_id===p.id).reduce((a,r)=>a+sbHrs(r.start,r.end),0);
+    const body=order.map(d=>`<tr class="sbgrp"><th colspan="9">${esc(deps[d]||'Other')}</th></tr>`+groups[d].sort((a,b)=>(a.first+a.last).localeCompare(b.first+b.last)).map(p=>{ const h=hrsP(p); return `<tr><th scope="row" class="sbname">${esc(p.first)} ${esc((p.last||'').slice(0,1))}.</th>${days.map(day=>`<td>${cell(p,day)}</td>`).join('')}<td class="r${h>40?' sbot':''}">${h?h.toFixed(1):''}</td></tr>`; }).join('')).join('');
+    const openRows=live.filter(r=>!r.user_id);
+    const foot=`<tr class="sbfoot"><th scope="row">Hours</th>${days.map(day=>{ const x=live.filter(r=>r.start.slice(0,10)===day); return `<td class="r">${x.reduce((a,r)=>a+sbHrs(r.start,r.end),0).toFixed(1)} h · ${new Set(x.map(r=>r.user_id)).size} ppl</td>`; }).join('')}<td class="r"><b>${live.reduce((a,r)=>a+sbHrs(r.start,r.end),0).toFixed(1)}</b></td></tr>`;
+    const tbl=`<div class="scroll"><table class="wide sbtbl"><thead><tr><th>Team member</th>${days.map(d=>`<th>${esc(sbDayName(d))}</th>`).join('')}<th class="r">Hrs</th></tr></thead><tbody>${body}${openRows.length?`<tr class="sbgrp"><th colspan="9">Open shifts (${openRows.length}) – manage in 7shifts</th></tr>`:''}</tbody><tfoot>${foot}</tfoot></table></div>`;
+    const legend=`<div class="note no-print"><span class="sbsh pub">Published</span> <span class="sbsh draft">Draft in 7shifts</span> <span class="sbsh new">New – not saved</span> <span class="sbsh upd">Changed – not saved</span> · Loaded ${W.loadedAt?esc(new Date(W.loadedAt).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):''}</div>`;
+    return head+bar+sbEditor(roles)+legend+tbl; }
+  function sbEditor(roles){ const B=S.sb, E=B.edit; if(!E) return ''; const ST=S.sbStaff; const p=(ST.people||[]).find(x=>x.id===E.user_id)||{first:'?',last:'',roles:[]};
+    const ropts=(p.roles||[]).map(id=>roles[id]).filter(Boolean); if(E.role_id&&!ropts.some(r=>r.id===E.role_id)&&roles[E.role_id]) ropts.push(roles[E.role_id]);
+    return `<form class="card sbedit no-print" data-sbform="1"><h2>${E.id&&!String(E.id).startsWith('n')?'Edit draft shift':'New shift'} · ${esc(p.first)} ${esc(p.last)} · ${esc(sbDayName(E.day))}</h2>
+      <div class="newform"><label>Role<select name="role">${ropts.map(r=>`<option value="${r.id}"${r.id===E.role_id?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
+      <label>Start<input type="time" name="st" value="${esc(E.st||'16:00')}" step="900" required></label><label>End<input type="time" name="en" value="${esc(E.en||'21:00')}" step="900" required></label>
+      <label>Notes<input name="notes" value="${esc(E.notes||'')}" maxlength="200"></label></div>
+      <div class="bagbtns"><button type="submit" class="btn">Done</button>${E.id?`<button type="button" class="mini" data-sb="remove">Remove shift</button>`:''}<button type="button" class="mini" data-sb="cancel">Cancel</button><span class="note">End before start = ends after midnight. Changes save to 7shifts when you tap Save.</span></div></form>`; }
+  document.addEventListener('click',async e=>{ if(S.panel!=='sched') return; const B=S.sb;
+    const nw=e.target.closest('[data-sbnew]'); if(nw){ const [uid,day]=nw.dataset.sbnew.split('|'); const p=(S.sbStaff.people||[]).find(x=>x.id===+uid); B.edit={id:null,user_id:+uid,day,role_id:(p&&p.roles||[])[0]||null,st:'16:00',en:'21:00',notes:''}; render(); return; }
+    const ed=e.target.closest('[data-sbedit]'); if(ed){ const r=sbRows().find(x=>String(x.id)===ed.dataset.sbedit); if(!r) return; B.edit={id:r.id,user_id:r.user_id,day:r.start.slice(0,10),role_id:r.role_id,st:r.start.slice(11,16),en:r.end.slice(11,16),notes:r.notes}; render(); return; }
+    const un=e.target.closest('[data-sbundo]'); if(un){ delete B.del[un.dataset.sbundo]; render(); return; }
+    const b=e.target.closest('[data-sb]'); if(!b) return; const a=b.dataset.sb;
+    if(a==='prev'||a==='next'){ if(sbChanges()&&!confirm('Discard unsaved changes for this week?')) return; B.week=sbAdd(B.week,a==='prev'?-7:7); B.create=[]; B.upd={}; B.del={}; B.edit=null; B.msg=''; render(); return; }
+    if(a==='cancel'){ B.edit=null; render(); return; }
+    if(a==='discard'){ B.create=[]; B.upd={}; B.del={}; B.edit=null; B.msg='Changes discarded.'; render(); return; }
+    if(a==='remove'){ const E=B.edit; if(String(E.id).startsWith('n')) B.create.splice(+String(E.id).slice(1),1); else { delete B.upd[E.id]; B.del[E.id]=true; } B.edit=null; render(); return; }
+    const run=async(label,fn)=>{ B.busy=label; B.msg=''; render(); try{ B.msg=await fn(); }catch(x){ B.msg="Couldn't reach 7shifts: "+(x.message||x); } B.busy=''; render(); };
+    if(a==='load') return run('Loading the week from 7shifts…',async()=>{ const r=await sbRpc('week',{week:B.week}); if(r.error) throw new Error(r.error); return `Loaded ${r.count} shifts.`; });
+    if(a==='staff') return run('Refreshing the staff list…',async()=>{ const r=await sbRpc('staff'); if(r.error) throw new Error(r.error); return `${r.people} team members loaded.`; });
+    if(a==='copy') return run('Copying the previous week…',async()=>{ const pw=sbAdd(B.week,-7); const r=await sbRpc('week',{week:pw}); if(r.error) throw new Error(r.error);
+      const { data:row } = await window.__sb.from('docs').select('data').eq('collection','schedweek').eq('id',pw).maybeSingle(); const P=row&&row.data; const src=((P&&P.shifts)||[]).filter(s=>s.user_id);
+      const sh=t=>{ const l=sbLocal(t); return sbAdd(l.slice(0,10),7)+l.slice(10); };
+      B.create=src.map(s=>({user_id:s.user_id,role_id:s.role_id,department_id:s.department_id,start:sh(s.start),end:sh(s.end),notes:s.notes||''}));
+      return `Copied ${B.create.length} shifts from the week of ${sbDayName(pw)} (not saved yet). Review, then Save.`; });
+    if(a==='save') return run('Saving drafts to 7shifts…',async()=>{ const W=(S.sbWeeks||{})[B.week]; const orig=Object.fromEntries(((W&&W.shifts)||[]).map(s=>[s.id,s]));
+      const changes={create:B.create.map(c=>({...c})),update:Object.entries(B.upd).map(([id,u])=>({id:+id,department_id:(orig[id]||{}).department_id,...u})),delete:Object.keys(B.del).map(Number)};
+      const r=await sbRpc('save',{week:B.week,changes}); if(r.error) throw new Error(r.error);
+      B.create=[]; B.upd={}; B.del={}; B.edit=null;
+      return `Saved to 7shifts as draft: ${r.created} added, ${r.updated} changed, ${r.deleted} removed.`+(r.skipped&&r.skipped.length?` ${r.skipped.length} published shift(s) left alone.`:'')+(r.errors&&r.errors.length?` Problems: ${r.errors.join('; ')}`:''); });
+  });
+  document.addEventListener('submit',e=>{ const f=e.target.closest('[data-sbform]'); if(!f) return; e.preventDefault(); const B=S.sb, E=B.edit; const roles=Object.fromEntries(((S.sbStaff&&S.sbStaff.roles)||[]).map(r=>[r.id,r]));
+    const st=f.st.value, en=f.en.value; if(!st||!en) return; const start=E.day+'T'+st, end=(en<=st?sbAdd(E.day,1):E.day)+'T'+en; const role_id=+f.role.value||null;
+    const rec={user_id:E.user_id,role_id,department_id:(roles[role_id]||{}).department_id||null,start,end,notes:f.notes.value.trim()};
+    if(E.id==null) B.create.push(rec); else if(String(E.id).startsWith('n')) B.create[+String(E.id).slice(1)]=rec; else B.upd[E.id]=rec;
+    B.edit=null; render(); });
   function render(){
     document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current', a.dataset.p===S.panel?'page':'false'));
     const daily=DAILY.includes(S.panel);
@@ -2926,7 +3012,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? pillbar(S.days.map(d=>fmtDay(d)),'data-day',S.idx) : '');
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
-    m.innerHTML = {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events,team,reservations,inventory,clockins,club,settings,admin}[S.panel]();
+    m.innerHTML = {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events,team,sched:schedView,reservations,inventory,clockins,club,settings,admin}[S.panel]();
   }
   function moveCtrls(){ const m=$('main'), c=$('ctrls'); c.innerHTML=''; const title=[...m.children].find(el=>el.tagName==='DIV'&&el.firstElementChild&&el.firstElementChild.tagName==='H1'); const ht=$('htitle'); ht.innerHTML=''; if(title){ const h1=title.querySelector(':scope > h1'); if(h1) ht.appendChild(h1); if(title.children.length){ title.classList.add('ptitle'); c.appendChild(title); } } document.body.classList.toggle('has-ptitle', !!ht.children.length); [...m.children].filter(el=>el.matches('.invtop')).forEach(el=>{ if(!ht.children.length){ c.appendChild(el); return; } const slot=ht.querySelector('h1 .bagbtns'); if(slot&&!el.querySelector('[data-rec]')){ [...el.children].forEach(x=>slot.appendChild(x)); } else { el.classList.add('hinv'); ht.appendChild(el); } }); [...m.children].filter(el=>el.matches('.seg,.wkpick,.ifilters,.invtools,.recsels')).forEach(el=>c.appendChild(el)); c.hidden=!c.children.length; }
   const fitTotals=()=>{ const t=document.querySelector('.tscroll'), m=$('main'); if(!t||!m) return; if(t.querySelector('.vartable')){ t.style.maxHeight=Math.max(240,m.clientHeight-12)+'px'; return; } const top=t.getBoundingClientRect().top-m.getBoundingClientRect().top+m.scrollTop; t.style.maxHeight=Math.max(Math.round(m.clientHeight*0.6),m.clientHeight-(top-m.scrollTop<0?0:top-m.scrollTop)-16)+'px'; };
@@ -2935,7 +3021,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   document.addEventListener('focusin',e=>{ if(e.target.matches&&e.target.matches('.tcell')){ window.__tcBusy=true; clearTimeout(window.__tcT); } });
   document.addEventListener('focusout',e=>{ if(e.target.matches&&e.target.matches('.tcell')&&!(e.relatedTarget&&e.relatedTarget.matches&&e.relatedTarget.matches('.tcell'))){ clearTimeout(window.__tcT); window.__tcT=setTimeout(()=>{ window.__tcBusy=false; if(S.panel==='inventory') render(); },400); } });
   const hdr=document.querySelector('header'); const setHH=()=>document.documentElement.style.setProperty('--hh', hdr.offsetHeight+'px'); setHH(); try{ new ResizeObserver(setHH).observe(hdr); }catch(e){ window.addEventListener('resize',setHH); }
-  function route(){ const h=location.hash.slice(1); const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; render(); }
+  function route(){ const h=location.hash.slice(1); const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl==='sched'&&!S.full) pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; render(); }
   applyTabs();
   window.addEventListener('hashchange', route);
   (()=>{ const mainEl=document.getElementById('main'); let z=1, z0=1; try{ z=+localStorage.getItem('hq.zoom')||1; }catch(e){}
