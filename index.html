@@ -3643,7 +3643,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function drawers(d){
     const list=d.drawers||[]; if(!list.length) return '<div class="empty">No drawer data for this day.</div>';
     const totalDep=list.reduce((s,x)=>s+(x.deposit||0),0);
-    const mine=S.dcounts.filter(c=>c.date===d.date&&c.actual!=null); const need=list.reduce((a,x)=>a+1+(x.bag!=null?1:0),0);
+    /* BAR always gets a cash-bag count; Toast leaves the bag out when the bank wasn't entered at open, so expect the standard $300 safe bag (Rick, Dec 9 2026) */
+    const bagOf=x=>x.bag!=null?x.bag:(/\bBAR\b/i.test(x.name||'')&&x.closed&&x.closed!=='not closed'?300:null);
+    const mine=S.dcounts.filter(c=>c.date===d.date&&c.actual!=null); const need=list.reduce((a,x)=>a+1+(bagOf(x)!=null?1:0),0);
     const net=mine.reduce((a,c)=>a+(c.actual-c.expected),0);
     return `<div><h1>Cash drawers</h1><div class="sub">${longDay(d.date)} · total deposit ${money(totalDep)} · ${mine.length} of ${need} counted${mine.length?` · ${Math.abs(net)<0.005?'all match':(net<0?'short ':'over ')+money(Math.abs(net))}`:''}</div></div>
     <div class="drawers">${list.map(x=>{
@@ -3652,7 +3654,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       return `<section class="card drawer">
         <div class="t">${esc(x.name)} ${x.label?`<span>– ${esc(x.label)}</span>`:''}</div>
         ${dcRow(d.date,x.name,'dep','Cash deposit',x.deposit)}
-        ${x.bag!=null? dcRow(d.date,x.name,'bag','Cash in bag',x.bag) :''}
+        ${bagOf(x)!=null? dcRow(d.date,x.name,'bag',x.bag!=null?'Cash in bag':'Cash in bag (standard $300)',bagOf(x)) :''}
         ${x.tips!=null?`<div class="row"><span>Tips paid out</span><b>${money(x.tips)}</b></div>`:''}
         ${x.owed?`<div class="row"><span>Owed to bartender</span><b style="color:var(--warn)">${money(x.owed)}</b></div>`:''}
         <div class="row"><span class="note">Closed ${esc(x.closed||'–')} by ${esc(x.by||'–')}</span>${diff!=null?`<span class="pill ${off?'bad':'ok'}">${diff>=0?'+':'−'}${money(Math.abs(diff))}</span>`:''}</div>
