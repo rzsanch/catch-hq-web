@@ -3438,6 +3438,9 @@ body::before{display:none}
 .ctrls{position:relative;top:auto;flex:none;max-width:none;padding-left:max(16px,env(safe-area-inset-left,0px),calc((100% - 900px)/2));padding-right:max(16px,env(safe-area-inset-right,0px),calc((100% - 900px)/2))}
 main{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-width:none;margin:0;padding-block:14px 28px;padding-left:max(16px,env(safe-area-inset-left,0px),calc((100% - 900px)/2));padding-right:max(16px,env(safe-area-inset-right,0px),calc((100% - 900px)/2))}
 nav.tabs{position:relative;flex:none;left:auto;right:auto;bottom:auto}
+/* Text size zooms the content inside the scroll area, not the scroll area itself, so it always scrolls to the bottom (Rick, Dec 9 2026) */
+#main>*{zoom:var(--hqz,1)}
+#main{grid-auto-rows:max-content}
 main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
 .app{box-sizing:border-box}
 @media (min-width:1000px){
@@ -3467,6 +3470,7 @@ nav.tabs a{position:relative}
 .msgright{flex:none;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.msgcount{background:var(--teal,#0f4c5c);color:#fff;border-radius:10px;padding:0 7px;font:700 12px/20px system-ui,sans-serif}
 .msgpeople{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .msgpeople .pendtag{font-size:11px;opacity:.65;font-weight:400}
+.msgtabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:6px;margin:0 0 8px}.msgtab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 2px 6px;border-radius:12px;border:1px solid var(--line,#d5dde0);background:var(--surface,#fff);color:var(--ink);text-decoration:none;font-weight:700;font-size:.78rem;min-height:56px}.msgtab .mtico{font-size:1.25rem;line-height:1}.msgtab.on{background:var(--teal);border-color:var(--teal);color:#fff}.msgtab .msgcount{position:absolute;top:3px;right:4px;font-size:.66rem;min-width:16px;padding:0 4px}
 .msghead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.msgspacer{flex:1}
 .msgthread{display:flex;flex-direction:column;gap:10px}.msglist{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto;padding:4px}
 .msgb{max-width:85%;align-self:flex-start;background:var(--soft,#eef3f4);border-radius:14px;padding:8px 12px}.msgb.mine{align-self:flex-end;background:var(--teal,#0f4c5c);color:#fff}.msgb.mine .msgmeta{color:#cfe1e4}
@@ -4600,16 +4604,24 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(S.panel==='msgs'&&S.msgChan===chan){ render(); setTimeout(()=>{ const l=document.getElementById('msglist'); if(l) l.scrollTop=l.scrollHeight; },30); } }
   let msgRT=null;
   function msgLive(){ if(msgRT||!window.__sb) return; try{ msgRT=window.__sb.channel('hq-msgs').on('postgres_changes',{event:'*',schema:'public',table:'msg_messages'},p=>{ const r=p.new||{}; if(S.panel==='msgs'&&S.msgChan&&r.channel_id===S.msgChan) msgLoad(S.msgChan); else msgInbox(); }).subscribe(); }catch(e){} }
+  const MSGSHORT={announce:'Announce',team:'Team',foh:'FOH',boh:'Kitchen'};
+  /* Channel tabs across the top: tap one to see only that thread; DMs has its own tab (Rick, Dec 9 2026) */
+  function msgTabs(active){ const I=S.msg.inbox||[]; const groups=I.filter(c=>c.kind!=='dm'), dms=I.filter(c=>c.kind==='dm');
+    const badge=n=>n?`<span class="msgcount">${n}</span>`:'';
+    const dmUnread=dms.reduce((a,c)=>a+(c.muted?0:+c.unread||0),0);
+    return `<nav class="msgtabs" aria-label="Message channels">${groups.map(c=>`<a class="msgtab${c.id===active?' on':''}" href="#msgs/${encodeURIComponent(c.id)}"${c.id===active?' aria-current="page"':''}><span class="mtico" aria-hidden="true">${MSGICON[c.kind]||'💬'}</span><span class="mtlbl">${esc(MSGSHORT[c.kind]||c.name)}</span>${c.muted?'':badge(+c.unread||0)}</a>`).join('')}<a class="msgtab${active==='dms'?' on':''}" href="#msgs/dms"${active==='dms'?' aria-current="page"':''}><span class="mtico" aria-hidden="true">💬</span><span class="mtlbl">DMs</span>${badge(dmUnread)}</a></nav>`; }
   function msgsView(){ msgLive(); if(!S.msg.loaded&&!S.msg.inboxing){ S.msg.inboxing=true; msgInbox(); }
-    return S.msgChan?msgChanView(S.msgChan):msgInboxView(); }
+    if(!S.msgChan){ const I=S.msg.inbox; if(!I) return `<div><h1>Messages</h1></div><div class="note">Loading…</div>`;
+      const g=I.filter(c=>c.kind!=='dm'); const pick=g.find(c=>+c.unread&&!c.muted)||(I.some(c=>c.kind==='dm'&&+c.unread&&!c.muted)?{id:'dms'}:null)||g[0]||{id:'dms'};
+      setTimeout(()=>{ if(S.panel==='msgs'&&!S.msgChan) location.replace('#msgs/'+encodeURIComponent(pick.id)); },0); return `<div><h1>Messages</h1></div><div class="note">Loading…</div>`; }
+    return S.msgChan==='dms'?msgInboxView():msgChanView(S.msgChan); }
   function msgInboxView(){ const I=S.msg.inbox||[];
     const row=c=>`<a class="msgrow${+c.unread&&!c.muted?' unread':''}" href="#msgs/${encodeURIComponent(c.id)}"><span class="msgico" aria-hidden="true">${MSGICON[c.kind]||'💬'}</span><span class="msgmid"><b>${esc(c.name)}</b>${c.muted?' <span class="note">· muted</span>':''}<span class="msgprev">${c.last_body?esc((c.kind==='dm'?'':(c.last_author||'').split(' ')[0]+': ')+c.last_body):'<i>No messages yet</i>'}</span></span><span class="msgright">${c.last_at?`<span class="note">${esc(msgTime(c.last_at))}</span>`:''}${+c.unread&&!c.muted?`<span class="msgcount">${c.unread}</span>`:''}</span></a>`;
     const groups=I.filter(c=>c.kind!=='dm'), dms=I.filter(c=>c.kind==='dm'&&c.last_at);
     const people=S.msg.picking?`<section class="card"><h2>New DM</h2><div class="note">A private message to one coworker. If they haven't set up their login yet, it'll be waiting for them when they do. To post to everyone, use Announcements or Whole team.</div>${S.msg.people?`<div class="msgpeople">${S.msg.people.map(p=>`<button type="button" class="mini${p.pending?' pend':''}" ${p.id?`data-msgdm="${esc(p.id)}"`:`data-msgdmg="${esc(p.guid)}"`}>${esc(p.name||'')}${p.pending?' <span class="pendtag">no login yet</span>':''}</button>`).join('')||'<div class="note">No coworkers to message yet.</div>'}</div>`:'<div class="note">Loading…</div>'}<div class="bagbtns"><button type="button" class="btn ghost" data-msgnew="0">Cancel</button></div></section>`:'';
-    return `<div><h1>Messages</h1><div class="sub">Team chat, announcements and direct messages</div></div>
-      <div class="bagbtns" style="margin:0 0 8px">${S.role==='employee'||S.full?msgActionBtns():''}<button type="button" class="btn" data-msgnew="1">New DM</button></div>${people}${msgActionPanel()}
-      <section class="card msglistcard">${groups.map(row).join('')||'<div class="note" style="padding:12px">Loading…</div>'}</section>
-      ${dms.length?`<h2 style="margin:14px 4px 6px">Direct messages</h2><section class="card msglistcard">${dms.map(row).join('')}</section>`:''}
+    return `<div><h1>Messages</h1></div>${msgTabs('dms')}
+      <div class="bagbtns msgacts" style="margin:0 0 8px">${S.role==='employee'||S.full?msgActionBtns():''}<button type="button" class="btn" data-msgnew="1">New DM</button></div>${people}${msgActionPanel()}
+      ${dms.length?`<section class="card msglistcard">${dms.map(row).join('')}</section>`:'<div class="note">No direct messages yet. Tap New DM to message a coworker privately.</div>'}
       <div class="note" style="margin:10px 4px">Direct messages are private to the two people in them. Keep it professional. Anyone can report a message to the owners.</div>`; }
   // Call-out and shift-trade buttons are added below (msgActionBtns / msgActionPanel)
   let msgActionBtns=()=>'', msgActionPanel=()=>'';
@@ -4621,12 +4633,15 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const bub=m=>{ const mine=m.author&&m.author===me; const gone=!!m.deleted_at;
       return `<div class="msgb${mine?' mine':''}${m.kind!=='text'?' special':''}"><div class="msgmeta">${mine?'You':esc(m.author_name||'')} · ${esc(msgTime(m.created_at))}${!gone?` <button type="button" class="msgmore" data-msgmore="${esc(m.id)}" aria-label="Message options">⋯</button>`:''}</div><div class="msgtext${gone?' gone':''}">${gone?'Message removed':esc(m.body).replace(/\n/g,'<br>')}</div>${msgExtra(m)}
         ${S.msg.more===m.id?`<div class="msgacts">${mine||(S.full&&c.kind!=='dm')?`<button type="button" class="mini" data-msgdel="${esc(m.id)}">Remove</button>`:''}${!mine?`<button type="button" class="mini" data-msgrep="${esc(m.id)}">Report</button>`:''}${!mine&&m.author?`<button type="button" class="mini" data-msgblock="${esc(m.author)}">Block ${esc((m.author_name||'').split(' ')[0])}</button>`:''}<button type="button" class="mini" data-msgmore="">Close</button></div>`:''}</div>`; };
-    return `<div><h1>${esc(c.name)}</h1></div><div class="msghead"><a class="mini" href="#msgs" aria-label="Back to messages">‹ Back</a><span class="msgspacer"></span><button type="button" class="mini" data-msgmute="${c.muted?0:1}">${c.muted?'Unmute':'Mute'}</button>${c.kind==='dm'&&c.other_id?`<button type="button" class="mini" data-msgblock="${esc(c.other_id)}" data-unblock="${blocked?1:0}">${blocked?'Unblock':'Block'}</button>`:''}</div>
-      ${c.kind==='dm'&&!c.other_id&&/:g:/.test(chan)?`<div class="note">${esc(c.name)} hasn't set up their login yet. Your messages will be waiting when they do.</div>`:''}<section class="card msgthread"><div id="msglist" class="msglist">${S.msg.loading===chan&&!msgs.length?'<div class="note">Loading…</div>':msgs.map(bub).join('')||'<div class="note">No messages yet. Say hello!</div>'}</div>
+    return `<div><h1>Messages</h1></div>${c.kind==='dm'?'':msgTabs(chan)}<div class="msghead">${c.kind==='dm'?`<a class="mini" href="#msgs/dms" aria-label="Back to direct messages">‹ DMs</a> <b>${esc(c.name)}</b>`:`<div class="bagbtns msgacts">${S.role==='employee'||S.full?msgActionBtns():''}</div>`}<span class="msgspacer"></span><button type="button" class="mini" data-msgmute="${c.muted?0:1}">${c.muted?'Unmute':'Mute'}</button>${c.kind==='dm'&&c.other_id?`<button type="button" class="mini" data-msgblock="${esc(c.other_id)}" data-unblock="${blocked?1:0}">${blocked?'Unblock':'Block'}</button>`:''}</div>
+      ${c.kind==='dm'?'':msgActionPanel()}${c.kind==='dm'&&!c.other_id&&/:g:/.test(chan)?`<div class="note">${esc(c.name)} hasn't set up their login yet. Your messages will be waiting when they do.</div>`:''}<section class="card msgthread"><div id="msglist" class="msglist">${S.msg.loading===chan&&!msgs.length?'<div class="note">Loading…</div>':msgs.map(bub).join('')||'<div class="note">No messages yet. Say hello!</div>'}</div>
       ${blocked?'<div class="note">You blocked this person. Unblock to message them.</div>':canPost?`<form class="msgcompose" data-msgsend="${esc(chan)}"><textarea name="b" rows="2" maxlength="2000" placeholder="Write a message…" aria-label="Message" required></textarea><button type="submit" class="btn">Send</button></form>`:'<div class="note">Only managers post announcements.</div>'}</section>`; }
   let msgExtra=()=>'';
   document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-msgsend]'); if(!f) return; e.preventDefault(); const b=f.b.value.trim(); if(!b) return; const btn=f.querySelector('button'); btn.disabled=true;
-    const { error } = await window.__sb.rpc('msg_send',{p_chan:f.dataset.msgsend,p_body:b}); btn.disabled=false; if(error){ alert("Couldn't send: "+(error.message||'try again')); return; } f.b.value=''; msgLoad(f.dataset.msgsend); });
+    const { error } = await window.__sb.rpc('msg_send',{p_chan:f.dataset.msgsend,p_body:b}); btn.disabled=false; if(error){ alert("Couldn't send: "+(error.message||'try again')); return; } f.b.value=''; if('ontouchstart' in window) f.b.blur(); msgLoad(f.dataset.msgsend); });
+  /* iOS leaves the page shifted up after the keyboard closes; snap the fixed app shell back */
+  const hqUnshift=()=>setTimeout(()=>{ const a=document.activeElement; if(!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))&&(window.scrollY||document.documentElement.scrollTop||document.body.scrollTop)){ window.scrollTo(0,0); document.documentElement.scrollTop=0; document.body.scrollTop=0; } },80);
+  document.addEventListener('focusout',hqUnshift); window.addEventListener('hashchange',hqUnshift); if(window.visualViewport) visualViewport.addEventListener('resize',hqUnshift);
   document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&e.target.matches&&e.target.matches('.msgcompose textarea')&&!('ontouchstart' in window)){ e.preventDefault(); e.target.form.requestSubmit(); } });
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-msgnew],[data-msgdm],[data-msgdmg],[data-msgmore],[data-msgdel],[data-msgrep],[data-msgblock],[data-msgmute]'); if(!t) return; const sb=window.__sb;
     if(t.dataset.msgnew!==undefined){ S.msg.picking=t.dataset.msgnew==='1'; if(S.msg.picking&&!S.msg.people){ const { data } = await sb.rpc('msg_people'); S.msg.people=data||[]; } render(); return; }
@@ -5860,7 +5875,7 @@ Dave and Rick</div></details></div>
   applyTabs();
   window.addEventListener('hashchange', route);
   (()=>{ const mainEl=document.getElementById('main'); let z=1, z0=1; try{ z=+localStorage.getItem('hq.zoom')||1; }catch(e){}
-    const apply=()=>{ mainEl.style.zoom=z; };
+    const apply=()=>{ mainEl.style.zoom=''; mainEl.style.setProperty('--hqz',z); };
     apply();
     const stop=e=>{ e.preventDefault(); };
     document.addEventListener('gesturestart',e=>{ stop(e); z0=z; },{passive:false});
@@ -6245,7 +6260,7 @@ Dave and Rick</div></details></div>
   };
   if(S.role!=='employee'){ subInv(INVS.bar); subInv(INVS.food); }
   if(S.full){ db.collection('reportsvariance').onSnapshot(s=>{ S.varReps=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.to||'').localeCompare(String(a.to||''))); if(S.panel==='inventory'&&S.rep.on) render(); },()=>{}); }
-  try{window.__prefDoc('zoom').get().then(s=>{ if(s.exists&&s.data().z&&window.__getZoom&&Math.abs(window.__getZoom()-s.data().z)>0.001){ const z=+s.data().z; const m=document.getElementById('main'); m.style.zoom=z; try{localStorage.setItem('hq.zoom',z);}catch(e){} window.__setZoomLocal&&window.__setZoomLocal(z); } }).catch(()=>{});}catch(e){}
+  try{window.__prefDoc('zoom').get().then(s=>{ if(s.exists&&s.data().z&&window.__getZoom&&Math.abs(window.__getZoom()-s.data().z)>0.001){ const z=+s.data().z; const m=document.getElementById('main'); m.style.zoom=''; m.style.setProperty('--hqz',z); try{localStorage.setItem('hq.zoom',z);}catch(e){} window.__setZoomLocal&&window.__setZoomLocal(z); } }).catch(()=>{});}catch(e){}
   subPref('look',d=>{ { S.look={theme:d.theme,accent:d.accent}; try{localStorage.setItem('hq.look',JSON.stringify(S.look));}catch(e){} S.lookTouched=true; applyLook(); if(S.panel==='settings') render(); } },()=>{});
   subPref('tabs',d=>{ { const h=d.hidden||[]; S.hiddenTabs=h; try{localStorage.setItem('hq.hidden',JSON.stringify(h));}catch(e){} applyTabs(); if(S.panel==='settings'||getHidden().includes(S.panel)) route(); } },()=>{});
 
