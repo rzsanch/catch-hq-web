@@ -5822,9 +5822,17 @@ Dave and Rick</div></details></div>
       const desc=x=>`${who(x.user_id)} ${sbDayName(x.start.slice(0,10))} ${sbHm(x.start)}–${sbHm(x.end)} ${(RT[x.role_id]||{}).name||''}`.trim();
       const oL=id=>{ const o=orig[id]; return o?desc({...o,start:sbLocal(o.start),end:sbLocal(o.end)}):'shift '+id; };
       const log=[...changes.create.map(c=>'Added '+desc(c)),...changes.update.map(u=>`Changed ${oL(u.id)} → ${desc(u)}${orig[u.id]&&orig[u.id].status==='published'?' (published)':''}`),...changes.delete.map(id=>`Removed ${oL(id)}${orig[id]&&orig[id].status==='published'?' (published)':''}`)];
-      const r=await sbRpc('save',{week:B.week,changes,allowPublished:true,log}); if(r.error) throw new Error(r.error);
+      // Save in small batches (Rick, Dec 10 2026): one big save could run past the server's time limit, get cut off, and a second click
+      // then doubled the shifts. Each batch is a few shifts; 7shifts also skips any shift it already has (same person, role and times).
+      const ops=[...changes.create.map((c,i)=>({k:'create',v:c,l:log[i]})),...changes.update.map((u,i)=>({k:'update',v:u,l:log[changes.create.length+i]})),...changes.delete.map((d,i)=>({k:'delete',v:d,l:log[changes.create.length+changes.update.length+i]}))];
+      const T={created:0,updated:0,deleted:0,duplicates:0,gone:0,published_changed:0,skipped:[],errors:[]}; const N=5;
+      for(let i=0;i<ops.length;i+=N){ const part=ops.slice(i,i+N), ch={create:[],update:[],delete:[]}; part.forEach(o=>ch[o.k].push(o.v)); B.busy=`Saving to 7shifts… ${Math.min(i+N,ops.length)} of ${ops.length}`; render();
+        const r=await sbRpc('save',{week:B.week,changes:ch,allowPublished:true,log:part.map(o=>o.l)}); if(r.error) throw new Error(r.error+(i?` (${i} of ${ops.length} were already saved – tap Reload from 7shifts)`:''));
+        ['created','updated','deleted','duplicates','gone','published_changed'].forEach(k=>T[k]+=r[k]||0); T.skipped.push(...(r.skipped||[])); T.errors.push(...(r.errors||[]));
+      }
+      await sbRpc('week',{week:B.week});
       B.create=[]; B.upd={}; B.del={}; B.edit=null;
-      B.loaded=B.week; B.undo=[]; B.redo=[]; B.hist=true; return `Saved to 7shifts: ${r.created} added as draft, ${r.updated} changed, ${r.deleted} removed${r.published_changed?` (${r.published_changed} published shift${r.published_changed>1?'s':''} updated live)`:''}.`+(r.skipped&&r.skipped.length?` ${r.skipped.length} published shift(s) left alone.`:'')+(r.errors&&r.errors.length?` Problems: ${r.errors.join('; ')}`:''); });
+      B.loaded=B.week; B.undo=[]; B.redo=[]; B.hist=true; return `Saved to 7shifts: ${T.created} added as draft, ${T.updated} changed, ${T.deleted} removed${T.published_changed?` (${T.published_changed} published shift${T.published_changed>1?'s':''} updated live)`:''}.`+(T.duplicates?` ${T.duplicates} already in 7shifts, not added again.`:'')+(T.gone?` ${T.gone} shift${T.gone>1?'s':''} had already changed in 7shifts, so they were skipped – check them after the reload.`:'')+(T.skipped.length?` ${T.skipped.length} published shift(s) left alone.`:'')+(T.errors.length?` Problems: ${T.errors.join('; ')}`:''); });
   });
 
   // Drag and drop (Rick, Dec 9 2026): drag a draft/new shift card to another person and/or day. Keeps the start/end times and length.
