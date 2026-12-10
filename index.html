@@ -3452,7 +3452,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
   nav.tabs{position:fixed;left:0;top:var(--hh,58px);bottom:0;height:auto;width:110px}
   .hlogo{position:fixed;left:0;top:0;width:110px;height:var(--hh,76px);object-fit:contain;padding:8px 10px;box-sizing:border-box;background:var(--teal);z-index:6;filter:none}
 }
-.newform label.sbgb{display:flex;flex-direction:row;align-items:center;gap:10px}.newform label.sbgb input{width:auto;margin:0}
+.newform label.sbgb{display:flex;flex-direction:row;align-items:center;gap:10px}.newform label.sbgb input{width:auto;margin:0}.newform label.meconsent{align-items:flex-start;font-size:.85rem;line-height:1.45}.newform label.meconsent input{margin-top:3px}
 .staffwrap{max-width:440px;background:transparent;border:0;box-shadow:none;padding:0}
 .scard{display:flex;flex-direction:column;justify-content:space-between;width:100%;aspect-ratio:3/2;border:0;border-radius:16px;background-color:#0c3a40;background-size:cover;background-position:center;padding:7% 8%;text-align:left;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);font:inherit}
 .sctop,.scbot{display:flex;flex-direction:column;gap:3px;max-width:62%}
@@ -5516,12 +5516,19 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   async function meLoad(){ const M=S.me=S.me||{}; M.loading=true;
     try{ if(M.guid===undefined){ const { data } = await window.__sb.rpc('my_toast_guid'); M.guid=data||null; }
       if(M.guid){ const [a,t]=await Promise.all([window.__sb.from('emp_availability').select('*').eq('toast_guid',M.guid), window.__sb.from('emp_timeoff').select('*').eq('toast_guid',M.guid).order('start_date',{ascending:false}).limit(60)]);
-        M.av={}; (a.data||[]).forEach(r=>M.av[r.dow]=r); M.to=t.data||[]; } }catch(x){ M.msg="Couldn't load your info. Check your connection."; }
+        M.av={}; (a.data||[]).forEach(r=>M.av[r.dow]=r); M.to=t.data||[]; try{ const np=await window.__sb.rpc('emp_get_notify_prefs'); M.np=np.data||{}; }catch(_){ M.np={}; } } }catch(x){ M.msg="Couldn't load your info. Check your connection."; }
     M.loading=false; M.loaded=true; if(S.panel==='me') render(); }
   // Availability can have two windows a day, e.g. 9–12 and 6–10 (Rick, Dec 9 2026)
   const avWins=a=>{ const w=[]; if(a&&a.start_time&&a.end_time) w.push([String(a.start_time).slice(0,5),String(a.end_time).slice(0,5)]); if(a&&a.start_time2&&a.end_time2) w.push([String(a.start_time2).slice(0,5),String(a.end_time2).slice(0,5)]); return w; };
   const avText=a=>avWins(a).map(([f,t])=>`${mt12(f)}–${mt12(t)}`).join(' & ');
   const avFits=(a,st,en)=>avWins(a).some(([f,t])=>st>=f&&en<=t);
+  const SMS_CONSENT="Yes, text me work alerts from The Fishermen's Catch (schedules, shift changes, reminders and time-off answers) at this number. Message frequency varies, usually 1–10 per week. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of employment.";
+  document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-menotify]'); if(!f) return; e.preventDefault(); const M=S.me;
+    const sms=f.sms.checked, ph=f.ph.value.trim();
+    if(sms&&ph.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'').length!==10){ M.msg='Enter your 10-digit mobile number to get texts.'; render(); return; }
+    const txt=f.querySelector('.meconsent span').textContent.trim();
+    const { error } = await window.__sb.rpc('emp_set_notify_prefs',{p_email_on:f.em.checked,p_phone:ph,p_sms_on:sms,p_consent_text:txt});
+    M.msg=error?(error.message||"Couldn't save. Try again."):'Notifications saved.'; await meLoad(); });
   function meView(){ const M=S.me=S.me||{}; if(!M.loaded&&!M.loading) meLoad();
     const head=`<div><h1>My Time</h1><div class="sub">Your weekly availability and time-off requests. Managers see these when they build the schedule.</div></div>`;
     if(!M.loaded) return head+'<div class="empty">Loading…</div>';
@@ -5537,6 +5544,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       +`<form class="card" data-meav="1"><h2>My weekly availability</h2>${avRows}<div class="bagbtns"><button type="submit" class="btn">Save availability</button></div></form>`
       +`<form class="card newform" data-meto="1"><h2>Request time off</h2><div class="note">Please ask at least ${notice} days ahead.</div><label>From<input type="date" name="a" min="${today}" required></label><label>To<input type="date" name="b" min="${today}" required></label><label class="sbgb"><input type="checkbox" name="part"> Only part of the day</label><span class="metimes" data-mepart hidden><label>From<input type="time" name="f" step="900"></label><label>To<input type="time" name="t" step="900"></label></span><label>Reason (optional)<input name="why" maxlength="300"></label><div class="bagbtns"><button type="submit" class="btn">Send request</button></div></form>`
       +`<section class="card"><h2>My requests</h2>${list?`<ul class="guests">${list}</ul>`:'<div class="note">No requests yet.</div>'}</section>`
+      +(()=>{ const np=M.np||{}; const ph=(np.sms_phone||'').replace(/^\+1(\d{3})(\d{3})(\d{4})$/,'($1) $2-$3');
+        return `<form class="card newform" data-menotify="1"><h2>Notifications</h2><div class="note">How you want to hear about your schedule, shift changes and time-off answers.</div>
+        <label class="sbgb"><input type="checkbox" name="em"${np.email_on===false?'':' checked'}> Email me work notices</label>
+        <label>Mobile number<input type="tel" name="ph" inputmode="tel" autocomplete="tel" placeholder="(805) 555-1234" value="${esc(ph)}" maxlength="20"></label>
+        <label class="sbgb meconsent"><input type="checkbox" name="sms"${np.sms_on?' checked':''}> <span>${SMS_CONSENT} See our <a href="https://hq.fishermenscatch.com/privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://hq.fishermenscatch.com/sms.html" target="_blank" rel="noopener">Terms</a>.</span></label>
+        ${np.sms_on?`<div class="note">Texts on since ${esc(new Date(np.sms_opt_in_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}))}. You can also reply STOP to any text.</div>`:''}
+        <div class="note">Text alerts start once our phone carrier registration is approved (in review now).</div>
+        <div class="bagbtns"><button type="submit" class="btn">Save notifications</button></div></form>`; })()
       +(S.role==='employee'?`<section class="card"><h2>My account</h2><div class="note">Deleting your account removes your login, your saved availability and any time-off requests still waiting. Approved or denied requests stay with the restaurant as work records. You can be invited again later.</div><div class="bagbtns"><button type="button" class="btn danger" data-medelete="1">Delete my account</button></div></section>`:''); }
   document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-medelete]'); if(!b) return;
     if(!confirm('Delete your Catch HQ account? This removes your login and cannot be undone.')) return;
