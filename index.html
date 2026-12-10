@@ -5619,7 +5619,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return best; }
   // Events in the day headers (Rick, Dec 10 2026): what's happening that day while building the schedule – Catch HQ events calendar
   // (bands, dinners, private parties, holidays) with booked/capacity counts, regular Toast table reservations, and day notes from Admin › Targets.
-  const SB_EVC={'Live music':'#8e44ad','Karaoke':'#8e44ad','Game day':'#c0392b','Ticketed dinners':'#b07d3a','Wine Club RSVPs':'#b07d3a','Private group':'#1f3a68','Catering':'#1f3a68','Holiday party':'#16a085','Family event':'#16a085','Special event':'#d4ac0d','Staff':'#607d8b'};
+  const SB_EVC={'Live music':'#8e44ad','Karaoke':'#8e44ad','Game day':'#c0392b','Ticketed dinners':'#b07d3a','Wine Club RSVPs':'#b07d3a','Private group':'#1f3a68','Catering':'#1f3a68','Holiday party':'#16a085','Family event':'#16a085','Special event':'#d4ac0d','Staff':'#607d8b','Hours':'#e67e22'};
   function sbDayEvents(d){ const out=[];
     (S.events||[]).filter(e=>e.date===d).sort((a,b)=>String(a.sort||a.time||'').localeCompare(String(b.sort||b.time||''))).forEach(e=>{
       const g=(e.guests||[]).reduce((t,x)=>t+(+x.party||0),0), cap=+e.capacity||0;
