@@ -5680,21 +5680,24 @@ Dave and Rick</div></details></div>
     return head+body; }
   function schedView(){ sbSub(); if(S.sb.admin&&S.isOwner) return schedAdmin(); const B=S.sb; if(!B.me) B.me=Math.random().toString(36).slice(2); if(!B.week){ /* Keep the week across a refresh (Rick, Dec 10 2026): reopen the week last viewed on this device within 12 hours */ try{ const k=JSON.parse(localStorage.getItem('hq.sbweek')||'null'); if(k&&/^\d{4}-\d{2}-\d{2}$/.test(k.w)&&Date.now()-k.t<12*3600e3) B.week=k.w; }catch(x){} if(!B.week) B.week=sbNextMon(); } try{ const k=JSON.parse(localStorage.getItem('hq.sbweek')||'null'); if(!k||k.w!==B.week||Date.now()-k.t>3600e3) localStorage.setItem('hq.sbweek',JSON.stringify({w:B.week,t:Date.now()})); }catch(x){} if(S.sbPend&&B.loaded!==B.week) sbLoadPend(); sbPersist();
     if(B.toFor!==B.week){ const wk=B.toFor=B.week; sbLoadTO(wk); }
-    if(B.punchFor!==B.week&&B.week<=sbToday()){ const wk=B.punchFor=B.week; window.__sb.rpc('hq_sched_punches',{p_week:wk}).then(({data})=>{ (S.sbPunch=S.sbPunch||{})[wk]=data||[]; if(S.panel==='sched'&&S.sb.week===wk) render(); }); } const ST=S.sbStaff, W=(S.sbWeeks||{})[B.week];
+    if(B.punchFor!==B.week&&B.week<=sbToday()){ const wk=B.punchFor=B.week; window.__sb.rpc('hq_sched_punches',{p_week:wk}).then(({data})=>{ (S.sbPunch=S.sbPunch||{})[wk]=data||[]; if(S.panel==='sched'&&S.sb.week===wk) render(); }); } const ST=S.sbStaff, W0=(S.sbWeeks||{})[B.week];
     const days=[0,1,2,3,4,5,6].map(i=>sbAdd(B.week,i)); const roles=sbRoleTable(ST); const deps=Object.fromEntries(((ST&&ST.departments)||[]).map(d=>[d.id,d.name]));
     const head=`<div><h1>Build Schedule</h1></div>`;
     const nch=sbChanges();
     const bar=`<div class="sbbar no-print"><button type="button" class="mini" data-sb="prev" aria-label="Previous week">‹</button><b>Week of ${esc(sbDayName(days[0]))} – ${esc(sbDayName(days[6]))}</b><button type="button" class="mini" data-sb="next" aria-label="Next week">›</button><button type="button" class="mini" data-sb="today">Today</button><button type="button" class="mini${(S.sbPendTO||[]).length?' sbreqbtn':''}" data-sb="reqs">Requests${(S.sbPendTO||[]).length?` (${(S.sbPendTO||[]).length})`:''}</button>${S.isOwner?'<button type="button" class="mini" data-sb="admin">⚙ Admin</button>':''}<button type="button" class="mini" data-sb="undo"${(B.undo||[]).length?'':' disabled'} title="Undo (Ctrl+Z)">↶ Undo</button><button type="button" class="mini" data-sb="redo"${(B.redo||[]).length?'':' disabled'} title="Redo (Ctrl+Y)">↷ Redo</button>
-      <button type="button" class="mini" data-sb="load"${B.busy?' disabled':''}>${W?'Reload from 7shifts':'Load from 7shifts'}</button>
+      <button type="button" class="mini" data-sb="load"${B.busy?' disabled':''}>${W0?'Reload from 7shifts':'Load from 7shifts'}</button>
       <button type="button" class="mini" data-sb="staff"${B.busy?' disabled':''}>Check for new hires</button>
-      ${W&&!W.shifts.length&&!B.create.length?`<button type="button" class="mini" data-sb="copy"${B.busy?' disabled':''}>Copy previous week</button>`:''}
+      ${(!W0||!W0.shifts.length)&&!B.create.length?`<button type="button" class="mini" data-sb="copy"${B.busy?' disabled':''}>Copy previous week</button>`:''}
       ${nch?`<button type="button" class="btn" data-sb="save"${B.busy?' disabled':''}>Save ${nch} change${nch>1?'s':''} as 7shifts draft</button><button type="button" class="mini" data-sb="discard"${B.busy?' disabled':''}>Discard changes</button>`:''}
       <label class="sbgb">Group by <select data-sbgroup="1"><option value="dept"${(S.sbGroup||'dept')==='dept'?' selected':''}>FOH / BOH</option><option value="role"${(S.sbGroup||'dept')==='role'?' selected':''}>Role</option><option value="none"${(S.sbGroup||'dept')==='none'?' selected':''}>No groups (A–Z)</option></select></label>
       ${(S.sbGroup||'dept')!=='none'?`<label class="sbgb">then by <select data-sbgroup2="1">${(S.sbGroup||'dept')!=='none'?`<option value="none"${S.sbGroup2==='none'?' selected':''}>Nothing</option>`:''}${(S.sbGroup||'dept')!=='dept'?`<option value="dept"${S.sbGroup2==='dept'?' selected':''}>FOH / BOH</option>`:''}${(S.sbGroup||'dept')!=='role'?`<option value="role"${S.sbGroup2==='role'?' selected':''}>Role</option>`:''}</select></label>`:''}
       <button type="button" class="mini" data-sb="legend" aria-pressed="${!!S.sbLegend}">${S.sbLegend?'Hide legend':'Show legend'}</button><label class="sbgb"><input type="checkbox" data-sbonly="1"${S.sbOnlySched?' checked':''}> Scheduled only</label>
       <span class="note" role="status">${esc(B.busy||B.msg||'')}</span></div>`;
     if(!ST) return head+bar+`<div class="empty">Staff list not loaded yet. Tap “Check for new hires”.</div>`;
-    if(!W) return head+bar+`<div class="empty">This week isn't loaded yet. Tap “Load from 7shifts”.</div>`;
+    // Always show the full team grid (Rick, Dec 10 2026): a week not loaded yet starts blank with everyone listed, and 7shifts is checked
+    // automatically in the background once per week; any shifts it has fill in when they arrive.
+    if(!W0){ B.auto=B.auto||{}; if(!B.auto[B.week]&&!B.busy){ const wk=B.auto[B.week]=B.week; sbRpc('week',{week:wk}).catch(()=>{}); } }
+    const W=W0||{week:B.week,shifts:[],loadedAt:null,blank:true};
     const rows=sbRows();
     const people=(ST.people||[]).filter(p=>!/^front counter/i.test(p.first+' '+p.last));
     // Group by (Rick, Dec 9 2026): Department (FOH/BOH), Role (the role they work most this week, else their main role) or none (A–Z)
