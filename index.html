@@ -5665,14 +5665,14 @@ Dave and Rick</div></details></div>
     const nch=sbChanges();
     const bar=`<div class="sbbar no-print"><button type="button" class="mini" data-sb="prev" aria-label="Previous week">‹</button><b>Week of ${esc(sbDayName(days[0]))} – ${esc(sbDayName(days[6]))}</b><button type="button" class="mini" data-sb="next" aria-label="Next week">›</button><button type="button" class="mini" data-sb="today">Today</button><button type="button" class="mini${(S.sbPendTO||[]).length?' sbreqbtn':''}" data-sb="reqs">Requests${(S.sbPendTO||[]).length?` (${(S.sbPendTO||[]).length})`:''}</button>${S.isOwner?'<button type="button" class="mini" data-sb="admin">⚙ Admin</button>':''}<button type="button" class="mini" data-sb="undo"${(B.undo||[]).length?'':' disabled'} title="Undo (Ctrl+Z)">↶ Undo</button><button type="button" class="mini" data-sb="redo"${(B.redo||[]).length?'':' disabled'} title="Redo (Ctrl+Y)">↷ Redo</button>
       <button type="button" class="mini" data-sb="load"${B.busy?' disabled':''}>${W?'Reload from 7shifts':'Load from 7shifts'}</button>
-      <button type="button" class="mini" data-sb="staff"${B.busy?' disabled':''}>Refresh staff list</button>
+      <button type="button" class="mini" data-sb="staff"${B.busy?' disabled':''}>Check for new hires</button>
       ${W&&!W.shifts.length&&!B.create.length?`<button type="button" class="mini" data-sb="copy"${B.busy?' disabled':''}>Copy previous week</button>`:''}
       ${nch?`<button type="button" class="btn" data-sb="save"${B.busy?' disabled':''}>Save ${nch} change${nch>1?'s':''} as 7shifts draft</button><button type="button" class="mini" data-sb="discard"${B.busy?' disabled':''}>Discard changes</button>`:''}
       <label class="sbgb">Group by <select data-sbgroup="1"><option value="dept"${(S.sbGroup||'dept')==='dept'?' selected':''}>FOH / BOH</option><option value="role"${(S.sbGroup||'dept')==='role'?' selected':''}>Role</option><option value="none"${(S.sbGroup||'dept')==='none'?' selected':''}>No groups (A–Z)</option></select></label>
       ${(S.sbGroup||'dept')!=='none'?`<label class="sbgb">then by <select data-sbgroup2="1">${(S.sbGroup||'dept')!=='none'?`<option value="none"${S.sbGroup2==='none'?' selected':''}>Nothing</option>`:''}${(S.sbGroup||'dept')!=='dept'?`<option value="dept"${S.sbGroup2==='dept'?' selected':''}>FOH / BOH</option>`:''}${(S.sbGroup||'dept')!=='role'?`<option value="role"${S.sbGroup2==='role'?' selected':''}>Role</option>`:''}</select></label>`:''}
       <button type="button" class="mini" data-sb="legend" aria-pressed="${!!S.sbLegend}">${S.sbLegend?'Hide legend':'Show legend'}</button><label class="sbgb"><input type="checkbox" data-sbonly="1"${S.sbOnlySched?' checked':''}> Scheduled only</label>
       <span class="note" role="status">${esc(B.busy||B.msg||'')}</span></div>`;
-    if(!ST) return head+bar+`<div class="empty">Staff list not loaded yet. Tap “Refresh staff list”.</div>`;
+    if(!ST) return head+bar+`<div class="empty">Staff list not loaded yet. Tap “Check for new hires”.</div>`;
     if(!W) return head+bar+`<div class="empty">This week isn't loaded yet. Tap “Load from 7shifts”.</div>`;
     const rows=sbRows();
     const people=(ST.people||[]).filter(p=>!/^front counter/i.test(p.first+' '+p.last));
@@ -5792,7 +5792,10 @@ Dave and Rick</div></details></div>
     if(a==='remove'){ const E=B.edit; if(String(E.id).startsWith('n')) B.create.splice(+String(E.id).slice(1),1); else { delete B.upd[E.id]; B.del[E.id]=true; } B.edit=null; render(); return; }
     const run=async(label,fn)=>{ B.busy=label; B.msg=''; render(); try{ B.msg=await fn(); }catch(x){ B.msg="Couldn't reach 7shifts: "+(x.message||x); } B.busy=''; render(); };
     if(a==='load') return run('Loading the week from 7shifts…',async()=>{ const r=await sbRpc('week',{week:B.week}); if(r.error) throw new Error(r.error); return `Loaded ${r.count} shifts.`; });
-    if(a==='staff') return run('Refreshing the staff list…',async()=>{ const r=await sbRpc('staff'); if(r.error) throw new Error(r.error); return `${r.people} team members loaded.`; });
+    // New-hire scan (Rick, Dec 10 2026): pulls Toast employees + the 7shifts staff list (also runs 7 AM, noon and 4 PM) and says who's new or still missing from 7shifts
+    if(a==='staff') return run('Checking Toast and 7shifts for new hires…',async()=>{ const { data:r, error } = await window.__sb.rpc('hq_staff_scan'); if(error) throw error; if(r.error) throw new Error(r.error);
+      const nm=x=>`${x.first} ${x.last}`, nw=[...new Map([...(r.newToast||[]),...(r.new7shifts||[])].map(x=>[nm(x),x])).keys()], miss=(r.notIn7shifts||[]).filter(x=>!(x.jobs||[]).every(j=>j==='Owner')).map(nm);
+      return `${nw.length?'New: '+nw.join(', ')+'. ':'No new hires since the last check. '}${miss.length?'In Toast but not in 7shifts yet (add them there to schedule): '+miss.join(', ')+'. ':''}${r.sevenPeople} people on the schedule list.`; });
     if(a==='copy') return run('Copying the previous week…',async()=>{ const pw=sbAdd(B.week,-7); const r=await sbRpc('week',{week:pw}); if(r.error) throw new Error(r.error);
       const { data:row } = await window.__sb.from('docs').select('data').eq('collection','schedweek').eq('id',pw).maybeSingle(); const P=row&&row.data; const src=((P&&P.shifts)||[]).filter(s=>s.user_id);
       const sh=t=>{ const l=sbLocal(t); return sbAdd(l.slice(0,10),7)+l.slice(10); };
