@@ -5696,7 +5696,10 @@ Dave and Rick</div></details></div>
     const dRank=id=>({'Front of House':0,'Back of House':1}[deps[id]]??2);
     const DCOL={'Front of House':'#0f4c5c','Back of House':'#0f4c5c'};
     const DIM={dept:p=>{ const d=deptOf(p); return {k:'d'+d,name:deps[d]||'Other',rank:[dRank(d),''],color:DCOL[deps[d]]||'#3d4752',dept:1}; }, role:p=>{ const id=mainRole(p), r=roles[id]||{}; return {k:'r'+id,name:r.name||'No role',rank:[dRank(r.department_id),r.name||''],color:sbColor(roles[id])}; }, none:()=>({k:'',name:'',rank:[0,'']})};
-    const items=shown.map(p=>{ const z=liveW.some(r=>r.user_id===p.id)?0:1, a1=DIM[G1](p), a2=DIM[G2](p); return {p,z,a1,a2}; });
+    // Rows stay put while you add shifts (Rick, Dec 10 2026): who counts as "scheduled" is fixed when the week loads or after Save,
+    // so someone in "Not scheduled" stays where you're working instead of jumping up the page; they move up on the next Save/reload.
+    const ordKey=B.week+'|'+((W&&W.loadedAt)||''); if(B.ordKey!==ordKey){ B.ordKey=ordKey; B.ordSched=new Set(liveW.map(r=>r.user_id)); }
+    const items=shown.map(p=>{ const z=B.ordSched.has(p.id)?0:1, a1=DIM[G1](p), a2=DIM[G2](p); return {p,z,a1,a2}; });
     const cmpR=(x,y)=>x[0]-y[0]||x[1].localeCompare(y[1]);
     items.sort((x,y)=>x.z-y.z||cmpR(x.a1.rank,y.a1.rank)||x.a1.k.localeCompare(y.a1.k)||cmpR(x.a2.rank,y.a2.rank)||x.a2.k.localeCompare(y.a2.k)||(x.p.first+x.p.last).localeCompare(y.p.first+y.p.last));
     // AM / PM rows per person (Rick, Dec 9 2026): shifts starting before 2:00 PM go in AM, the rest in PM
@@ -5718,7 +5721,7 @@ Dave and Rick</div></details></div>
     let pz=-1,p1=null,p2=null; const n1=(z,k)=>items.filter(i=>i.z===z&&i.a1.k===k).length, n2=(z,k,k2)=>items.filter(i=>i.z===z&&i.a1.k===k&&i.a2.k===k2).length;
     const body=items.map(i=>{ let h='';
       const gap=n=>h||n?`<tr class="sbgap" aria-hidden="true"><td colspan="9"></td></tr>`:'';
-      if(i.z!==pz){ if(i.z===1) h+=gap(pz!==-1)+`<tr class="sbsec"><th colspan="9">Not scheduled this week (${items.filter(x=>x.z===1).length})</th></tr>`; pz=i.z; p1=p2=null; }
+      if(i.z!==pz){ if(i.z===1) h+=gap(pz!==-1)+`<tr class="sbsec"><th colspan="9">Not scheduled this week (${items.filter(x=>x.z===1).length})${items.some(x=>x.z===1&&liveW.some(r=>r.user_id===x.p.id))?' <span style="font-weight:400;text-transform:none;letter-spacing:0">· people you just added shifts for move up after Save</span>':''}</th></tr>`; pz=i.z; p1=p2=null; }
       if(G1!=='none'&&i.a1.k!==p1){ if(!h&&p1!==null) h+=gap(1); h+=`<tr class="sbgrp${i.a1.color?' sbgrpc':''}${i.a1.dept?' sbdept':''}"${i.a1.color?` style="--rc:${i.a1.color}"`:''}><th colspan="9">${esc(i.a1.name)} <span class="sbcount">(${n1(i.z,i.a1.k)})</span></th></tr>`; p1=i.a1.k; p2=null; }
       if(G2!=='none'&&i.a2.k!==p2){ if(!h&&p2!==null) h+=`<tr class="sbgap sm" aria-hidden="true"><td colspan="9"></td></tr>`; h+=`<tr class="sbgrp2${i.a2.color?' sbgrpc':''}${i.a2.dept?' sbdept':''}"${i.a2.color?` style="--rc:${i.a2.color}"`:''}><th colspan="9">${esc(i.a2.name)} <span class="sbcount">(${n2(i.z,i.a1.k,i.a2.k)})</span></th></tr>`; p2=i.a2.k; }
       const p=i.p, hr=hrsP(p), rc=sbColor(roles[mainRole(p)]); const gr=G1==='role'||G2==='role'?mainRole(p):''; const tds=half=>days.map(day=>`<td class="sbdrop sb${half}" data-sbdrop="${p.id}|${day}|${gr}">${cell(p,day,half)}</td>`).join('');
