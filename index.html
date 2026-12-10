@@ -3644,7 +3644,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const list=d.drawers||[]; if(!list.length) return '<div class="empty">No drawer data for this day.</div>';
     const totalDep=list.reduce((s,x)=>s+(x.deposit||0),0);
     /* BAR always gets a cash-bag count; Toast leaves the bag out when the bank wasn't entered at open, so expect the standard $300 safe bag (Rick, Dec 9 2026) */
-    const bagOf=x=>x.bag!=null?x.bag:(/\bBAR\b/i.test(x.name||'')&&x.closed&&x.closed!=='not closed'?300:null);
+    const bagOf=x=>x.bag!=null?x.bag:(/\bBAR\b/i.test(x.name||'')?300:null); /* Dec 10: also when Toast shows the BAR drawer not closed */
     const mine=S.dcounts.filter(c=>c.date===d.date&&c.actual!=null); const need=list.reduce((a,x)=>a+1+(bagOf(x)!=null?1:0),0);
     const net=mine.reduce((a,c)=>a+(c.actual-c.expected),0);
     return `<div><h1>Cash drawers</h1><div class="sub">${longDay(d.date)} · total deposit ${money(totalDep)} · ${mine.length} of ${need} counted${mine.length?` · ${Math.abs(net)<0.005?'all match':(net<0?'short ':'over ')+money(Math.abs(net))}`:''}</div></div>
