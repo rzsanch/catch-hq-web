@@ -5610,6 +5610,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       S.sbAv={}; (a.data||[]).forEach(r=>{ (S.sbAv[r.toast_guid]=S.sbAv[r.toast_guid]||{})[r.dow]=r; }); S.sbTO=t.data||[]; S.sbPendTO=p.data||[]; S.sbTOWeek=wk; if(S.panel==='sched') render(); }catch(x){} }
   const sbSetV=(k,d)=>{ const v=S.sbSet&&S.sbSet[k]; return v==null||v===''?d:v; };
   // Hide from Build Schedule (Rick, Dec 10 2026): owners untick Show in Admin › Employees; stored as name keys in schedsettings/main.hidden
+  // Remember each person's last shift times (Rick, Dec 10 2026): "+" opens with the times and role last used for that person in that half (AM/PM).
+  // Saved on this device; if none yet, uses their most recent shift in the loaded weeks, else the AM/PM defaults.
+  const sbHalfOf=t=>t<(sbSetV('ampmCut','14:00'))?'am':'pm';
+  function sbRemember(uid,st,en,role){ try{ const m=JSON.parse(localStorage.getItem('hq.sblast')||'{}'); (m[uid]=m[uid]||{})[sbHalfOf(st)]={st,en,role}; localStorage.setItem('hq.sblast',JSON.stringify(m)); }catch(x){} }
+  function sbLastFor(uid,half){ try{ const m=JSON.parse(localStorage.getItem('hq.sblast')||'{}'); if(m[uid]&&m[uid][half]) return m[uid][half]; }catch(x){}
+    let best=null; Object.values(S.sbWeeks||{}).forEach(W=>((W&&W.shifts)||[]).forEach(r=>{ if(r.user_id!==uid) return; const a=sbLocal(r.start), b=sbLocal(r.end); if(sbHalfOf(a.slice(11,16))!==half) return; if(!best||a>best.a) best={a,st:a.slice(11,16),en:b.slice(11,16),role:r.role_id}; }));
+    return best; }
   const sbHidden=()=>{ const h=sbSetV('hidden',[]); return Array.isArray(h)?h:[]; };
   // Asks the server to price the week's shifts (wages stay on the server). Re-asks only when the shifts change.
   function sbLabor(live){ const B=S.sb, sh=live.filter(r=>r.role_id).map(r=>({user_id:r.user_id,role_id:r.role_id,start:r.start,end:r.end})), key=B.week+JSON.stringify(sh);
@@ -5779,7 +5786,7 @@ Dave and Rick</div></details></div>
       <label>Notes<input name="notes" value="${esc(E.notes||'')}" maxlength="200"></label></div>
       <div class="bagbtns"><button type="submit" class="btn">Done</button>${E.id?`<button type="button" class="mini" data-sb="remove">Remove shift</button>`:''}<button type="button" class="mini" data-sb="cancel">Cancel</button><span class="note">End before start = ends after midnight. Changes save to 7shifts when you tap Save.</span></div></form></div>`; }
   document.addEventListener('click',async e=>{ if(S.panel!=='sched') return; const B=S.sb;
-    const nw=e.target.closest('[data-sbnew]'); if(nw){ const [uid,day,half]=nw.dataset.sbnew.split('|'); const p=(S.sbStaff.people||[]).find(x=>x.id===+uid); B.edit={id:null,user_id:+uid,day,role_id:(p&&p.roles||[])[0]||null,st:half==='am'?sbSetV('amStart','10:30'):sbSetV('pmStart','16:00'),en:half==='am'?sbSetV('amEnd','15:30'):sbSetV('pmEnd','21:00'),notes:''}; render(); return; }
+    const nw=e.target.closest('[data-sbnew]'); if(nw){ const [uid,day,half]=nw.dataset.sbnew.split('|'); const p=(S.sbStaff.people||[]).find(x=>x.id===+uid); const L=sbLastFor(+uid,half); B.edit={id:null,user_id:+uid,day,role_id:(L&&L.role)||(p&&p.roles||[])[0]||null,st:L?L.st:half==='am'?sbSetV('amStart','10:30'):sbSetV('pmStart','16:00'),en:L?L.en:half==='am'?sbSetV('amEnd','15:30'):sbSetV('pmEnd','21:00'),notes:''}; render(); return; }
     const ed=e.target.closest('[data-sbedit]'); if(ed){ const r=sbRows().find(x=>String(x.id)===ed.dataset.sbedit); if(!r) return; B.edit={id:r.id,user_id:r.user_id,day:r.start.slice(0,10),role_id:r.role_id,st:r.start.slice(11,16),en:r.end.slice(11,16),notes:r.notes}; render(); return; }
     const un=e.target.closest('[data-sbundo]'); if(un){ delete B.del[un.dataset.sbundo]; render(); return; }
     const b=e.target.closest('[data-sb]'); if(!b) return; const a=b.dataset.sb;
@@ -5857,6 +5864,7 @@ Dave and Rick</div></details></div>
     const st=f.st.value, en=f.en.value; if(!st||!en) return; const start=E.day+'T'+st, end=(en<=st?sbAdd(E.day,1):E.day)+'T'+en; const role_id=+f.role.value||null;
     const rec={user_id:E.user_id,role_id,department_id:(roles[role_id]||{}).department_id||null,start,end,notes:f.notes.value.trim()};
     if(E.id==null) B.create.push(rec); else if(String(E.id).startsWith('n')) B.create[+String(E.id).slice(1)]=rec; else B.upd[E.id]=rec;
+    sbRemember(E.user_id,st,en,role_id);
     B.msg=sbConflict(E.user_id,E.day,st,en).trim();
     B.edit=null; render(); });
   function render(){
