@@ -2896,8 +2896,10 @@ var qrcode = function() {
   const FLYER = { photos: 'Real photos', logo: 'Logo only', name: 'Name only' };
   async function fillBands(el) {
     el.dataset.filled = '1';
+    el.innerHTML = '<div class="note">Loading the band list…</div>';
     const { data, error } = await sb.from('docs').select('id,data').eq('collection', 'bands');
-    if (error) { el.innerHTML = '<div class="note">Couldn\'t load the band list.</div>'; return; }
+    // On a slow or not-yet-signed-in load, try again a few seconds later instead of leaving the card empty (Rick, Dec 11 2026)
+    if (error || !data) { el.innerHTML = '<div class="note">Couldn\'t load the band list. Trying again…</div>'; setTimeout(() => { if (el.isConnected) fillBands(el); }, 4000); return; }
     const evs = (window.__hqEvents ? window.__hqEvents() : []).filter(e => /live music/i.test(e.category || '') || /^(band|karaoke)-/.test(e.id || ''));
     const today = new Date().toISOString().slice(0, 10);
     const md = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
