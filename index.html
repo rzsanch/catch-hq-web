@@ -5903,7 +5903,7 @@ Dave and Rick</div></details></div>
       if(i.z!==pz){ if(i.z===1) h+=gap(pz!==-1)+`<tr class="sbsec"><th colspan="9">Not scheduled this week (${items.filter(x=>x.z===1).length})${items.some(x=>x.z===1&&liveW.some(r=>r.user_id===x.p.id))?' <span style="font-weight:400;text-transform:none;letter-spacing:0">· people you just added shifts for move up after Save</span>':''}</th></tr>`; pz=i.z; p1=p2=null; }
       if(G1!=='none'&&i.a1.k!==p1){ if(!h&&p1!==null) h+=gap(1); h+=`<tr class="sbgrp${i.a1.color?' sbgrpc':''}${i.a1.dept?' sbdept':''}"${i.a1.color?` style="--rc:${i.a1.color}"`:''}><th colspan="9">${i.a1.dept?sbDeptIc(i.a1.name):''}${esc(i.a1.name)} <span class="sbcount">(${n1(i.z,i.a1.k)})</span></th></tr>`; p1=i.a1.k; p2=null; }
       if(G2!=='none'&&i.a2.k!==p2){ if(!h&&p2!==null) h+=`<tr class="sbgap sm" aria-hidden="true"><td colspan="9"></td></tr>`; h+=`<tr class="sbgrp2${i.a2.color?' sbgrpc':''}${i.a2.dept?' sbdept':''}"${i.a2.color?` style="--rc:${i.a2.color}"`:''}><th colspan="9">${i.a2.dept?sbDeptIc(i.a2.name):''}${esc(i.a2.name)} <span class="sbcount">(${n2(i.z,i.a1.k,i.a2.k)})</span></th></tr>`; p2=i.a2.k; }
-      const p=i.p, hr=hrsP(p), rc=sbColor(roles[mainRole(p)]); const gr=G1==='role'||G2==='role'?mainRole(p):''; const tds=half=>days.map(day=>`<td class="sbdrop sb${half}" data-sbdrop="${p.id}|${day}|${gr}">${half==='am'?sbDayTag(p,day):''}${cell(p,day,half)}</td>`).join('');
+      const p=i.p, hr=hrsP(p), rc=sbColor(roles[mainRole(p)]); const gr=G1==='role'||G2==='role'?mainRole(p):''; const tds=half=>days.map(day=>`<td class="sbdrop sb${half}" data-sbdrop="${p.id}|${day}|${gr}|${half}">${half==='am'?sbDayTag(p,day):''}${cell(p,day,half)}</td>`).join('');
       return h+`<tr class="sbrow sbamrow" style="--rc:${rc}"><th scope="row" rowspan="2" class="sbname"><button type="button" class="sbnmbtn" data-sbprof="${p.id}" title="Open ${esc(p.first)}'s profile">${esc(p.first)} ${esc((p.last||'').slice(0,1))}.</button><span class="sbhrs${hr>40?' sbot':''}">${hr?hr.toFixed(1)+' hrs':'0 hrs'}</span></th><td class="sbampm">AM</td>${tds('am')}</tr><tr class="sbrow sbpmrow"><td class="sbampm">PM</td>${tds('pm')}</tr>`; }).join('');
     const openRows=live.filter(r=>!r.user_id);
     // Labor % footer (Rick, Dec 9 2026): sales target = same weekday last year (−364 days) × (1 + growth), labor priced from Toast wages on the server
@@ -6097,22 +6097,26 @@ Dave and Rick</div></details></div>
       B.loaded=B.week; B.undo=[]; B.redo=[]; B.hist=true; return `Sent to 7shifts: ${T.created} added, ${T.updated} changed, ${T.deleted} removed${T.published_changed?` (${T.published_changed} published shift${T.published_changed>1?'s':''} updated live)`:''}.`+(T.duplicates?` ${T.duplicates} already in 7shifts, not added again.`:'')+(T.gone?` ${T.gone} shift${T.gone>1?'s':''} had already changed in 7shifts, so they were skipped – check them after the reload.`:'')+(T.skipped.length?` ${T.skipped.length} published shift(s) left alone.`:'')+(T.errors.length?` Problems: ${T.errors.join('; ')}`:''); })+pq;
   });
 
-  // Drag and drop (Rick, Dec 9 2026): drag a draft/new shift card to another person and/or day. Keeps the start/end times and length.
+  // Drag and drop (Rick, Dec 9 2026): drag a draft/new shift card to another person and/or day. Keeps the start/end times and length, unless dropped in the other half (AM/PM), which uses that half's default times.
   // Role: the row's role group when grouping by Role; else keeps the shift's role if the new person has it, otherwise their main role. Ctrl/Option/Alt = copy. Published shifts stay locked.
-  function sbMove(id,uid,day,grpRole,copy){ const B=S.sb, r=sbRows().find(x=>String(x.id)===String(id)); const nowL=sbLocal(new Date().toISOString()); if(!r||!(r.draft||r.start>nowL)) return;
-    if(day+r.start.slice(10)<=nowL){ B.msg="Can't move a shift into the past."; render(); return; }
+  function sbMove(id,uid,day,grpRole,copy,toHalf){ const B=S.sb, r=sbRows().find(x=>String(x.id)===String(id)); const nowL=sbLocal(new Date().toISOString()); if(!r||!(r.draft||r.start>nowL)) return;
     const P=(S.sbStaff.people||[]).find(x=>x.id===uid); if(!P) return; const roles=sbRoleTable(S.sbStaff);
-    const len=new Date(r.end+':00')-new Date(r.start+':00'); const start=day+r.start.slice(10); const e=new Date(new Date(start+':00').getTime()+len);
-    const end=`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,'0')}-${String(e.getDate()).padStart(2,'0')}T${String(e.getHours()).padStart(2,'0')}:${String(e.getMinutes()).padStart(2,'0')}`;
+    // AM <-> PM (Rick, Dec 11 2026): dropping into the other half uses that half's default shift times from Settings; same half keeps the times and length.
+    const fromHalf=r.start.slice(11,16)<sbSetV('ampmCut','14:00')?'am':'pm', swap=toHalf&&(toHalf==='am'||toHalf==='pm')&&toHalf!==fromHalf;
+    let start, end;
+    if(swap){ start=day+'T'+(toHalf==='am'?sbSetV('amStart','10:30'):sbSetV('pmStart','16:00')); end=day+'T'+(toHalf==='am'?sbSetV('amEnd','15:30'):sbSetV('pmEnd','21:00')); }
+    else { const len=new Date(r.end+':00')-new Date(r.start+':00'); start=day+r.start.slice(10); const e=new Date(new Date(start+':00').getTime()+len);
+      end=`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,'0')}-${String(e.getDate()).padStart(2,'0')}T${String(e.getHours()).padStart(2,'0')}:${String(e.getMinutes()).padStart(2,'0')}`; }
+    if(start<=nowL){ B.msg="Can't move a shift into the past."; render(); return; }
     const role_id=grpRole?+grpRole:((P.roles||[]).includes(r.role_id)||uid===r.user_id?r.role_id:((P.roles||[])[0]||r.role_id));
     const rec={user_id:uid,role_id,department_id:(roles[role_id]||{}).department_id||r.department_id||null,start,end,notes:r.notes||''};
     if(copy) B.create.push(rec); else if(String(r.id).startsWith('n')) B.create[+String(r.id).slice(1)]=rec; else B.upd[r.id]=rec;
-    B.msg=`${copy?'Copied':'Moved'} to ${P.first} ${(P.last||'').slice(0,1)}., ${sbDayName(day)} (not saved yet).`+sbConflict(uid,day,start.slice(11,16),end.slice(11,16)); render(); }
+    B.msg=`${copy?'Copied':'Moved'} to ${P.first} ${(P.last||'').slice(0,1)}., ${sbDayName(day)}${swap?` ${toHalf.toUpperCase()} (${start.slice(11,16)}–${end.slice(11,16)}, default ${toHalf.toUpperCase()} times)`:''} (not saved yet).`+sbConflict(uid,day,start.slice(11,16),end.slice(11,16)); render(); }
   document.addEventListener('dragstart',e=>{ const c=e.target.closest&&e.target.closest('[data-sbdrag]'); if(!c) return; e.dataTransfer.setData('text/plain','sb:'+c.dataset.sbdrag); e.dataTransfer.effectAllowed='copyMove'; c.classList.add('dragging'); });
   document.addEventListener('dragend',e=>{ document.querySelectorAll('.sbdrop.over,.sbsh.dragging').forEach(x=>x.classList.remove('over','dragging')); });
   document.addEventListener('dragover',e=>{ const t=e.target.closest&&e.target.closest('[data-sbdrop]'); if(!t) return; e.preventDefault(); e.dataTransfer.dropEffect=(e.ctrlKey||e.altKey||e.metaKey)?'copy':'move'; document.querySelectorAll('.sbdrop.over').forEach(x=>{ if(x!==t) x.classList.remove('over'); }); t.classList.add('over'); });
   document.addEventListener('drop',e=>{ const t=e.target.closest&&e.target.closest('[data-sbdrop]'); if(!t) return; const v=e.dataTransfer.getData('text/plain')||''; if(!v.startsWith('sb:')) return; e.preventDefault(); t.classList.remove('over');
-    const [uid,day,gr]=t.dataset.sbdrop.split('|'); sbMove(v.slice(3),+uid,day,gr,e.ctrlKey||e.altKey||e.metaKey); });
+    const [uid,day,gr,half]=t.dataset.sbdrop.split('|'); sbMove(v.slice(3),+uid,day,gr,e.ctrlKey||e.altKey||e.metaKey,half); });
   try{ S.sbGroup=localStorage.getItem('hq.sbgroup')||'dept'; S.sbGroup2=localStorage.getItem('hq.sbgroup2')||'none'; S.sbOnlySched=localStorage.getItem('hq.sbonly')==='1'; S.sbLegend=localStorage.getItem('hq.sblegend')==='1'; S.sbTgt=localStorage.getItem('hq.sbtgt')==='1'; S.sbView=localStorage.getItem('hq.sbview')||'grid'; }catch(x){}
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-sbte]'); if(!b||!S.isOwner) return; const [k,d]=(b.dataset.sbte||'').split('|'); S.sbTE=k?{k,d}:null; render(); if(k) setTimeout(()=>{ const i=document.querySelector('.sbtef input'); if(i){ i.focus(); i.select(); } },0); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.closest&&e.target.closest('.sbtef')){ S.sbTE=null; render(); } });
