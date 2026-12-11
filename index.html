@@ -3473,7 +3473,7 @@ main,.ctrls,header,nav.tabs{box-sizing:border-box;width:100%}
 .scsheet .note{color:#5a4a36}
 .scqr{background:#fff;border-radius:12px;padding:10px;width:210px;height:210px;border:1.5px solid #d9c89c}.scqr svg{width:100%;height:100%;display:block}
 .walletbtn{background:#000;color:#fff;border-color:#000;margin-top:10px}
-.mewin{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.metimes{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.metimes[hidden]{display:none}.evartup{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-4px 0 6px}.evupbtn{cursor:pointer;font-size:.85rem;padding:6px 12px}.evartprev{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.mebtns{display:flex;flex-basis:100%;gap:6px;align-items:center;padding-left:104px}.mebtns .mini{font-size:.75rem}.mebtns [hidden]{display:none}.mecopybox{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;margin-top:4px;background:var(--zebra,#f5f6f7);border-radius:8px}.mecopybox .sbgb input{min-height:auto}.mecopied{color:var(--good,#1e7d4f);font-weight:600;margin:6px 0}.meand{color:var(--muted,#667);font-size:.9rem}.linkish{background:none;border:0;padding:4px 0;color:var(--teal,#0f4c5c);font:inherit;font-weight:600;cursor:pointer}
+.mewin{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.metimes{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.metimes[hidden]{display:none}.evartup{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-4px 0 6px}.evupbtn{cursor:pointer;font-size:.85rem;padding:6px 12px}.evartprev{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}#mimicbar{flex-basis:100%;width:100%;margin-top:6px;border-radius:6px;background:#4b2a7b;color:#fff;text-align:center;font:600 13px/1.4 system-ui,sans-serif;padding:6px 10px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}#mimicbar .mini{min-height:28px;padding:2px 10px;font-size:.8rem}#mimicbar.flash{animation:mimfl .6s 2}@keyframes mimfl{50%{background:#c0392b}}.mebtns{display:flex;flex-basis:100%;gap:6px;align-items:center;padding-left:104px}.mebtns .mini{font-size:.75rem}.mebtns [hidden]{display:none}.mecopybox{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;margin-top:4px;background:var(--zebra,#f5f6f7);border-radius:8px}.mecopybox .sbgb input{min-height:auto}.mecopied{color:var(--good,#1e7d4f);font-weight:600;margin:6px 0}.meand{color:var(--muted,#667);font-size:.9rem}.linkish{background:none;border:0;padding:4px 0;color:var(--teal,#0f4c5c);font:inherit;font-weight:600;cursor:pointer}
 .etile.hasart{cursor:pointer}
 .navbadge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#c0392b;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}
 nav.tabs a{position:relative}
@@ -5533,7 +5533,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   async function meLoad(){ const M=S.me=S.me||{}; M.loading=true;
     try{ if(M.guid===undefined){ const { data } = await window.__sb.rpc('my_toast_guid'); M.guid=data||null; }
       if(M.guid){ const [a,t]=await Promise.all([window.__sb.from('emp_availability').select('*').eq('toast_guid',M.guid), window.__sb.from('emp_timeoff').select('*').eq('toast_guid',M.guid).order('start_date',{ascending:false}).limit(60)]);
-        M.av={}; (a.data||[]).forEach(r=>M.av[r.dow]=r); M.to=t.data||[]; try{ const np=await window.__sb.rpc('emp_get_notify_prefs'); M.np=np.data||{}; }catch(_){ M.np={}; } } }catch(x){ M.msg="Couldn't load your info. Check your connection."; }
+        M.av={}; (a.data||[]).forEach(r=>M.av[r.dow]=r); M.to=t.data||[]; try{ if(S.mimic){ const np=await window.__sb.from('emp_notify_prefs').select('*').eq('toast_guid',M.guid).maybeSingle(); M.np=np.data||{}; } else { const np=await window.__sb.rpc('emp_get_notify_prefs'); M.np=np.data||{}; } }catch(_){ M.np={}; } } }catch(x){ M.msg="Couldn't load your info. Check your connection."; }
     M.loading=false; M.loaded=true; if(S.panel==='me') render(); }
   // Availability can have two windows a day, e.g. 9–12 and 6–10 (Rick, Dec 9 2026)
   const avWins=a=>{ const w=[]; if(a&&a.start_time&&a.end_time) w.push([String(a.start_time).slice(0,5),String(a.end_time).slice(0,5)]); if(a&&a.start_time2&&a.end_time2) w.push([String(a.start_time2).slice(0,5),String(a.end_time2).slice(0,5)]); return w; };
@@ -5558,6 +5558,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   });
   // Discard unsaved availability edits (Rick, Dec 11 2026): redraws the form from what's saved.
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-avdiscard]'); if(!b) return; e.preventDefault(); if(S.sbA&&b.closest('[data-sbavform]')) S.sbA.msg='Changes discarded.'; else if(S.me) S.me.msg='Changes discarded.'; render(); });
+  function mimicBar(){ let b=document.getElementById('mimicbar'); if(!S.mimic){ if(b) b.remove(); return; }
+    if(!b){ (document.querySelector('header')||document.body).insertAdjacentHTML('beforeend','<div id="mimicbar" role="status"></div>'); b=document.getElementById('mimicbar'); }
+    b.innerHTML=`Viewing as <b>${esc(S.mimic.name)}</b> · read-only. My Time shows their info; Messages and the Handbook still show yours. <button type="button" class="mini" data-mimicend="1">Stop</button>`; }
+  document.addEventListener('click',e=>{ if(!e.target.closest||!e.target.closest('[data-mimicend]')) return; const va=document.getElementById('viewas'); va.value='owner'; va.dispatchEvent(new Event('change')); });
+  // While mimicking, block anything that would save (capture phase, before the normal handlers).
+  const MIMIC_WRITES='[data-mecancel],[data-medelete],[data-msgsend],[data-msgnew],[data-msgact],[data-hbsign],[data-pushon],[data-ci],[data-res],[data-rcact],[data-rcgo],[data-reqdo],[data-mecopygo],[data-avdiscard]';
+  const mimicBlock=e=>{ if(!S.mimic) return; const t=e.target; if(e.type==='submit'||(t.closest&&t.closest(MIMIC_WRITES))){ e.preventDefault(); e.stopImmediatePropagation(); const b=document.getElementById('mimicbar'); if(b){ b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } } };
+  document.addEventListener('submit',mimicBlock,true); document.addEventListener('click',mimicBlock,true);
   const SMS_CONSENT="Yes, text me work alerts from The Fishermen's Catch (schedules, shift changes, reminders and time-off answers) at this number. Message frequency varies, usually 1–10 per week. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of employment.";
   document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-menotify]'); if(!f) return; e.preventDefault(); const M=S.me;
     const sms=f.sms.checked, ph=f.ph.value.trim();
@@ -6493,7 +6501,11 @@ Dave and Rick</div></details></div>
   // It only changes what this screen shows; the database still treats you as the owner, and it resets when the app reloads.
   S.realOwner=S.isOwner;
   { const va=document.getElementById('viewas'); if(va&&S.realOwner){ va.hidden=false; va.value='owner';
-      va.addEventListener('change',()=>{ const r=va.value; S.viewAs=r; S.role=r; S.full=(r==='owner'||r==='gm'); S.isOwner=r==='owner'; S.limited=!S.full;
+      // Mimic one employee (Rick, Dec 11 2026): "View as" also lists each employee; read-only, shows their My Time (availability, time off, notifications).
+      window.__sb.from('docs').select('data').eq('collection','schedemp').eq('id','list').maybeSingle().then(({data})=>{ const P=((data&&data.data&&data.data.people)||[]).filter(p=>p.guid).sort((a,b)=>((a.chosen||a.first)+a.last).localeCompare((b.chosen||b.first)+b.last));
+        if(!P.length) return; const g=document.createElement('optgroup'); g.label='View as an employee'; P.forEach(p=>{ const o=document.createElement('option'); o.value='emp:'+p.guid; o.textContent='View as: '+(p.chosen||p.first||'')+' '+(p.last||''); g.appendChild(o); }); va.appendChild(g); }).catch(()=>{});
+      va.addEventListener('change',()=>{ let r=va.value; const emp=r.startsWith('emp:'); S.mimic=emp?{guid:r.slice(4),name:va.options[va.selectedIndex].textContent.replace(/^View as: /,'')}:null; if(emp) r='employee'; S.me=emp?{guid:S.mimic.guid}:{}; mimicBar();
+        S.viewAs=r; S.role=r; S.full=(r==='owner'||r==='gm'); S.isOwner=r==='owner'; S.limited=!S.full;
         va.classList.toggle('on',r!=='owner'); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=r!=='owner';
         S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance'; route(); }); } }
   applyTabs();
