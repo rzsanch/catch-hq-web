@@ -4621,13 +4621,19 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function applyLook(){ const L=getLook(), r=document.documentElement; if(L.theme==='light'||L.theme==='dark') r.setAttribute('data-theme',L.theme); else if(S.lookTouched) r.removeAttribute('data-theme'); r.setAttribute('data-accent',L.accent||'teal'); }
   function setLook(ch){ const L={...getLook(),...ch}; S.look=L; S.lookTouched=true; try{localStorage.setItem('hq.look',JSON.stringify(L));}catch(e){} applyLook(); if(window.__prefDoc) window.__prefDoc('look').set({...L,updatedAt:new Date().toISOString()}).catch(()=>{}); render(); }
   applyLook();
+  // Folder tabs on the Settings (gear) and Admin pages (Rick, Dec 11 2026). Cards fill themselves when their #id appears (adapter.js).
+  const lsGet=(k,d)=>{ try{ return localStorage.getItem(k)||d; }catch(x){ return d; } };
+  const lsSet=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(x){} };
+  const foldTabs=(list,cur,attr)=>`<div class="sbfold" role="tablist">${list.map(([k,l])=>`<button type="button" role="tab" aria-selected="${cur===k}" class="sbftab${cur===k?' on':''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
+  const ADMT=[['refresh','Refresh data'],['team','Team and passwords'],['data','App data'],['security','Security']];
   function admin(){
+    let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(a=>a[0]===t)) t='refresh';
+    const body={refresh:'<section class="card"><h2>Refresh data</h2><div id="refreshcard"></div></section>',
+      team:'<section class="card"><h2>Team and passwords</h2><div id="teamcard"></div></section>',
+      data:'<section class="card"><h2>App data</h2><div id="datacard"></div></section>',
+      security:'<section class="card"><h2>Security</h2><div class="note">Every screen\'s data is locked on the server by role. Owners see everything plus this Admin page. GMs see every tab. Inventory sees bar and food counts only. Removing someone cuts off their access right away.</div></section>'}[t];
     return `<div><h1>Admin</h1><div class="sub">Owners only · Rick and Dave</div></div>
-    <details class="card admsec"><summary><h2>Refresh data</h2></summary><div id="refreshcard"></div></details>
-    <details class="card admsec"><summary><h2>Entertainment</h2></summary><div id="bandscard"></div></details>
-    <details class="card admsec"><summary><h2>Team and passwords</h2></summary><div id="teamcard"></div></details>
-    <details class="card admsec"><summary><h2>App data</h2></summary><div id="datacard"></div></details>
-    <details class="card admsec"><summary><h2>Security</h2></summary><div class="note">Every screen's data is locked on the server by role. Owners see everything plus this Admin page. GMs see every tab. Inventory sees bar and food counts only. Removing someone cuts off their access right away.</div></details>`; }
+    ${foldTabs(ADMT,t,'data-admtab')}<div class="sbfoldbody">${body}</div>`; }
   // ---- Messages (Rick, Dec 9 2026): Announcements (managers post), Whole team, FOH, BOH, and private direct messages.
   // DMs are private to the two people. Report/block/remove are here for Apple's user-content rules.
   S.msg=S.msg||{inbox:[],msgs:[],people:null,blocks:[],loaded:false};
@@ -4856,8 +4862,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     else { try{ const { data, error } = await window.__sb.rpc('verify_staff_card',{p_card:id}); msg=error?"Couldn't check this card.":(data&&data.valid?`✓ ${data.name} is a current team member.`:'✗ This card is not active. The person is not on the current team.'); }catch(x){ msg="Couldn't check this card."; } }
     alert(msg); try{ history.replaceState(null,'','#'+(S.panel||'team')); }catch(x){} }
   function settings(){ const h=getHidden();
-    return `<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>
-    ${staffCardHtml()}${phoneCardHtml()}
+    let st=S.isOwner?lsGet('hq.settab','app'):'app'; if(st!=='app'&&st!=='ent') st='app';
+    const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
+    if(S.isOwner){ const tabs=foldTabs([['app','App Settings'],['ent','Entertainment']],st,'data-settab');
+      if(st==='ent') return head+tabs+`<div class="sbfoldbody"><section class="card"><h2>Entertainment</h2><div class="note">Owners only.</div><div id="bandscard"></div></section></div>`;
+      return head+tabs+`<div class="sbfoldbody">${settingsApp(h)}</div>`; }
+    return head+settingsApp(h); }
+  function settingsApp(h){
+    return `${staffCardHtml()}${phoneCardHtml()}
     ${S.limited?`<section class="card"><h2>Your access</h2><div class="note">${window.__isInStore&&window.__isInStore()?'This is the shared In Store login: My Schedule, Events, Reservations, Captain\'s Club, and read-only Messages and Handbook.':S.role==='employee'?'You have access to Events, My Schedule, Reservations and Captain\'s Club.':'You have access to Inventory (bar and food) and the My Schedule.'} Ask Rick or Dave if you need more.</div></section>`:''}
     <section class="card" ${S.limited?'hidden':''}><h2>My tabs</h2><div class="toggles">${Object.entries(TABNAMES).map(([k,v])=>`<label class="tog"><input type="checkbox" id="tab-${k}" data-tabtoggle="${k}" ${h.includes(k)?'':'checked'}><span>${v}</span></label>`).join('')}</div>
     <div class="note">Hidden tabs still keep their data. Turn them back on anytime. Saved to your account, so each person keeps their own tabs.</div></section>
@@ -6220,6 +6232,7 @@ Dave and Rick</div></details></div>
     const all={...(sbSetV('dates',{})||{})}; const cur={...(all[k]||{})}; if(v) cur[f]=v; else delete cur[f]; all[k]=cur; sbSaveSet({dates:all}, f==='bd'?'Birthday saved.':'Start date saved.'); });
   document.addEventListener('change',e=>{ const c=e.target.closest&&e.target.closest('[data-sbhide]'); if(!c||!S.isOwner) return; const k=c.dataset.sbhide; const h=sbHidden().filter(x=>x!==k); if(!c.checked) h.push(k); sbSaveSet({hidden:h},c.checked?'Shown on Build Schedule.':'Hidden from Build Schedule.'); });
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-sbemptab]'); if(!t) return; S.sbA.empTab=t.dataset.sbemptab; S.sbA.msg=''; render(); });
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-settab],[data-admtab]'); if(!t) return; if(t.dataset.settab) lsSet('hq.settab',t.dataset.settab); else lsSet('hq.admtab',t.dataset.admtab); render(); });
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-sbsettab]'); if(!t) return; S.sbA.setTab=t.dataset.sbsettab; S.sbA.msg=''; if(t.dataset.sbsettab==='pub') S.sbA.pubLoaded=false; render(); });
   document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-sbpubform]'); if(!f) return; e.preventDefault(); if(!S.isOwner) return; const m=+f.delay.value;
     const { error } = await window.__sb.rpc('owner_set_change_delay',{p_min:m}); if(error){ S.sbA.msg="Couldn't save publishing options."; } else { S.sbA.pub={...(S.sbA.pub||{}),change_delay_min:m}; S.sbA.msg=`Publish Change Delay set to ${m<60?m+' minutes':Math.floor(m/60)+' hour'+(m>=120?'s':'')+(m%60?' '+(m%60)+' min':'')}.`; } render(); });
@@ -6566,7 +6579,7 @@ Dave and Rick</div></details></div>
     const ga=e.target.closest('[data-ga]'); if(ga){ e.preventDefault(); const id=ga.dataset.gaId, mode=ga.dataset.ga; const ev=(S.events||[]).find(x=>x.id===id); if(!ev||guestMode(ev)===mode&&ev.guestApp) return; const prev=ev.guestApp; ev.guestApp=mode; S.gaBusy=id; render();
       try{ const { error } = await window.__sb.rpc('event_guest_app', { p_id: id, p_mode: mode }); if(error) throw error; }catch(x){ ev.guestApp=prev; alertBox("Couldn't change where this event shows. Only owners and managers can."); }
       S.gaBusy=null; render(); return; }
-    const fe=e.target.closest('[data-fee-edit]'); if(fe){ const id=fe.dataset.feeEdit, cur=(S.fees||{})[id]; const ev=(S.events||[]).find(x=>x.id===id)||{name:fe.dataset.feeName}; const b=bandFor(ev); const v=prompt(`Band cost for ${fe.dataset.feeName} on this night (whole dollars).${b&&b.fee!=null?' Usual: $'+b.fee+'. Leave empty to use the usual cost.':''} Change a band's usual cost in Admin → Entertainment.`, cur&&cur.fee!=null?cur.fee:''); if(v===null) return; const n=String(v).replace(/[^0-9.]/g,''); try{ if(n==='') await window.__db.collection('bandfees').doc(id).delete(); else await window.__db.collection('bandfees').doc(id).set({fee:+n,updatedAt:new Date().toISOString()}); }catch(x){ alertBox("Couldn't save the band cost."); } return; }
+    const fe=e.target.closest('[data-fee-edit]'); if(fe){ const id=fe.dataset.feeEdit, cur=(S.fees||{})[id]; const ev=(S.events||[]).find(x=>x.id===id)||{name:fe.dataset.feeName}; const b=bandFor(ev); const v=prompt(`Band cost for ${fe.dataset.feeName} on this night (whole dollars).${b&&b.fee!=null?' Usual: $'+b.fee+'. Leave empty to use the usual cost.':''} Change a band's usual cost in Settings → Entertainment.`, cur&&cur.fee!=null?cur.fee:''); if(v===null) return; const n=String(v).replace(/[^0-9.]/g,''); try{ if(n==='') await window.__db.collection('bandfees').doc(id).delete(); else await window.__db.collection('bandfees').doc(id).set({fee:+n,updatedAt:new Date().toISOString()}); }catch(x){ alertBox("Couldn't save the band cost."); } return; }
     const ad=e.target.closest('.admbtn'); if(ad){ e.preventDefault(); if(S.panel==='admin'){ location.hash=S.prevPanel||'glance'; } else { if(S.panel!=='settings') S.prevPanel=S.panel; location.hash='admin'; } return; }
     const gr=e.target.closest('.gear'); if(gr){ e.preventDefault(); if(S.panel==='settings'){ location.hash=S.prevPanel||'glance'; } else { S.prevPanel=S.panel; location.hash='settings'; } return; }
     const zb=e.target.closest('[data-zoom]'); if(zb){ const v=zb.dataset.zoom; window.__setZoom(v==='reset'?1:(window.__getZoom()+ +v)); return; }
