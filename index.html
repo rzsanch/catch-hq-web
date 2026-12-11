@@ -5590,6 +5590,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const sbDayName=iso=>new Date(iso+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
   // Publish requests (Rick, Dec 10 2026): an owner taps Publish week here; Claude's hourly task clicks Publish in 7shifts with "No one" notified,
   // since only an in-app 7shifts publish sends shifts to Toast. Status shows here until it's done.
+  const SB_PUB_LIVE=false; // turn on at go-live, together with the hourly publish task (Rick, Dec 10 2026)
   S.sbPubReq=S.sbPubReq||{};
   async function sbPubLoad(wk){ const R=S.sbPubReq; if(R['_t'+wk]&&Date.now()-R['_t'+wk]<60000) return; R['_t'+wk]=Date.now();
     try{ const { data } = await window.__sb.from('sched_publish_requests').select('*').eq('week',wk).order('id',{ascending:false}).limit(1); R[wk]=(data&&data[0])||null; }catch(_){ R[wk]=null; }
@@ -5770,7 +5771,7 @@ Dave and Rick</div></details></div>
       <span class="sbisep"></span><label class="sbgb sbiconsel" data-tip="Within FOH / BOH, group by">${ic('then')}<select data-sbgroup2="1" aria-label="Within FOH and BOH, group by"><option value="none"${S.sbGroup2!=='role'?' selected':''}>A–Z</option><option value="role"${S.sbGroup2==='role'?' selected':''}>Role</option></select></label>
       ${ib('legend','legend',S.sbLegend?'Hide legend':'Show legend',` aria-pressed="${!!S.sbLegend}"`)}<label class="mini sbib sbtog${S.sbOnlySched?' on':''}" data-tip="${S.sbOnlySched?'Showing scheduled people only':'Show scheduled people only'}"><input type="checkbox" data-sbonly="1"${S.sbOnlySched?' checked':''} aria-label="Scheduled only">${ic('filter')}</label><button type="button" class="mini sbib sbsmallonly" data-sbview="1" data-tip="${S.sbView==='list'?'Grid view':'List view'}" aria-label="${S.sbView==='list'?'Switch to grid view':'Switch to list view'}">${ic(S.sbView==='list'?'grid':'list')}</button>${S.isOwner?'<span class="sbisep"></span>'+ib('mail','mail','Email staff their schedule')+ib('admin','admin','Admin (owners)'):''}
       ${nch?`<span class="sbisep"></span><button type="button" class="btn" data-sb="save"${B.busy?' disabled':''}>Save ${nch} change${nch>1?'s':''} to 7shifts</button><button type="button" class="mini" data-sb="discard"${B.busy?' disabled':''}>Discard</button>`:''}
-      ${S.isOwner&&!nch?sbPubUi(B.week):''}
+      ${SB_PUB_LIVE&&S.isOwner&&!nch?sbPubUi(B.week):''}
       ${B.busy?'':`<span class="note" role="status">${esc(B.msg||'')}</span>`}</div>${B.busy?`<div class="sbbusy no-print" role="status" aria-live="polite"><span class="sbspin" aria-hidden="true"><i></i><i></i><i></i></span><b>${esc(B.busy)}</b><span class="note">Please keep this page open until it finishes.</span></div>`:''}`;
     if(!ST) return head+bar+`<div class="empty">Staff list not loaded yet. Tap “Check for new hires”.</div>`;
     // Always show the full team grid (Rick, Dec 10 2026): a week not loaded yet starts blank with everyone listed, and 7shifts is checked
