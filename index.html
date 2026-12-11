@@ -4474,7 +4474,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const shLines=(iso,full)=>{ const l=shOn(iso); if(!l.length) return '';
     return `<div class="shlist" aria-label="${l.length} on the schedule">${l.map(x=>`<span class="shline${x.dept==='BOH'?' boh':''}${shMine(x)?' mine':''}" title="${esc(`${x.name} · ${x.role||''} · ${shTime(x)}`)}"><span class="sht">${esc(shTime(x))}</span> ${esc(full?x.name:shortName(x.name))}${x.role?` <span class="shr">· ${esc(x.role)}</span>`:''}</span>`).join('')}</div>`; };
   // My shifts stand out as a colored card when an employee looks at the full team schedule (Rick, Dec 9 2026)
-  const shMine=x=>{ const me=window.__hqMe||{}; const a=String(me.name||'').toLowerCase().replace(/[^a-z]/g,''); return !!a&&String(x.name||'').toLowerCase().replace(/[^a-z]/g,'')===a; };
+  const shMine=x=>{ const me=S.mimic?{name:S.mimic.name}:(window.__hqMe||{}); const a=String(me.name||'').toLowerCase().replace(/[^a-z]/g,''); return !!a&&String(x.name||'').toLowerCase().replace(/[^a-z]/g,'')===a; };
   const tmOn=iso=>tmList().filter(e=>e.date===iso).sort((a,b)=>String(a.sort||'').localeCompare(String(b.sort||'')));
   const tmChip=(e,short)=>{ const t=/^\d{2}:\d{2}$/.test(e.sort||'')?t12(e.sort,true)+' ':''; const lbl=`${t}${e.name||''}${e.who&&e.who!=='All staff'?' ('+e.who+')':''}`, txt=short?(e.name||''):lbl;
     return S.full?`<button type="button" class="evchip" data-tmedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<button type="button" class="evchip" data-tmshow="${esc(e.id)}" title="${esc(lbl)}" aria-label="Open ${esc(lbl)}">${esc(txt)}</button>`; };
@@ -5585,7 +5585,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const { error } = await window.__sb.rpc('emp_set_notify_prefs',{p_email_on:f.em.checked,p_phone:ph,p_sms_on:sms,p_consent_text:txt});
     M.msg=error?(error.message||"Couldn't save. Try again."):'Notifications saved.'; await meLoad(); });
   function meView(){ const M=S.me=S.me||{}; if(!M.loaded&&!M.loading) meLoad();
-    const head=`<div><h1>My Time</h1><div class="sub">Your weekly availability and time-off requests. Managers see these when they build the schedule.</div></div>`;
+    const head=S.mimic?`<div><h1>My Time · ${esc(S.mimic.name)}</h1><div class="sub">What ${esc(S.mimic.name)} sees: their weekly availability and time-off requests (read-only).</div></div>`:`<div><h1>My Time</h1><div class="sub">Your weekly availability and time-off requests. Managers see these when they build the schedule.</div></div>`;
     if(!M.loaded) return head+'<div class="empty">Loading…</div>';
     if(!M.guid) return head+`<div class="empty">Your login isn't linked to your employee record yet. Ask a manager to send you a personal invite.</div>`;
     const av=M.av||{}, today=sbToday();
@@ -6582,7 +6582,10 @@ Dave and Rick</div></details></div>
       va.addEventListener('change',()=>{ let r=va.value; const emp=r.startsWith('emp:'); S.mimic=emp?{guid:r.slice(4),name:va.options[va.selectedIndex].textContent.replace(/^View as: /,'')}:null; if(emp) r='employee'; S.me=emp?{guid:S.mimic.guid}:{}; mimicBar();
         S.viewAs=r; S.role=r; S.full=(r==='owner'||r==='gm'); S.isOwner=r==='owner'; S.limited=!S.full;
         va.classList.toggle('on',r!=='owner'); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=r!=='owner';
-        S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance'; route(); }); } }
+        S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance';
+        // View as an employee (Rick, Dec 11 2026: the screen didn't change): go to a page they can see, show everyone's shifts with theirs highlighted, and redraw.
+        if(emp){ S.tmWho=''; const cur=(location.hash.slice(1)||'').split('/')[0]; const nav=document.querySelector(`a[data-p="${cur}"]`); if(!nav||nav.hidden) location.hash='team'; }
+        route(); render(); }); } }
   applyTabs();
   { const want=S.reqHash; S.reqHash=''; if(location.hash==='#admin'||location.hash==='#costs') route(); else if(['admin','costs','sched'].includes(want)){ try{ history.replaceState(null,'','#'+want); }catch(x){} route(); } } // re-open the requested tab once the sign-in role is known (Rick, Dec 9 2026: Build landed on Glance after a refresh and its tab link stopped working)
   if(S.full){ S.fees={}; S.bands={}; db.collection('bandfees').onSnapshot(s=>{ S.fees={}; s.docs.forEach(d=>S.fees[d.id]=d.data()); if(S.panel==='events') render(); },()=>{}); db.collection('bands').onSnapshot(s=>{ S.bands={}; s.docs.forEach(d=>S.bands[d.id]={id:d.id,...d.data()}); window.__hqBands=S.bands; if(S.panel==='events') render(); },()=>{}); }
