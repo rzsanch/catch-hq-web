@@ -3271,7 +3271,7 @@ body.has-ptitle .htitle{display:block}
 .admbtn:not([hidden])+.gear{margin-left:4px}
 .gear{margin-left:auto;color:inherit;display:grid;place-items:center;width:36px;height:36px;border-radius:8px}
 .gear:focus-visible{outline:2px solid var(--warn)}
-.toggles{display:grid;gap:2px}
+.toggles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}.toggles .tog{justify-content:flex-start;align-items:center;text-align:left;min-height:44px;padding:8px 4px}@media (max-width:480px){.toggles .tog{font-size:.85rem;gap:6px}}
 .tog{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);font-weight:500;cursor:pointer}
 .tog input{width:20px;height:20px;accent-color:var(--teal)}
 nav.tabs a[hidden]{display:none!important}
@@ -3435,6 +3435,15 @@ nav.tabs a:focus-visible,button:focus-visible{outline:2px solid var(--warn);outl
 :root[data-accent="slate"]{--teal:#3d4752}
 @media (prefers-color-scheme: dark){:root[data-accent="slate"]:not([data-theme="light"]){--teal:#b4c0cc}}
 :root[data-theme="dark"][data-accent="slate"]{--teal:#b4c0cc}
+:root[data-accent="purple"]{--teal:#4b2a7b}
+@media (prefers-color-scheme: dark){:root[data-accent="purple"]:not([data-theme="light"]){--teal:#b79be6}}
+:root[data-theme="dark"][data-accent="purple"]{--teal:#b79be6}
+:root[data-accent="pink"]{--teal:#b0306a}
+@media (prefers-color-scheme: dark){:root[data-accent="pink"]:not([data-theme="light"]){--teal:#f28fbd}}
+:root[data-theme="dark"][data-accent="pink"]{--teal:#f28fbd}
+:root[data-accent="yellow"]{--teal:#8a6a00}
+@media (prefers-color-scheme: dark){:root[data-accent="yellow"]:not([data-theme="light"]){--teal:#f2c94c}}
+:root[data-theme="dark"][data-accent="yellow"]{--teal:#f2c94c}
 .swatches{display:flex;gap:10px;flex-wrap:wrap}
 .zoomrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .zoomrow b{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
@@ -4616,7 +4625,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Build Schedule is owners-only for now (Rick, Dec 11 2026: until we're ready to publish from Catch HQ). Set true to give GMs Build again.
   const SCHED_FOR_GM=false; const canSched=()=>S.isOwner||(SCHED_FOR_GM&&S.full);
   function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)||(a.dataset.p==='sched'&&!canSched())||(a.dataset.p==='me'&&S.role!=='employee')); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
-  const ACCENTS=[['teal','Harbor teal','#0f4c5c'],['navy','Navy','#1f3a68'],['ocean','Ocean blue','#0b6e99'],['burgundy','Burgundy','#7a1f35'],['forest','Forest green','#2f5d3a'],['slate','Slate','#3d4752']];
+  const ACCENTS=[['teal','Harbor teal','#0f4c5c'],['navy','Navy','#1f3a68'],['ocean','Ocean blue','#0b6e99'],['burgundy','Burgundy','#7a1f35'],['forest','Forest green','#2f5d3a'],['slate','Slate','#3d4752'],['purple','Deep purple','#4b2a7b'],['pink','Pink','#d63f86'],['yellow','Yellow','#e3b400']];
   const getLook=()=>{ if(S.look) return S.look; try{ return JSON.parse(localStorage.getItem('hq.look')||'{}'); }catch(e){ return {}; } };
   function applyLook(){ const L=getLook(), r=document.documentElement; if(L.theme==='light'||L.theme==='dark') r.setAttribute('data-theme',L.theme); else if(S.lookTouched) r.removeAttribute('data-theme'); r.setAttribute('data-accent',L.accent||'teal'); }
   function setLook(ch){ const L={...getLook(),...ch}; S.look=L; S.lookTouched=true; try{localStorage.setItem('hq.look',JSON.stringify(L));}catch(e){} applyLook(); if(window.__prefDoc) window.__prefDoc('look').set({...L,updatedAt:new Date().toISOString()}).catch(()=>{}); render(); }
