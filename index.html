@@ -5578,14 +5578,23 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-avdiscard]'); if(!b) return; e.preventDefault(); if(S.sbA&&b.closest('[data-sbavform]')) S.sbA.msg='Changes discarded.'; else if(S.me) S.me.msg='Changes discarded.'; render(); });
   function mimicBar(){ let b=document.getElementById('mimicbar'); if(!S.mimic){ if(b) b.remove(); return; }
     if(!b){ (document.querySelector('header')||document.body).insertAdjacentHTML('beforeend','<div id="mimicbar" role="status"></div>'); b=document.getElementById('mimicbar'); }
-    b.innerHTML=`Viewing as <b>${esc(S.mimic.name)}</b>${S.mimic.role&&S.mimic.role!=='employee'?` (${S.mimic.role==='gm'?'GM':esc(S.mimic.role)})`:''} · read-only. My Availability shows their info; Messages and the Handbook still show yours. <button type="button" class="mini" data-mimicend="1">Stop</button>`; }
+    b.innerHTML=`Viewing as <b>${esc(S.mimic.name)}</b>${S.mimic.role&&S.mimic.role!=='employee'?` (${S.mimic.role==='gm'?'GM':esc(S.mimic.role)})`:''} · saving asks first. My Availability shows their info; Messages and the Handbook still show yours. <button type="button" class="mini" data-mimicend="1">Stop</button>`; }
   document.addEventListener('click',e=>{ if(!e.target.closest||!e.target.closest('[data-mimicend]')) return; const va=document.getElementById('viewas'); va.value='owner'; va.dispatchEvent(new Event('change')); });
   // While mimicking, block anything that would save (capture phase, before the normal handlers).
   const MIMIC_WRITES='[data-hbsms],[data-mecancel],[data-medelete],[data-msgsend],[data-msgnew],[data-msgact],[data-hbsign],[data-pushon],[data-ci],[data-res],[data-rcact],[data-rcgo],[data-reqdo],[data-mecopygo],[data-avdiscard],[data-sb="save"],[data-sb="mail"],[data-sb="remove"],[data-sbpub],[data-sbpubcancel],[data-sbinvite],[data-sbovdel],[data-sbterev],[data-sbundo]'; // + Build Schedule saves when viewing as a GM (Rick, Dec 11 2026)
-  const mimicBlock=e=>{ if(!S.mimic) return; const t=e.target; if(e.type==='submit'||(t.closest&&t.closest(MIMIC_WRITES))){ e.preventDefault(); e.stopImmediatePropagation(); const b=document.getElementById('mimicbar'); if(b){ b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } } };
+  // While viewing as someone, anything that would save stops first and asks (Rick, Dec 11 2026): "Save anyway" does it with your own owner account.
+  const mimicFlash=()=>{ const b=document.getElementById('mimicbar'); if(b){ b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } };
+  const mimicAsk=()=>hqConfirm({title:`You're viewing as ${S.mimic.name}`,body:`<p>This change will be saved with <b>your own owner account</b>, not as ${esc(S.mimic.name)}. It's a real change, not a preview.</p><p>Save it anyway?</p>`,ok:'Save anyway',cancel:'Cancel'});
+  const mimicBlock=e=>{ if(!S.mimic) return; if(S.mimicPass){ S.mimicPass=false; return; } const t=e.target; const el=e.type==='submit'?t:(t.closest&&t.closest(MIMIC_WRITES)); if(!el) return;
+    e.preventDefault(); e.stopImmediatePropagation(); mimicFlash();
+    mimicAsk().then(ok=>{ if(!ok) return; S.mimicPass=true; if(e.type==='submit'){ (el.requestSubmit?el.requestSubmit():el.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))); } else el.click(); setTimeout(()=>{ S.mimicPass=false; },0); }); };
   document.addEventListener('submit',mimicBlock,true); document.addEventListener('click',mimicBlock,true);
-  // Drag-and-drop moves and settings changes also save; block them while viewing as someone.
-  const mimicBlock2=e=>{ if(!S.mimic) return; const t=e.target; if(e.type==='drop'||(t.closest&&t.closest('[data-sbcolor],[data-sbhide],[data-sbdate],[data-sbte]'))){ e.preventDefault(); e.stopImmediatePropagation(); const b=document.getElementById('mimicbar'); if(b){ b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } } };
+  // Settings changes ask the same way; a drag-and-drop move can't be replayed, so it says to stop viewing as first.
+  const mimicBlock2=e=>{ if(!S.mimic) return; if(S.mimicPass){ S.mimicPass=false; return; } const t=e.target;
+    if(e.type==='drop'){ e.preventDefault(); e.stopImmediatePropagation(); mimicFlash(); hqConfirm({title:`You're viewing as ${S.mimic.name}`,body:'<p>Moving shifts is turned off while viewing as someone. Tap <b>Stop</b> on the purple bar, then move the shift again.</p>',ok:'OK',cancel:'Close'}); return; }
+    const el=t.closest&&t.closest('[data-sbcolor],[data-sbhide],[data-sbdate],[data-sbte]'); if(!el) return;
+    e.preventDefault(); e.stopImmediatePropagation(); mimicFlash();
+    mimicAsk().then(ok=>{ if(!ok){ render(); return; } S.mimicPass=true; el.dispatchEvent(new Event('change',{bubbles:true})); setTimeout(()=>{ S.mimicPass=false; },0); }); };
   document.addEventListener('drop',mimicBlock2,true); document.addEventListener('change',mimicBlock2,true);
   const SMS_CONSENT="Yes, text me work alerts from The Fishermen's Catch (schedules, shift changes, reminders and time-off answers) at this number. Message frequency varies, usually 1–10 per week. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of employment.";
   document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-menotify]'); if(!f) return; e.preventDefault(); const M=S.me;
