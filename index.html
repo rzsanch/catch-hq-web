@@ -3671,7 +3671,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     let ctl;
     if(S.editing===id) ctl=`<form class="bagform" data-dcform="${esc(id)}" data-exp="${exp}" data-drawer="${esc(drawer)}" data-kind="${kind}"><input id="bag-${esc(id)}" inputmode="decimal" placeholder="$" value="${c&&c.actual!=null?c.actual:''}" aria-label="${esc(label)} counted for ${esc(drawer)}"><button type="submit" class="mini">Save</button></form>`;
     else if(noExp&&(!c||c.actual==null)) ctl=`<span class="bagbtns"><button type="button" class="mini" data-bagedit="${esc(id)}">$ Enter count</button></span>`;
-    else if(noExp||c.expected==null) ctl=`<button type="button" class="baglink" data-bagedit="${esc(id)}">${money(c.actual)} counted</button>`;
+    else if(c&&c.actual!=null&&(noExp||c.expected==null)) ctl=`<button type="button" class="baglink" data-bagedit="${esc(id)}">${money(c.actual)} counted</button>`;
     else if(!c||c.actual==null) ctl=`<span class="bagbtns"><button type="button" class="mini ok" data-dcok=""${esc(id)}" data-exp="${exp}" data-drawer="${esc(drawer)}" data-kind="${kind}" aria-label="${esc(label)} matched ${money(exp)}">✓ OK</button><button type="button" class="mini" data-bagedit="${esc(id)}">$</button></span>`;
     else { const v=+(c.actual-exp).toFixed(2); ctl=`<button type="button" class="baglink ${v<0?'short':''}" data-bagedit="${esc(id)}">${Math.abs(v)<0.005?'✓ '+money(c.actual):money(c.actual)+' ('+(v<0?'−':'+')+money(Math.abs(v))+')'}</button>`; }
     return `<div class="row dcrow"><span>${esc(label)}</span><span class="dcright"><b>${noExp?'<span class="note">no Toast amount</span>':money(exp)}</b>${ctl}</span></div>`;
