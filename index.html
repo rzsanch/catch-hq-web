@@ -4703,15 +4703,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="pcsum"><b>${rows.length}</b> price change${rows.length===1?'':'s'} on <b>${Object.keys(inv).length}</b> invoice${Object.keys(inv).length===1?'':'s'} · <span class="up">${up} up</span> · <span class="dn">${dn} down</span></div>
       ${blocks||'<div class="note">No price changes for these filters.</div>'}
       <div class="note">Same comparison as the price-change emails: each item's price on an invoice vs the last invoice from the same vendor for the same item and pack size. Seafood per lb; bar items per bottle or keg.</div>`; }
-  function admin(){
-    let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(a=>a[0]===t)) t='refresh';
-    const body={refresh:'<section class="card"><h2>Refresh data</h2><div id="refreshcard"></div></section>',
+  function admBody(t){ return {refresh:'<section class="card"><h2>Refresh data</h2><div id="refreshcard"></div></section>',
       team:'<section class="card"><h2>Team and passwords</h2><div id="teamcard"></div></section>',
       data:'<section class="card"><h2>App data</h2><div id="datacard"></div></section>',
 
-      security:'<section class="card"><h2>Security</h2><div class="note">Every screen\'s data is locked on the server by role. Owners see everything plus this Admin page. GMs see every tab. Inventory sees bar and food counts only. Removing someone cuts off their access right away.</div></section>'}[t];
-    return `<div><h1>Admin</h1><div class="sub">Owners only · Rick and Dave</div></div>
-    ${foldTabs(ADMT,t,'data-admtab')}<div class="sbfoldbody">${body}</div>`; }
+      security:'<section class="card"><h2>Security</h2><div class="note">Every screen\'s data is locked on the server by role. Owners see everything plus the owner-only tabs in Settings (Notifications, Refresh data, Team and passwords, App data, Security). GMs see every tab. Inventory sees bar and food counts only. Removing someone cuts off their access right away.</div></section>'}[t]; }
+  // Owner admin tabs moved into Settings (Rick, Dec 12 2026); the old #admin page now opens Settings.
+  function admin(){ let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(a=>a[0]===t)) t='refresh'; lsSet('hq.settab',t); try{ history.replaceState(null,'','#settings'); }catch(x){} S.panel='settings'; return settings(); }
   // ---- Messages (Rick, Dec 9 2026): Announcements (managers post), Whole team, FOH, BOH, and private direct messages.
   // DMs are private to the two people. Report/block/remove are here for Apple's user-content rules.
   S.msg=S.msg||{inbox:[],msgs:[],people:null,blocks:[],loaded:false};
@@ -4964,9 +4962,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('submit',e=>{ const f=e.target.closest&&e.target.closest('[data-ntfadd]'); if(!f) return; e.preventDefault(); const key=f.dataset.ntfadd, em=f.querySelector('input').value.trim().toLowerCase(); if(!em) return;
     const cur=S.ntf.lists[key]||[]; const d=NTF.find(x=>x.key===key||x.cc===key); if(cur.includes(em)){ S.ntf.msg=`${em} is already on ${d.title}.`; render(); return; } ntfSave(key,[...cur,em],`Added ${em} to ${d?d.title:'the list'}.`); });
   function settings(){ const h=getHidden();
-    // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment owners only.
+    // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment, Notifications and the admin tabs (Refresh data, Team and passwords, App data, Security) owners only (Dec 12 2026).
     const mgr=!S.limited&&(S.isOwner||S.role==='gm');
-    const ST=[['app','App Settings']].concat(S.isOwner?[['emps','Employees (Toast)']]:[]).concat(mgr?[['vendors','Vendors'],['prices','Price Changes']]:[]).concat(S.isOwner?[['ent','Entertainment'],['notify','Notifications']]:[]);
+    const ST=[['app','App Settings']].concat(S.isOwner?[['emps','Employees (Toast)']]:[]).concat(mgr?[['vendors','Vendors'],['prices','Price Changes']]:[]).concat(S.isOwner?[['ent','Entertainment'],['notify','Notifications']].concat(ADMT):[]);
     let st=lsGet('hq.settab','app'); if(!ST.some(x=>x[0]===st)) st='app';
     const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
     if(ST.length>1){ const tabs=foldTabs(ST,st,'data-settab');
@@ -4974,7 +4972,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         :st==='emps'?(()=>{ sbSub(); S.sbA=S.sbA||{tab:'log'}; return `<section class="card"><h2>Employees (Toast)</h2>${S.sbA.msg?`<div class="note" role="status">${esc(S.sbA.msg)}</div>`:''}${sbEmpToast()}</section>`; })()
         :st==='vendors'?`<section class="card"><h2>Vendors</h2>${admVendors()}</section>`
         :st==='prices'?`<section class="card"><h2>Price Changes</h2>${admPrices()}</section>`
-        :st==='notify'?`<section class="card"><h2>Email Notifications</h2>${ntfTab()}</section>`:settingsApp(h);
+        :st==='notify'?`<section class="card"><h2>Email Notifications</h2>${ntfTab()}</section>`
+        :ADMT.some(a=>a[0]===st)?admBody(st):settingsApp(h);
       return head+tabs+`<div class="sbfoldbody">${body}</div>`; }
     return head+settingsApp(h); }
   function settingsApp(h){
@@ -6419,7 +6418,7 @@ Dave and Rick</div></details></div>
   document.addEventListener('focusin',e=>{ if(e.target.matches&&e.target.matches('.tcell')){ window.__tcBusy=true; clearTimeout(window.__tcT); } });
   document.addEventListener('focusout',e=>{ if(e.target.matches&&e.target.matches('.tcell')&&!(e.relatedTarget&&e.relatedTarget.matches&&e.relatedTarget.matches('.tcell'))){ clearTimeout(window.__tcT); window.__tcT=setTimeout(()=>{ window.__tcBusy=false; if(S.panel==='inventory') render(); },400); } });
   const hdr=document.querySelector('header'); const setHH=()=>document.documentElement.style.setProperty('--hh', hdr.offsetHeight+'px'); setHH(); try{ new ResizeObserver(setHH).observe(hdr); }catch(e){ window.addEventListener('resize',setHH); }
-  function route(){ if(/^#staff\/[0-9a-f-]{36}$/i.test(location.hash)){ staffVerify(location.hash.slice(7)); return; } let h=location.hash.slice(1); if(h.startsWith('msgs/')){ S.msgChan=decodeURIComponent(h.slice(5)); h='msgs'; } else if(h==='msgs') S.msgChan=null; const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl==='sched'&&!canSched()) pnl='glance'; if(pnl==='me'&&S.role!=='employee') pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
+  function route(){ if(/^#staff\/[0-9a-f-]{36}$/i.test(location.hash)){ staffVerify(location.hash.slice(7)); return; } let h=location.hash.slice(1); if(h.startsWith('msgs/')){ S.msgChan=decodeURIComponent(h.slice(5)); h='msgs'; } else if(h==='msgs') S.msgChan=null; const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl==='admin'){ let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(x=>x[0]===t)) t='refresh'; lsSet('hq.settab',t); pnl='settings'; try{ history.replaceState(null,'','#settings'); }catch(x){} } if(pnl==='sched'&&!canSched()) pnl='glance'; if(pnl==='me'&&S.role!=='employee') pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
   applyTabs();
   window.addEventListener('hashchange', route);
   (()=>{ const mainEl=document.getElementById('main'); let z=1, z0=1; try{ z=+localStorage.getItem('hq.zoom')||1; }catch(e){}
@@ -6744,7 +6743,7 @@ Dave and Rick</div></details></div>
   if(window.ReactNativeWebView){ toNative({type:'ready'}); setTimeout(()=>toNative({type:'push'}),1500); }
   if(window.__hqMe&&window.__hqMe.demo&&!document.getElementById('demobar')) (document.querySelector('header')||document.body).insertAdjacentHTML('beforeend','<div id="demobar" role="status" style="flex-basis:100%;width:100%;margin-top:6px;border-radius:6px;background:#F4C462;color:#0E2142;text-align:center;font:600 13px/1.4 system-ui,sans-serif;padding:6px 10px">Demo account · sample data only, no real staff or guests</div>');
   try{ if(user&&user.me){ const mm=await user.me(); S.meName=(mm&&(mm.name||mm.email))||''; } }catch(e){}
-  { const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=!S.isOwner; }
+  { const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=true; }
   // View as (Rick, Dec 7 2026): owners can preview the app the way a GM, Inventory or Employee login sees it.
   // It only changes what this screen shows; the database still treats you as the owner, and it resets when the app reloads.
   S.realOwner=S.isOwner;
@@ -6758,7 +6757,7 @@ Dave and Rick</div></details></div>
           const m=P.find(x=>x.toast_guid===guid)||P.find(x=>nk(x.full_name)===nk(name))||P.find(x=>fl(x.full_name)===fl(name)); return (m&&['owner','gm','inventory','employee'].includes(m.role))?m.role:'employee'; }catch(_){ return 'employee'; } };
       va.addEventListener('change',async()=>{ let r=va.value; const emp=r.startsWith('emp:'); S.mimic=emp?{guid:r.slice(4),name:va.options[va.selectedIndex].textContent.replace(/^View as: /,'')}:null; if(emp){ r=await roleFor(S.mimic.guid,S.mimic.name); if(r==='owner') r='gm'; S.mimic.role=r; } S.me=emp?{guid:S.mimic.guid}:{}; mimicBar();
         S.viewAs=r; S.role=r; S.full=(r==='owner'||r==='gm'); S.isOwner=r==='owner'; S.limited=!S.full;
-        va.classList.toggle('on',r!=='owner'); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=r!=='owner';
+        va.classList.toggle('on',r!=='owner'); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=true;
         S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance';
         // View as an employee (Rick, Dec 11 2026: the screen didn't change): go to a page they can see, show everyone's shifts with theirs highlighted, and redraw.
         if(emp){ S.tmWho=''; const cur=(location.hash.slice(1)||'').split('/')[0]; const nav=document.querySelector(`a[data-p="${cur}"]`); if(!nav||nav.hidden) location.hash='team'; }
