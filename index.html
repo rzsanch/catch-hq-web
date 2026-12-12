@@ -4429,6 +4429,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(!names||!names.length) return `<label for="ev-name">Event name<input id="ev-name" required value="${esc(d.name||'')}" placeholder="${cat==='Live music'?'Band name':'e.g. Santa at the Catch'}"></label>${cat==='Live music'&&S.evNameFree===S.evEdit?'<div class="note">New band? Add them in Settings → Entertainment too, so their cost fills in.</div>':''}`;
     const curIn=d.name&&!names.some(n=>n.toLowerCase()===String(d.name).toLowerCase());
     return `<label for="ev-name">Band<select id="ev-name" required><option value="">Pick a band…</option>${names.map(n=>`<option${String(d.name||'').toLowerCase()===n.toLowerCase()?' selected':''}>${esc(n)}</option>`).join('')}${curIn?`<option selected>${esc(d.name)}</option>`:''}<option value="__other">+ Someone new (type the name)</option></select></label>`; }
+  // Time picker (Rick, Dec 12 2026): a list of times every 15 minutes instead of typing. Value stays HH:MM like the old time box.
+  function timeSel(id,val,blank){ const v=String(val||'').slice(0,5), lab=t=>{ const [h,m]=t.split(':').map(Number); return `${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
+    const opts=[]; for(let h=6;h<24;h++) for(const m of [0,15,30,45]) opts.push(String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
+    if(v&&/^\d{2}:\d{2}$/.test(v)&&!opts.includes(v)){ opts.push(v); opts.sort(); }
+    return `<select id="${id}"><option value="">${esc(blank)}</option>${opts.map(t=>`<option value="${t}"${t===v?' selected':''}>${lab(t)}</option>`).join('')}</select>`; }
   function evEditor(){
     const id=S.evEdit, cur=id==='new'?{}:((S.events||[]).find(x=>x.id===id)||{}), d={...cur,...(S.evDraft||{})};
     const start=d.start??(/^\d{2}:\d{2}$/.test(d.sort||'')?d.sort:''), stop=d.stop??evEndOf(d);
@@ -4442,8 +4447,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <label for="ev-until" style="flex:1">Until<input id="ev-until" type="date" value="${esc(d.until||repEndDefault(d.date))}"></label></div>
         <div class="note">Repeating events are added as separate nights (up to 100), so you can still change or cancel one night on its own. Nights that already have an event of the same type are skipped.</div>`
        :(cur.seriesId?`<label class="chk" for="ev-series"><input type="checkbox" id="ev-series"${d.series?' checked':''}> Also apply these changes to every later night in this series (${(S.events||[]).filter(x=>x.seriesId===cur.seriesId&&x.date>=cur.date).length} nights${cur.seriesRule?', '+esc(cur.seriesRule):''})</label>`:'')}
-      <div class="rfrow"><label for="ev-start" style="flex:1">Starts<input id="ev-start" type="time" value="${esc(start)}"></label>
-        <label for="ev-stop" style="flex:1">Ends (optional)<input id="ev-stop" type="time" value="${esc(stop)}"></label></div>
+      <div class="rfrow"><label for="ev-start" style="flex:1">Starts${timeSel('ev-start',start,'Pick a time')}</label>
+        <label for="ev-stop" style="flex:1">Ends (optional)${timeSel('ev-stop',stop,'No end time')}</label></div>
       <label for="ev-detail">Details guests see<textarea id="ev-detail" rows="2" placeholder="e.g. Classic rock · no cover">${esc(d.detail||'')}</textarea></label>
       <label for="ev-note">Staff note (Catch HQ only, never shown to guests)<textarea id="ev-note" rows="2" placeholder="e.g. Set up stage by 5 PM · two-drink tab for the band">${esc(d.staffNote||'')}</textarea></label>
       <label for="ev-img">Artwork (optional)<input id="ev-img" inputmode="url" value="${esc(d.imgRef||d.img||'')}" placeholder="https://… link, upload below, or leave empty for the logo"></label>
@@ -4603,8 +4608,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <label for="tm-until" style="flex:1">Until<input id="tm-until" type="date" value="${esc(d.until||repEndDefault(d.date))}"></label></div>
         <div class="note">Repeating items are added as separate days (up to 100), so you can still change or cancel one day on its own. Days that already have an item of the same type are skipped.</div>`
        :(cur.seriesId?`<label class="chk" for="tm-series"><input type="checkbox" id="tm-series"${d.series?' checked':''}> Also apply these changes to every later day in this series (${tmList().filter(x=>x.seriesId===cur.seriesId&&x.date>=cur.date).length} days${cur.seriesRule?', '+esc(cur.seriesRule):''})</label>`:'')}
-      <div class="rfrow"><label for="tm-start" style="flex:1">Starts<input id="tm-start" type="time" value="${esc(start)}"></label>
-        <label for="tm-stop" style="flex:1">Ends (optional)<input id="tm-stop" type="time" value="${esc(stop)}"></label></div>
+      <div class="rfrow"><label for="tm-start" style="flex:1">Starts${timeSel('tm-start',start,'Pick a time')}</label>
+        <label for="tm-stop" style="flex:1">Ends (optional)${timeSel('tm-stop',stop,'No end time')}</label></div>
       <label for="tm-detail">Details the team sees<textarea id="tm-detail" rows="2" placeholder="e.g. Dining room · new menu tasting · wear your uniform">${esc(d.detail||'')}</textarea></label>
       <label for="tm-img">Artwork or flyer link (optional)<input id="tm-img" inputmode="url" value="${esc(d.img||'')}" placeholder="https://… or leave empty for the logo"></label>
       ${S.tmMsg?`<div class="note" role="status" style="color:var(--warn)">${esc(S.tmMsg)}</div>`:''}
