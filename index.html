@@ -4293,7 +4293,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Untagged events follow the old rules: staff, catering, private groups and wine club RSVPs stay internal.
   const guestDefault=e=>{ const k=String(e.id||'').split('-')[0]; return (['staff','catering','roses','cihwc'].includes(k)||['Staff','Catering','Private group','Wine Club RSVPs'].includes(e.category||'')||e.public===false||e.public==='false')?'internal':'both'; };
   const guestMode=e=>e.guestApp==='internal'||e.guestApp==='both'?e.guestApp:guestDefault(e);
-  const guestTag=e=>{ if(!S.full) return ''; const m=guestMode(e), busy=S.gaBusy===e.id;
+  const guestTag=e=>{ if(!(S.full||can('act_event_app'))) return ''; const m=guestMode(e), busy=S.gaBusy===e.id;
     return `<div class="gatag" role="group" aria-label="Where ${esc(e.name)} shows"><span class="gak">Shows in</span><span class="seg gaseg">${[['internal','Internal only'],['both','Internal + guest app']].map(([k,l])=>`<button type="button" class="${m===k?'on':''}" aria-pressed="${m===k}" data-ga="${k}" data-ga-id="${esc(e.id)}" ${busy?'disabled':''}>${l}</button>`).join('')}</span>${e.guestApp?'':'<span class="feeonly">default</span>'}</div>`; };
   const byDate=list=>{const m=new Map(); list.forEach(e=>{if(!m.has(e.date))m.set(e.date,[]); m.get(e.date).push(e);}); return [...m.entries()];};
   const upcoming=()=>{const t=new Date(); t.setHours(0,0,0,0); return S.events.filter(e=>new Date(e.date+'T23:59:00')>=t).sort((a,b)=>(a.date+(a.sort||'')).localeCompare(b.date+(b.sort||'')));};
@@ -4625,12 +4625,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const TABNAMES={msgs:'Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
   // Roles & access (Rick, Dec 12 2026): extra parts of the app granted to a role in Settings → Security.
-  const ACC_TABS=['glance','drawers','tipouts','discounts','promos','events','reservations','clockins','inventory','team','sched','costs'];
+  const ACC_TABS=['glance','drawers','tipouts','discounts','promos','events','reservations','clockins','inventory','team','club','sched','costs'];
   const gr=el=>!!(S.isOwner||(S.acc&&S.acc.grants&&S.acc.grants[el]));
   const grW=el=>!!(S.isOwner||(S.acc&&S.acc.grants&&S.acc.grants[el]==='write'));
   // Actions (Rick, Dec 12 2026): GMs keep the schedule actions they already had; other roles get them from Security.
-  const GM_ACTS=['act_sched_edit','act_sched_publish','act_timeoff','act_trades','act_avail','act_sched_labor','act_punches'];
-  const can=act=>!!(S.isOwner||(S.role==='gm'&&!S.limited&&GM_ACTS.includes(act))||(S.acc&&S.acc.grants&&S.acc.grants[act]==='write'));
+  const can=act=>{ if(S.isOwner) return true; const b=ACC_BASE[S.role]; if(b&&typeof b==='object'&&b[act]) return true; return !!(S.acc&&S.acc.grants&&S.acc.grants[act]==='write'); };
   const limitedTabs=()=>{ const extra=ACC_TABS.filter(k=>k!=='costs'&&k!=='sched'&&S.acc&&S.acc.grants&&S.acc.grants[k]);
     if(canSched()) extra.push('sched');
     if(S.acc&&S.acc.builtin===false) return [...new Set([...extra,'msgs','book'])];
@@ -4732,6 +4731,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['team','My Schedule','Sidebar',false,'The posted team schedule'],
     ['sched','Build Schedule','Sidebar',false,'See the Build Schedule tab (what they can do there is set under Scheduling actions)'],
     ['costs','Owners (Costs)','Sidebar',true,'Food and bar cost, invoices, owner reports'],
+    ['club',"Captain's Club",'Sidebar',false,"Look up Captain's Club guests and rewards"],
     ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers'],
     ['vendors','Vendors','Settings',true,'Vendor list, profiles and invoices'],
     ['prices','Price Changes','Settings',false,'Vendor price changes'],
@@ -4745,13 +4745,21 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_avail','Edit staff availability','Scheduling actions',true,'Change when each person can work'],
     ['act_sched_email','Email staff their schedule','Scheduling actions',true,'Send the weekly schedule email to the team'],
     ['act_sched_labor','See labor cost','Scheduling actions',true,'Labor $ and labor % while building (wages stay hidden)'],
-    ['act_punches','See time punches','Scheduling actions',true,'Clock-in and clock-out times on the schedule']];
+    ['act_punches','See time punches','Scheduling actions',true,'Clock-in and clock-out times on the schedule'],
+    ['act_change_emails','Turn shift-change emails on or off','Scheduling actions',true,'The automatic email employees get when a published shift changes'],
+    ['act_callouts','See and acknowledge call-outs','Other actions',true,'View call-outs and mark them "Got it"'],
+    ['act_msg_delete',"Remove anyone's messages",'Other actions',true,'Delete messages in shared channels (everyone can remove their own)'],
+    ['act_verify_card','Verify staff cards','Other actions',true,'Scan a staff card to check it is active'],
+    ['act_handbook','Post a new handbook version','Other actions',true,'Upload the handbook and see who has signed'],
+    ['act_club_redeem',"Redeem Captain's Club rewards",'Other actions',true,'Check and redeem guest reward codes'],
+    ['act_event_app','Choose which events show in the guest app','Other actions',true,'Internal only, or also in the guest app'],
+    ['act_menu_prices','Change menu and upgrade prices','Other actions',true,'Price changes sent to Toast from the app (owners review and publish)']];
   const isAct=k=>k.startsWith('act_');
   const ACC_BASE={owner:'all',demo:'demo',
-    gm:{act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'write',tipouts:'write',discounts:'read',promos:'write',events:'write',reservations:'read',clockins:'read',inventory:'write',team:'read',vendors:'write',prices:'read'},
+    gm:{club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'write',tipouts:'write',discounts:'read',promos:'write',events:'write',reservations:'read',clockins:'read',inventory:'write',team:'read',vendors:'write',prices:'read'},
     inventory:{inventory:'write',team:'read'},
-    employee:{events:'read',reservations:'read',team:'read'},
-    instore:{events:'read',reservations:'read',team:'read'}};
+    employee:{events:'read',reservations:'read',team:'read',club:'read',act_club_redeem:'write'},
+    instore:{events:'read',reservations:'read',team:'read',club:'read',act_club_redeem:'write'}};
   const LVL={read:'Read only',write:'Read & write'};
   function secLoad(){ if(S.sec&&S.sec.loading) return; S.sec={...(S.sec||{}),loading:true};
     window.__sb.rpc('owner_roles').then(({data,error})=>{ S.sec={...S.sec,loading:false,roles:data||[],err:error?"Couldn't load roles.":null}; if(lsGet('hq.settab','app')==='security') render(); }); }
@@ -4842,7 +4850,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const msgs=(S.msg.msgs||[]).filter(m=>m.channel_id===chan);
     const bub=m=>{ const mine=m.author&&m.author===me; const gone=!!m.deleted_at;
       return `<div class="msgb${mine?' mine':''}${m.kind!=='text'?' special':''}"><div class="msgmeta">${mine?'You':esc(m.author_name||'')} · ${esc(msgTime(m.created_at))}${!gone?` <button type="button" class="msgmore" data-msgmore="${esc(m.id)}" aria-label="Message options">⋯</button>`:''}</div><div class="msgtext${gone?' gone':''}">${gone?'Message removed':esc(m.body).replace(/\n/g,'<br>')}</div>${msgExtra(m)}
-        ${S.msg.more===m.id?`<div class="msgacts">${mine||(S.full&&c.kind!=='dm')?`<button type="button" class="mini" data-msgdel="${esc(m.id)}">Remove</button>`:''}${!mine?`<button type="button" class="mini" data-msgrep="${esc(m.id)}">Report</button>`:''}${!mine&&m.author?`<button type="button" class="mini" data-msgblock="${esc(m.author)}">Block ${esc((m.author_name||'').split(' ')[0])}</button>`:''}<button type="button" class="mini" data-msgmore="">Close</button></div>`:''}</div>`; };
+        ${S.msg.more===m.id?`<div class="msgacts">${mine||(can('act_msg_delete')&&c.kind!=='dm')?`<button type="button" class="mini" data-msgdel="${esc(m.id)}">Remove</button>`:''}${!mine?`<button type="button" class="mini" data-msgrep="${esc(m.id)}">Report</button>`:''}${!mine&&m.author?`<button type="button" class="mini" data-msgblock="${esc(m.author)}">Block ${esc((m.author_name||'').split(' ')[0])}</button>`:''}<button type="button" class="mini" data-msgmore="">Close</button></div>`:''}</div>`; };
     return `<div><h1>Messages</h1></div>${c.kind==='dm'?'':msgTabs(chan)}<div class="msghead">${c.kind==='dm'?`<a class="mini" href="#msgs/dms" aria-label="Back to direct messages">‹ DMs</a> <b>${esc(c.name)}</b>`:`<div class="bagbtns msgacts">${(S.role==='employee'&&!window.__isInStore())||S.full?msgActionBtns():''}</div>`}<span class="msgspacer"></span><button type="button" class="mini" data-msgmute="${c.muted?0:1}">${c.muted?'Unmute':'Mute'}</button>${c.kind==='dm'&&c.other_id?`<button type="button" class="mini" data-msgblock="${esc(c.other_id)}" data-unblock="${blocked?1:0}">${blocked?'Unblock':'Block'}</button>`:''}</div>
       ${c.kind==='dm'?'':msgActionPanel()}${c.kind==='dm'&&!c.other_id&&/:g:/.test(chan)?`<div class="note">${esc(c.name)} hasn't set up their login yet. Your messages will be waiting when they do.</div>`:''}<section class="card msgthread"><div id="msglist" class="msglist">${S.msg.loading===chan&&!msgs.length?'<div class="note">Loading…</div>':msgs.map(bub).join('')||'<div class="note">No messages yet. Say hello!</div>'}</div>
       ${blocked?'<div class="note">You blocked this person. Unblock to message them.</div>':canPost?`<form class="msgcompose" data-msgsend="${esc(chan)}"><textarea name="b" rows="2" maxlength="2000" placeholder="Write a message…" aria-label="Message" required></textarea><button type="submit" class="btn">Send</button></form>`:`<div class="note">${window.__isInStore()?'The In Store login can read messages but not post. Use your own login to reply.':'Only managers post announcements.'}</div>`}</section>`; }
@@ -4868,7 +4876,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   S.hb=S.hb||{loaded:false};
   const HB_STATEMENT="I acknowledge receipt of the Fishermen's Catch Employee Handbook, including the Handbook Receipt and the Safety Pledge. I understand the Standards of Conduct and the rules, regulations and policies I am expected to follow, and I agree to abide by them. I understand the handbook is a general guide, is not an employment contract or a guarantee of continued employment, and that the Company may change its provisions at any time. I agree that my typed name and signature below are my electronic signature.";
   async function hbLoad(){ S.hb.loading=true; try{ const { data } = await window.__sb.rpc('handbook_current'); S.hb.cur=data||null; try{ if(S.role==='employee'&&!S.mimic){ const np=await window.__sb.rpc('emp_get_notify_prefs'); S.hb.np=np.data||null; } else S.hb.np=null; }catch(_){ S.hb.np=null; }
-      if(S.isOwner){ const st=await window.__sb.rpc('handbook_status'); S.hb.status=st.data||[]; } }catch(e){ S.hb.err=true; }
+      if(can('act_handbook')){ const st=await window.__sb.rpc('handbook_status'); S.hb.status=st.data||[]; } }catch(e){ S.hb.err=true; }
     S.hb.loading=false; S.hb.loaded=true; hbBadge(); if(S.panel==='book') render(); }
   function hbBadge(){ const a=document.querySelector('nav.tabs a[data-p="book"]'); if(a) a.classList.toggle('needsign', !!(S.hb.cur&&!S.hb.cur.signed)&&!window.__isInStore()); }
   async function hbOpen(){ const c=S.hb.cur; if(!c) return; try{ const { data, error } = /^https:\/\//.test(c.path)?{data:{signedUrl:c.path}}:await window.__sb.storage.from('handbook').createSignedUrl(c.path, 600); if(error) throw error;
@@ -4900,7 +4908,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <canvas class="hbpad" id="hbpad" width="600" height="200" aria-label="Signature box"></canvas>
         <div class="bagbtns"><button type="submit" class="btn">Sign</button></div></form>`;
     }
-    if(S.isOwner) body+=hbOwnerHtml();
+    if(can('act_handbook')) body+=hbOwnerHtml();
     setTimeout(hbPadInit,0);
     return head+body; }
   function hbOwnerHtml(){ const st=S.hb.status||[]; const n=st.filter(r=>r.signed_at).length;
@@ -4940,7 +4948,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const isDemo=()=>!!(window.__hqMe&&window.__hqMe.demo);
   window.__isInStore=()=>!!(window.__hqMe&&window.__hqMe.instore);
   async function tradesLoad(){ try{ const { data } = await window.__sb.rpc('trades_list'); S.trades={}; (data||[]).forEach(t=>S.trades[t.id]=t);
-      if(S.full||isDemo()){ const c=await window.__sb.rpc('callouts_recent'); S.callouts=c.data||[]; } }catch(e){} }
+      if(S.full||isDemo()||can('act_callouts')){ const c=await window.__sb.rpc('callouts_recent'); S.callouts=c.data||[]; } }catch(e){} }
   const fmtShift=x=>`${new Date(x.shift_date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, ${mt12(x.start_time)}–${mt12(x.end_time)}`;
   msgActionBtns=()=>`<button type="button" class="btn ghost" data-msgact="callout">Call out</button><button type="button" class="btn ghost" data-msgact="trade">Offer a shift</button>`;
   msgActionPanel=()=>{ let h='';
@@ -4953,7 +4961,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <label>${A==='callout'?'Reason (for example: sick)':'Note (optional)'}<input name="why" maxlength="300"${A==='callout'?' required':''}></label>
         ${A==='callout'?'<label class="hbchk"><input type="checkbox" name="cover" checked> Ask the team if someone can cover</label>':''}
         <div class="bagbtns"><button type="submit" class="btn"${sh&&sh.length?'':' disabled'}>${A==='callout'?'Send call-out':'Offer shift'}</button><button type="button" class="btn ghost" data-msgact="">Cancel</button></div></form>`; }
-    if(S.full||isDemo()||can('act_trades')){ const C=(S.full||isDemo())?(S.callouts||[]).filter(c=>!c.ack_at).slice(0,8):[], T=can('act_trades')||isDemo()?Object.values(S.trades||{}).filter(t=>t.status==='accepted'):[];
+    if(S.full||isDemo()||can('act_trades')||can('act_callouts')){ const C=(can('act_callouts')||isDemo())?(S.callouts||[]).filter(c=>!c.ack_at).slice(0,8):[], T=can('act_trades')||isDemo()?Object.values(S.trades||{}).filter(t=>t.status==='accepted'):[];
       if(C.length) h+=`<section class="card"><h2>Call-outs</h2><ul class="guests">${C.map(c=>`<li><div class="gtop"><b>${esc(c.name||'')}</b><span class="owedamt"><button type="button" class="mini" data-coack="${esc(c.id)}">Got it</button></span></div><div class="note">${esc(fmtShift(c))}${c.role?` · ${esc(c.role)}`:''}${c.reason?` · ${esc(c.reason)}`:''}</div></li>`).join('')}</ul></section>`;
       if(T.length) h+=`<section class="card"><h2>Trades waiting for approval</h2><ul class="guests">${T.map(t=>`<li><div class="gtop"><b>${esc(t.to_name||'')} ← ${esc(t.from_name||'')}</b></div><div class="note">${esc(fmtShift(t))}${t.role?` · ${esc(t.role)}`:''}</div><div class="bagbtns"><button type="button" class="mini" data-trdec="${esc(t.id)}" data-ok="1">Approve</button><button type="button" class="mini" data-trdec="${esc(t.id)}" data-ok="0">Deny</button></div></li>`).join('')}</ul><div class="note">Approving records the trade and tells both people. Then move the shift in Build Schedule.</div></section>`; }
     return h; };
@@ -5023,7 +5031,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.hasAttribute('data-wallet')){ t.disabled=true; try{ const { data, error } = await window.__sb.rpc('my_wallet_link'); if(error||!data) throw error; toNative({type:'openUrl',url:data}); }catch(x){ alert("Couldn't make the Wallet card right now. Try again in a minute."); } t.disabled=false; } });
   // A manager scanning a staff card QR lands here
   async function staffVerify(id){ let msg;
-    if(!S.full){ msg='Only managers can check staff cards.'; }
+    if(!(S.full||can('act_verify_card'))){ msg='Only managers can check staff cards.'; }
     else { try{ const { data, error } = await window.__sb.rpc('verify_staff_card',{p_card:id}); msg=error?"Couldn't check this card.":(data&&data.valid?`✓ ${data.name} is a current team member.`:'✗ This card is not active. The person is not on the current team.'); }catch(x){ msg="Couldn't check this card."; } }
     alert(msg); try{ history.replaceState(null,'','#'+(S.panel||'team')); }catch(x){} }
   // Notifications subscriber lists (Rick, Dec 12 2026): owners add/remove who gets each automatic email.
@@ -5196,10 +5204,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return `<div class="tblock"><div class="rfh">Toast menu</div>
       <label for="tm-item">Toast menu item<select id="tm-item" data-tmitem="1">${toastItemOptions(d,kind)}</select></label>
       ${cur&&cur.sizes? `<div class="note">${esc(cur.menu)} · ${esc(cur.group)} · priced by size in Toast${(()=>{const z=sizeFor(d,cur); return z?` · this recipe is the <b>${esc(z.name)}</b>, ${fmtp(z.price)}`:'';})()}</div>
-        ${S.full? `<div class="rfh">Size prices (owners and GMs)</div>${cur.sizes.map((z,k)=>`<label class="pfield" for="tm-sz-${k}" style="font-size:.9rem">${esc(z.name)} $<input id="tm-sz-${k}" class="tm-sz" data-k="${k}" inputmode="decimal" value="${z.price??''}"></label>`).join('')}<div class="note">A new price goes into Toast and Rick and Dave get an email to review and publish it.</div>`
+        ${can('act_menu_prices')? `<div class="rfh">Size prices</div>${cur.sizes.map((z,k)=>`<label class="pfield" for="tm-sz-${k}" style="font-size:.9rem">${esc(z.name)} $<input id="tm-sz-${k}" class="tm-sz" data-k="${k}" inputmode="decimal" value="${z.price??''}"></label>`).join('')}<div class="note">A new price goes into Toast and Rick and Dave get an email to review and publish it.</div>`
           : `<div class="note">${tsizesText(cur)}</div>`}`
       : cur? `<div class="note">${esc(cur.menu)} · ${esc(cur.group)}${cur.price!=null&&cur.price!==''?` · menu price <b>${fmtp(cur.price)}</b>`:' · price set by options in Toast'}</div>
-        ${S.full?`<label for="tm-price">Change menu price (owners and GMs)<input id="tm-price" inputmode="decimal" value="${cur.price??''}" placeholder="${cur.price??''}"></label><div class="note">A new price goes into Toast and Rick and Dave get an email to review and publish it.</div>`:''}`
+        ${can('act_menu_prices')?`<label for="tm-price">Change menu price<input id="tm-price" inputmode="decimal" value="${cur.price??''}" placeholder="${cur.price??''}"></label><div class="note">A new price goes into Toast and Rick and Dave get an email to review and publish it.</div>`:''}`
       : `<div class="note">${isNew?'Saving adds this to Toast for Rick or Dave to review and publish.':'Not found on the Toast menu. Pick the Toast item above, or fill this in to add it to Toast.'}</div>
         <div class="rfrow"><label for="tm-np" style="flex:1">Menu price<input id="tm-np" inputmode="decimal" value="${esc(d.newPrice??'')}" placeholder="e.g. 14"></label><label for="tm-group" style="flex:2">Toast group<select id="tm-group">${toastGroupOptions(kind,d.newGroup||'')}</select></label></div>
         <label for="tm-desc">Description for the menu (optional)<input id="tm-desc" value="${esc(d.newDesc||'')}" placeholder="What guests see in Toast online ordering"></label>`}
@@ -5208,9 +5216,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(it) o.toastId=it.value; if(g('tm-price')) o.priceTo=g('tm-price').value.trim(); if(g('tm-np')) o.newPrice=g('tm-np').value.trim(); if(g('tm-group')) o.newGroup=g('tm-group').value; if(g('tm-desc')) o.newDesc=g('tm-desc').value.trim(); const sz=[...f.querySelectorAll('.tm-sz')]; if(sz.length) o.sizes=sz.map(e=>({k:+e.dataset.k,v:e.value.trim()})); return o; }
   async function sendMenuReq(kind,id,doc,t,origName){ const me=window.__hqMe||{}; const who=me.name||me.email||''; const now=new Date().toISOString(); const db=window.__db; const cur=toastFor({...doc,toastId:t.toastId},kind);
     const lines=kind==='bar'? (doc.pours||[]).filter(x=>x.p).map(x=>`${prodName(x.p)} ${x.oz} oz${x.base?' (liquor choice swaps this)':''}`) : (doc.lines||[]).map(l=>`${l.qty??'?'} ${l.unit||''} ${l.n||''}`.trim());
-    if(cur && cur.sizes && S.full && t.sizes){ for(const x of t.sizes){ const z=cur.sizes[x.k]; if(!z||x.v===''||isNaN(+x.v)||+x.v===+z.price) continue;
+    if(cur && cur.sizes && can('act_menu_prices') && t.sizes){ for(const x of t.sizes){ const z=cur.sizes[x.k]; if(!z||x.v===''||isNaN(+x.v)||+x.v===+z.price) continue;
         await db.collection('invmenureq').doc('size-'+cur.id+'-'+x.k+'-'+Date.now().toString(36)).set({type:'sizeprice',kind,rid:id,name:cur.name,size:z.name,sizeOptionId:z.id||'',toastId:cur.id,menu:cur.menu,group:cur.group,groupId:cur.groupId,from:z.price??null,to:+x.v,requestedBy:who,requestedAt:now,status:'pending'}); } }
-    if(cur && S.full && t.priceTo!=null && t.priceTo!=='' && +t.priceTo!==+cur.price && !isNaN(+t.priceTo)){
+    if(cur && can('act_menu_prices') && t.priceTo!=null && t.priceTo!=='' && +t.priceTo!==+cur.price && !isNaN(+t.priceTo)){
       await db.collection('invmenureq').doc('price-'+cur.id+'-'+Date.now().toString(36)).set({type:'price',kind,rid:id,name:cur.name,toastId:cur.id,menu:cur.menu,group:cur.group,groupId:cur.groupId,from:cur.price??null,to:+t.priceTo,requestedBy:who,requestedAt:now,status:'pending'}); }
     if(cur && origName && tnorm(origName)!==tnorm(doc.name) && tnorm(origName)===tnorm(cur.name)){
       await db.collection('invmenureq').doc('rename-'+cur.id+'-'+Date.now().toString(36)).set({type:'rename',kind,rid:id,name:doc.name,from:cur.name,to:doc.name,toastId:cur.id,menu:cur.menu,group:cur.group,groupId:cur.groupId,price:cur.price??null,recipe:lines,requestedBy:who,requestedAt:now,status:'pending'}); }
@@ -5329,7 +5337,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const all=S.menureqs.slice().sort((a,b)=>String(b.requestedAt).localeCompare(String(a.requestedAt)));
     const open=all.filter(q=>q.status!=='published'&&q.status!=='dismissed');
     const stat=q=> q.status==='pending'?['Waiting for Claude to put it in Toast','var(--warn)'] : q.status==='in-toast'?['In Toast, ready for an owner to review and publish','var(--warn)'] : q.status==='published'?['Published','var(--ok,#2e7d32)'] : q.status==='failed'?['Couldn\'t do it'+(q.message?': '+q.message:''),'var(--bad,#c62828)'] : q.status==='dismissed'?['Dismissed','var(--muted,#888)'] : q.status==='needs-owner'?['Waiting on an owner: '+(q.message||'finish this one in Toast'),'var(--warn)'] : [q.status||'?',''];
-    const rbOf=id=>S.menureqs.find(x=>x.id===id); const canRb=q=>S.full&&(q.status==='in-toast'||q.status==='published')&&!q.rolledBack&&!/^undo/.test(q.type);
+    const rbOf=id=>S.menureqs.find(x=>x.id===id); const canRb=q=>can('act_menu_prices')&&(q.status==='in-toast'||q.status==='published')&&!q.rolledBack&&!/^undo/.test(q.type);
     const rbUI=q=>{ if(q.rolledBack){ const r=rbOf(q.rolledBack); return `<div class="note">Rolled back${r?' by '+esc(r.requestedBy||'?')+' · '+esc(mqWhen(r.requestedAt)):''}</div>`; } if(!canRb(q)) return ''; if(L.confirm===q.id) return `<div class="note"><b>Send a rollback to Toast?</b> ${q.type==='new'||q.type==='modnew'?'Claude will ask an owner to remove it in Toast (Claude never deletes from Toast).':'Claude will put back '+esc(q.type==='rename'?'the name "'+(q.from||'')+'"':fmtp(q.from))+'.'} You still publish in Toast.</div><div class="bagbtns"><button type="button" class="mini" data-mqrbyes="${esc(q.id)}">Yes, roll it back</button><button type="button" class="mini" data-mqrbno>Cancel</button></div>`; return `<div class="bagbtns"><button type="button" class="mini" data-mqrb="${esc(q.id)}">Roll back</button></div>`; };
     const row=(q,btns)=>{ const [t,c]=stat(q); return `<li class="recrow" style="cursor:default"><b>${mqLabel(q)}${q.type==='rename'?'':': '+esc(q.name||'')}</b> <span class="note">${mqWhat(q)}</span><div class="note">Asked by ${esc(q.requestedBy||'?')} · ${esc(mqWhen(q.requestedAt))}</div><div class="note"><span style="color:${c}">${esc(t)}</span>${q.doneAt?' · in Toast '+esc(mqWhen(q.doneAt)):''}${q.clearedAt?' · '+(q.status==='dismissed'?'dismissed':'marked published')+' '+esc(mqWhen(q.clearedAt))+(q.clearedBy?' by '+esc(q.clearedBy):''):''}</div>${q.rollbackOf&&rbOf(q.rollbackOf)?`<div class="note">Undoes the change from ${esc(mqWhen(rbOf(q.rollbackOf).requestedAt))} by ${esc(rbOf(q.rollbackOf).requestedBy||'?')}</div>`:''}${btns&&S.isOwner&&(q.status==='in-toast'||q.status==='failed'||q.status==='needs-owner')?`<div class="bagbtns"><button type="button" class="mini" data-mqdone="${esc(q.id)}">${q.status==='failed'?'Dismiss':q.status==='needs-owner'?'Done in Toast, clear it':'Published, clear it'}</button></div>`:''}${rbUI(q)}</li>`; };
     const tab=(v,t)=>`<button type="button" role="tab" class="${L.tab===v?'on':''}" aria-selected="${L.tab===v}" data-mqtab="${v}">${t}</button>`;
@@ -5454,7 +5462,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="rfh">Upgrades</div><div class="note">Toast name(s) → the product that replaces the house ${esc(x.spirit.toLowerCase())}. <b>Upgrade +$</b> is the cocktail upcharge (${esc((tgroup(x.spirit,'upgrade')||{}).name||'no upgrade group in Toast')}); <b>On its own $</b> is the price ordered by itself (${esc((tgroup(x.spirit,'choice')||{}).name||'no choice group in Toast')}).</div>
       <div class="rmlist">${(x.upgrades||[]).map((u,j)=>{ const ou=topt(x.spirit,'upgrade',u.names), oc=topt(x.spirit,'choice',u.names); const gu=tgroup(x.spirit,'upgrade'), gc=tgroup(x.spirit,'choice');
         const pv=(v,o)=> v!==undefined? v : (o&&o.price!=null? o.price : '');
-        const pin=(cls,v,o,g,lbl)=> !g? `<span class="note">–</span>` : S.full? `<label class="pfield">${lbl}<input class="${cls}" inputmode="decimal" value="${esc(pv(v,o))}" placeholder="${o?'':'not in Toast'}"></label>` : `<span class="note">${lbl} ${o&&o.price!=null?fmtp(o.price):'–'}</span>`;
+        const pin=(cls,v,o,g,lbl)=> !g? `<span class="note">–</span>` : can('act_menu_prices')? `<label class="pfield">${lbl}<input class="${cls}" inputmode="decimal" value="${esc(pv(v,o))}" placeholder="${o?'':'not in Toast'}"></label>` : `<span class="note">${lbl} ${o&&o.price!=null?fmtp(o.price):'–'}</span>`;
         const missing=[!ou&&gu&&u.up?gu.name:null,!oc&&gc&&u.ch?gc.name:null].filter(Boolean);
         return `<div class="rmrow" data-uprow="${i}-${j}"><div class="rmtop"><input class="up-name" value="${esc((u.names||[]).join(', '))}" placeholder="Name in Toast" aria-label="Upgrade name(s) in Toast"><button type="button" class="mini" data-updel="${i}-${j}" aria-label="Remove ${esc((u.names||[])[0]||'upgrade')}">✕</button></div>
           ${ppick('bar',u.p,'up-p','Product for '+((u.names||[])[0]||'upgrade'))}${u.p?'':'<div class="note" style="color:var(--warn)">Pick the product (add it to the bar list if it\'s missing)</div>'}
@@ -6323,7 +6331,7 @@ Dave and Rick</div></details></div>
     // Schedule emails (Rick, Dec 10 2026): owners email each scheduled person their own published shifts for the week. Preview goes only to the owner.
     if(a==='mail'){ const wk=B.week, lbl=`${sbDayName(wk)} – ${sbDayName(sbAdd(wk,6))}`;
       let auto=false; try{ const { data:ns } = await window.__sb.from('notify_settings').select('change_emails').eq('id',1).maybeSingle(); auto=!!(ns&&ns.change_emails); }catch(_){}
-      const mode=await hqConfirm({title:'Email staff their schedule',body:`<p>Week of <b>${esc(lbl)}</b>. Only <b>published</b> shifts are included, and each person sees only their own.</p><label style="display:block;margin-top:8px">What to do<select data-hqval="1" style="display:block;width:100%;margin-top:4px;min-height:36px"><option value="preview">Send me a preview only</option><option value="send">Email everyone their schedule</option><option value="auto">${auto?'Turn OFF':'Turn ON'} automatic shift-change emails</option></select></label><p class="note" style="margin-top:10px">Automatic shift-change emails are <b>${auto?'ON':'OFF'}</b>. When on, anyone whose <b>published</b> shift is added, moved or removed gets a short email within about 20 minutes (checked every 15 min, 6 AM–10 PM).</p>`,ok:'Continue'});
+      const mode=await hqConfirm({title:'Email staff their schedule',body:`<p>Week of <b>${esc(lbl)}</b>. Only <b>published</b> shifts are included, and each person sees only their own.</p><label style="display:block;margin-top:8px">What to do<select data-hqval="1" style="display:block;width:100%;margin-top:4px;min-height:36px"><option value="preview">Send me a preview only</option><option value="send">Email everyone their schedule</option>${can('act_change_emails')?`<option value="auto">${auto?'Turn OFF':'Turn ON'} automatic shift-change emails</option>`:''}</select></label><p class="note" style="margin-top:10px">Automatic shift-change emails are <b>${auto?'ON':'OFF'}</b>. When on, anyone whose <b>published</b> shift is added, moved or removed gets a short email within about 20 minutes (checked every 15 min, 6 AM–10 PM).</p>`,ok:'Continue'});
       if(!mode) return;
       if(mode==='auto'){ if(!auto&&!(await hqConfirm({title:'Turn on shift-change emails?',body:'<p>From now on, when a published shift changes in 7shifts, that employee gets an email. Note: 7shifts may also notify them.</p>',ok:'Turn on'}))) return;
         const { error } = await window.__sb.rpc('owner_set_change_emails',{p_on:!auto}); B.msg=error?"Couldn't change the setting.":`Automatic shift-change emails are now ${auto?'OFF':'ON'}.`; render(); return; }
@@ -6734,7 +6742,7 @@ Dave and Rick</div></details></div>
     if(e.target.closest('[data-spadd]')){ const n=(prompt('Name of the spirit type (e.g. Cognac & Brandy)')||'').trim(); if(!n) return; S.rec.mods=readMods(); S.rec.mods.spirits.push({spirit:n,house:'',houseNames:['House '+n],upgrades:[]}); render(); return; }
     if(e.target.closest('[data-rmcancel]')){ S.rec.mods=null; render(); return; }
     if(e.target.closest('[data-rmsave]')){ if(!S.rec.mods){ return; } const c=readMods(); const me=window.__hqMe||{}; const who=me.name||me.email||''; const now=new Date().toISOString(); const reqs=[];
-      if(S.full) c.spirits.forEach(x=>(x.upgrades||[]).forEach(u=>{ if(!(u.names||[]).length) return; [['upgrade','up'],['choice','ch']].forEach(([k,f])=>{ const g=tgroup(x.spirit,k); const v=u[f]; if(!g||v===undefined||v==='') return; if(isNaN(+v)) return; const o=topt(x.spirit,k,u.names);
+      if(can('act_menu_prices')) c.spirits.forEach(x=>(x.upgrades||[]).forEach(u=>{ if(!(u.names||[]).length) return; [['upgrade','up'],['choice','ch']].forEach(([k,f])=>{ const g=tgroup(x.spirit,k); const v=u[f]; if(!g||v===undefined||v==='') return; if(isNaN(+v)) return; const o=topt(x.spirit,k,u.names);
         if(o){ if(o.price==null||+v!==+o.price) reqs.push({type:'modprice',kind:'bar',spirit:x.spirit,name:o.name,groupId:g.id,group:g.name,optionId:o.id,itemId:o.itemId,from:o.price??null,to:+v,usedBy:(g.items||[]).slice(0,12)}); }
         else reqs.push({type:'modnew',kind:'bar',spirit:x.spirit,name:u.names[0],groupId:g.id,group:g.name,price:+v,bottle:prodName(u.p),usedBy:(g.items||[]).slice(0,12)}); }); }));
       c.spirits.forEach(x=>x.upgrades=(x.upgrades||[]).filter(u=>(u.names||[]).length).map(u=>({names:u.names,p:u.p}))); c.extras=c.extras.filter(m=>m.name);
