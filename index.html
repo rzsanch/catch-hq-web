@@ -3690,7 +3690,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const bagId=(date,server)=>`${date}--${slug(server)}`;
   const owedOf=b=>b&&b.actual!=null&&b.expected!=null? Math.max(0,+(b.expected-b.actual).toFixed(2)) : 0;
   const mondayOf=iso=>{const d=new Date(iso+'T12:00'); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d.toISOString().slice(0,10);};
-  function tipSwitch(){ return `<div class="seg" role="tablist"><button type="button" role="tab" aria-selected="${S.tipView==='day'}" class="${S.tipView==='day'?'on':''}" data-tipview="day">Day</button><button type="button" role="tab" aria-selected="${S.tipView==='week'}" class="${S.tipView==='week'?'on':''}" data-tipview="week">Week (Mon–Sun)</button><button type="button" role="tab" aria-selected="${S.tipView==='owed'}" class="${S.tipView==='owed'?'on':''}" data-tipview="owed">Tips Owed${(()=>{const cw=mondayOf(new Date().toLocaleDateString('en-CA')); const t=S.bags.filter(b=>!b.paid&&owedOf(b)>0&&!/^Julio\b/i.test(b.server||'')&&mondayOf(b.date)===cw).reduce((a,b)=>a+owedOf(b),0); return t?` <span class="badge">${money(t,0)}</span>`:'';})()}</button>${S.isOwner?`<button type="button" role="tab" aria-selected="${S.tipView==='audit'}" class="${S.tipView==='audit'?'on':''}" data-tipview="audit">Tip Audit</button><button type="button" role="tab" aria-selected="${S.tipView==='boh'}" class="${S.tipView==='boh'?'on':''}" data-tipview="boh">Kitchen Pool</button>`:''}</div>`; }
+  function tipSwitch(){ return `<div class="seg" role="tablist"><button type="button" role="tab" aria-selected="${S.tipView==='day'}" class="${S.tipView==='day'?'on':''}" data-tipview="day">Day</button><button type="button" role="tab" aria-selected="${S.tipView==='week'}" class="${S.tipView==='week'?'on':''}" data-tipview="week">Week (Mon–Sun)</button><button type="button" role="tab" aria-selected="${S.tipView==='owed'}" class="${S.tipView==='owed'?'on':''}" data-tipview="owed">Tips Owed${(()=>{const cw=mondayOf(new Date().toLocaleDateString('en-CA')); const t=S.bags.filter(b=>!b.paid&&owedOf(b)>0&&!/^Julio\b/i.test(b.server||'')&&mondayOf(b.date)===cw).reduce((a,b)=>a+owedOf(b),0); return t?` <span class="badge">${money(t,0)}</span>`:'';})()}</button>${can('act_tip_audit')?`<button type="button" role="tab" aria-selected="${S.tipView==='audit'}" class="${S.tipView==='audit'?'on':''}" data-tipview="audit">Tip Audit</button>`:''}${can('act_boh_pool')?`<button type="button" role="tab" aria-selected="${S.tipView==='boh'}" class="${S.tipView==='boh'?'on':''}" data-tipview="boh">Kitchen Pool</button>`:''}</div>`; }
   // ---- Costs (Rick, Nov 24 2026): Food Cost.xlsx moved into the app. Owners only (owner* collections). ----
   const FOODCATS=['Seafood','Poultry','Meat','Dairy','Produce','Frozen (fries, breads, desserts)','Canned & dry'];
   const NONFOOD=['Paper & disposables','Chemicals & cleaning','Supplies & equipment','Beverage (NA)'];
@@ -4633,6 +4633,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const limitedTabs=()=>{ const extra=ACC_TABS.filter(k=>k!=='costs'&&k!=='sched'&&S.acc&&S.acc.grants&&S.acc.grants[k]);
     if(canSched()) extra.push('sched');
     if(S.acc&&S.acc.grants&&Object.keys(S.acc.grants).some(k=>k.startsWith('act_inv_'))) extra.push('inventory');
+    if(S.acc&&S.acc.grants&&['act_tip_bags','act_tips_paid','act_tip_audit','act_boh_pool'].some(k=>S.acc.grants[k])) extra.push('tipouts');
+    if(S.acc&&S.acc.grants&&S.acc.grants.act_drawer_count) extra.push('drawers');
     if(S.acc&&S.acc.builtin===false) return [...new Set([...extra,'msgs','book'])];
     return [...new Set([...baseLimitedTabs(),...extra])]; };
   const baseLimitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.instore?['team','msgs','book','events','reservations','club']:window.__hqMe&&window.__hqMe.demo?['team','me','msgs','book','events','reservations']:['team','me','msgs','book','events','reservations','club']):['inventory','team','msgs','book']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
@@ -4721,8 +4723,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // ===== Security → Roles & access (Rick, Dec 12 2026) =====
   const ACC_EL=[
     ['glance','At a glance','Sidebar',false,'Sales, labor and yesterday at a glance'],
-    ['drawers','Drawers','Sidebar',true,'Enter drawer counts and cash bags'],
-    ['tipouts','Tip-outs','Sidebar',true,'Tip-outs and tip bags'],
+    ['drawers','Drawers','Sidebar',false,'See drawer deposits and counts (entering counts is under Tips & drawers actions)'],
+    ['tipouts','Tip-outs','Sidebar',false,'See tip-outs, the week view and tips owed (what they can change is under Tips & drawers actions)'],
     ['discounts','Discounts','Sidebar',false,'Discounts issued in Toast'],
     ['promos','Specials','Sidebar',true,'Weekly specials and promos'],
     ['events','Events','Sidebar',true,'Events calendar, guest lists and check-ins'],
@@ -4753,6 +4755,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_inv_delete','Delete a count','Inventory actions',true,'Permanently remove a count, including a finished one'],
     ['act_inv_recipes','Edit drink and food recipes','Inventory actions',true,'Add, change or remove recipes and liquor choices'],
     ['act_inv_products','Add and edit products','Inventory actions',true,'Add new products, rename, move, set pars or remove products'],
+    ['act_drawer_count','Enter drawer counts','Tips & drawers actions',true,'Mark a drawer OK or type the amount counted'],
+    ['act_tip_bags','Record tip bag counts','Tips & drawers actions',true,'Mark a kitchen tip bag OK or type what was in it'],
+    ['act_tips_paid','Mark tips paid','Tips & drawers actions',true,'Clear tips owed once the person is paid'],
+    ['act_tip_audit','Tip Audit','Tips & drawers actions',true,"Owners' daily check of each server's kitchen bag (see and update)"],
+    ['act_boh_pool','Kitchen tip pool','Tips & drawers actions',true,'Enter the weekly kitchen tips and split them by hours and tier'],
     ['act_callouts','See and acknowledge call-outs','Other actions',true,'View call-outs and mark them "Got it"'],
     ['act_msg_delete',"Remove anyone's messages",'Other actions',true,'Delete messages in shared channels (everyone can remove their own)'],
     ['act_verify_card','Verify staff cards','Other actions',true,'Scan a staff card to check it is active'],
@@ -4762,7 +4769,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_menu_prices','Change menu and upgrade prices','Other actions',true,'Price changes sent to Toast from the app (owners review and publish)']];
   const isAct=k=>k.startsWith('act_');
   const ACC_BASE={owner:'all',demo:'demo',
-    gm:{act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'write',tipouts:'write',discounts:'read',promos:'write',events:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read'},
+    gm:{act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'read',tipouts:'read',act_drawer_count:'write',act_tip_bags:'write',act_tips_paid:'write',discounts:'read',promos:'write',events:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read'},
     inventory:{inventory:'read',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',team:'read'},
     employee:{events:'read',reservations:'read',team:'read',club:'read',act_club_redeem:'write'},
     instore:{events:'read',reservations:'read',team:'read',club:'read',act_club_redeem:'write'}};
@@ -6489,14 +6496,17 @@ Dave and Rick</div></details></div>
     B.msg=sbConflict(E.user_id,E.day,st,en).trim();
     B.edit=null; render(); });
   // Inventory actions (Rick, Dec 12 2026): hide buttons a role isn't allowed to use (the server blocks them too).
-  function invGate(){ if(S.panel!=='inventory'||S.isOwner) return; const m=document.getElementById('main'); if(!m) return;
+  function invGate(){ if(S.isOwner) return; const m=document.getElementById('main'); if(!m) return;
     const hide=(sel,ok)=>{ if(ok) return; m.querySelectorAll(sel).forEach(el=>{ el.hidden=true; el.style.display='none'; }); };
+    if(S.panel==='drawers'){ hide('[data-dcok],[data-bagedit]',can('act_drawer_count')); return; }
+    if(S.panel==='tipouts'){ hide('[data-bagok],[data-bagedit]',can('act_tip_bags')); hide('[data-paid]',can('act_tips_paid')); return; }
+    if(S.panel!=='inventory') return;
     hide('[data-istart],[data-ifinish],[data-ireopen],[data-ihreopen],[data-icancel]',can('act_inv_finish'));
     hide('[data-idelete]',can('act_inv_delete'));
     hide('[data-recedit],[data-recdel]',can('act_inv_recipes'));
     hide('[data-pedit],[data-newprod]',can('act_inv_products'));
     if(!can('act_inv_count')) m.querySelectorAll('input.tcell').forEach(el=>{ el.readOnly=true; el.setAttribute('aria-readonly','true'); }); }
-  function render(){ if(S.panel==='inventory') setTimeout(invGate,0);
+  function render(){ if(['inventory','drawers','tipouts'].includes(S.panel)) setTimeout(invGate,0);
     document.getElementById('main').classList.toggle('mainwide',S.panel==='sched');
     document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current', a.dataset.p===S.panel?'page':'false'));
     const daily=DAILY.includes(S.panel);
@@ -6505,8 +6515,8 @@ Dave and Rick</div></details></div>
     const m=$('main');
     if(daily && !S.day){ m.innerHTML = `<div class="empty">${S.ok?'The first daily report lands here after the 5:23 AM audit.':'Loading the latest day…'}</div>`; return; }
     if(S.panel==='tipouts' && S.tipView==='week'){ m.innerHTML = tipSwitch() + tipWeek(); return; }
-    if(S.panel==='tipouts' && S.tipView==='boh' && S.isOwner){ m.innerHTML = tipSwitch() + bohView(); return; }
-    if(S.panel==='tipouts' && S.tipView==='audit' && S.isOwner){ m.innerHTML = tipSwitch() + tipAudit(); return; }
+    if(S.panel==='tipouts' && S.tipView==='boh' && can('act_boh_pool')){ m.innerHTML = tipSwitch() + bohView(); return; }
+    if(S.panel==='tipouts' && S.tipView==='audit' && can('act_tip_audit')){ m.innerHTML = tipSwitch() + tipAudit(); return; }
     if(S.panel==='costs'){ if(!gr('costs')){ m.innerHTML='<div class="empty">Owners only.</div>'; return; } costSub(); m.innerHTML = costsView(); return; }
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? pillbar(S.days.map(d=>fmtDay(d)),'data-day',S.idx) : '');
@@ -6698,7 +6708,7 @@ Dave and Rick</div></details></div>
     const tcs=e.target.closest('[data-tacsv]'); if(tcs){ const all=tcs.dataset.tacsv==='all'; const list=all?(S.tipAudit||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.order??a.row??0)-(b.order??b.row??0)):taRows(S.ta.wk); taDownload(all?'Tip audit - all weeks.csv':`Tip audit - week of ${S.ta.wk}.csv`, taCsv(list)); return; }
     const bw=e.target.closest('[data-bohwk]'); if(bw){ S.boh.wk=bw.dataset.bohwk; S.boh.editing=false; render(); return; }
     const be=e.target.closest('[data-bohedit]'); if(be){ S.boh.editing=be.dataset.bohedit==='1'; render(); setTimeout(()=>{const i=document.getElementById('boh-pool'); i&&i.focus();},30); return; }
-    const bp=e.target.closest('[data-bohpull]'); if(bp){ if(!S.isOwner) return; const me=window.__hqMe||{}; bp.disabled=true; try{ await window.__db.collection('ownerbohreq').doc('request').set({status:'pending',week:bp.dataset.bohpull,requestedBy:me.name||me.email||'',requestedAt:new Date().toISOString()}); }catch(x){ alertBox("Couldn't send the request. Check your connection."); } return; }
+    const bp=e.target.closest('[data-bohpull]'); if(bp){ if(!can('act_boh_pool')) return; const me=window.__hqMe||{}; bp.disabled=true; try{ await window.__db.collection('ownerbohreq').doc('request').set({status:'pending',week:bp.dataset.bohpull,requestedBy:me.name||me.email||'',requestedAt:new Date().toISOString()}); }catch(x){ alertBox("Couldn't send the request. Check your connection."); } return; }
     const bra=e.target.closest('[data-bohradd],[data-bohraddn]'); if(bra){ const B=S.boh; B.roster=bohReadRoster(); const tn=bra.dataset.bohraddn||''; const parts=tn.trim().split(/\s+/); const nm=tn? (parts.slice(-1)[0]+', '+parts.slice(0,-1).join(' ')) : ''; B.roster.push({name:nm,toast:tn,tier:1,active:true}); B.rosterOpen=true; render(); return; }
     const brs=e.target.closest('[data-bohrsave]'); if(brs){ if(!S.isOwner) return; const L=bohReadRoster().filter(r=>r.name||r.toast); if(L.some(r=>isNaN(+r.tier)||+r.tier<0)){ alertBox('Each tier should be a number like 1, 0.5 or 0.25.'); return; } const me=window.__hqMe||{};
       try{ await window.__db.collection('ownerbohroster').doc('main').set({people:L.map(r=>({...r,tier:+r.tier})),updatedBy:me.name||me.email||'',updatedAt:new Date().toISOString()}); S.boh.roster=null; S.boh.rosterOpen=true; render(); }catch(x){ alertBox("Couldn't save the roster. Check your connection."); } return; }
@@ -6853,7 +6863,7 @@ Dave and Rick</div></details></div>
   S.limited=!S.full;
   try{ S.isOwner=!!(user&&user.isOwner()); }catch(e){ S.isOwner=false; }
   try{ S.role=(user&&user.role&&user.role())||''; }catch(e){ S.role=''; }
-  try{ window.__sb.rpc('my_access').then(({data})=>{ if(data){ S.acc=data; applyTabs(); route(); } }); }catch(e){}
+  try{ window.__sb.rpc('my_access').then(({data})=>{ if(data){ S.acc=data; if((can('act_tip_audit')||can('act_boh_pool'))&&window.__ownerTipSub) window.__ownerTipSub(); applyTabs(); route(); } }); }catch(e){}
   if(window.ReactNativeWebView){ toNative({type:'ready'}); setTimeout(()=>toNative({type:'push'}),1500); }
   if(window.__hqMe&&window.__hqMe.demo&&!document.getElementById('demobar')) (document.querySelector('header')||document.body).insertAdjacentHTML('beforeend','<div id="demobar" role="status" style="flex-basis:100%;width:100%;margin-top:6px;border-radius:6px;background:#F4C462;color:#0E2142;text-align:center;font:600 13px/1.4 system-ui,sans-serif;padding:6px 10px">Demo account · sample data only, no real staff or guests</div>');
   try{ if(user&&user.me){ const mm=await user.me(); S.meName=(mm&&(mm.name||mm.email))||''; } }catch(e){}
@@ -6903,12 +6913,13 @@ Dave and Rick</div></details></div>
   }, ()=>{ clearTimeout(timer); $('main').innerHTML='<div class="empty">Couldn\'t load The Catch HQ right now.</div>'; });
   db.doc('promos/current').onSnapshot(s=>{ S.promos = s.exists? s.data():null; render(); }, ()=>{});
   db.collection('clockins').onSnapshot(s=>{ S.clock = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
-  if(S.isOwner){ const rr=()=>{ if(S.panel==='tipouts'&&S.tipView==='boh'&&!document.querySelector('[data-bohr] input:focus, #boh-pool:focus')) render(); };
+  window.__ownerTipSub=()=>{ if(window.__ownerTipSubbed) return; window.__ownerTipSubbed=true; const rr=()=>{ if(S.panel==='tipouts'&&S.tipView==='boh'&&!document.querySelector('[data-bohr] input:focus, #boh-pool:focus')) render(); };
     db.collection('ownerbohtips').onSnapshot(s=>{ S.bohTips={}; s.docs.forEach(d=>S.bohTips[d.id]=d.data()); rr(); },()=>{});
     db.collection('ownerbohhours').onSnapshot(s=>{ S.bohHours={}; s.docs.forEach(d=>S.bohHours[d.id]=d.data()); rr(); },()=>{});
     db.doc('ownerbohroster/main').onSnapshot(s=>{ S.bohRoster=s.exists?(s.data().people||[]):[]; rr(); },()=>{});
     db.doc('ownerbohreq/request').onSnapshot(s=>{ S.bohReq=s.exists?s.data():null; rr(); },()=>{});
-    db.collection('ownertipaudit').onSnapshot(s=>{ S.tipAudit=s.docs.map(d=>({id:d.id,...d.data()})); if(S.panel==='tipouts'&&!(document.activeElement&&document.activeElement.matches('.ta-act'))) render(); },()=>{ S.tipAudit=[]; }); }
+    db.collection('ownertipaudit').onSnapshot(s=>{ S.tipAudit=s.docs.map(d=>({id:d.id,...d.data()})); if(S.panel==='tipouts'&&!(document.activeElement&&document.activeElement.matches('.ta-act'))) render(); },()=>{ S.tipAudit=[]; }); };
+  if(S.isOwner) window.__ownerTipSub();
   db.collection('tipweeks').onSnapshot(s=>{ S.tipHist={}; s.docs.forEach(d=>S.tipHist[d.id]=d.data()); if(S.panel==='tipouts') render(); }, ()=>{});
   db.collection('promoweeks').onSnapshot(s=>{ S.pweeks = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
   db.collection('drawercounts').onSnapshot(s=>{ S.dcounts = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
