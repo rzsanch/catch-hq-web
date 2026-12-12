@@ -4735,7 +4735,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['notify','Notifications','Settings',true,'Who gets the automatic emails'],
     ['refresh','Refresh data','Settings',true,'Pull the latest from Toast and 7shifts']];
   const ACC_BASE={owner:'all',demo:'demo',
-    gm:{glance:'write',drawers:'write',tipouts:'write',discounts:'read',promos:'write',events:'write',reservations:'read',clockins:'read',inventory:'write',team:'read',vendors:'write',prices:'read'},
+    gm:{glance:'read',drawers:'write',tipouts:'write',discounts:'read',promos:'write',events:'write',reservations:'read',clockins:'read',inventory:'write',team:'read',vendors:'write',prices:'read'},
     inventory:{inventory:'write',team:'read'},
     employee:{events:'read',reservations:'read',team:'read'},
     instore:{events:'read',reservations:'read',team:'read'}};
@@ -4752,7 +4752,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(open){ const b=ACC_BASE[open.key], locked=open.locked, g=open.grants||{};
       const rows=ACC_EL.map(e=>{ const base=(b&&typeof b==='object')?b[e[0]]:null, cur=g[e[0]]||'';
         const opts=[['','No access'],['read','Read only']].concat(e[3]?[['write','Read & write']]:[]);
-        const ctl=locked?`<span class="note">${b==='all'?'Read & write':'—'}</span>`:base==='write'?'<span class="note">Included (read & write)</span>'
+        const ctl=locked?`<span class="note">${b==='all'?'Read & write':'—'}</span>`:base==='write'?'<span class="note">Included (read & write)</span>':base==='read'&&!e[3]?'<span class="note">Included (read only)</span>'
           :`<select data-secset="${esc(e[0])}" aria-label="${esc(e[1])} access for ${esc(open.name)}">${opts.filter(o=>!(base==='read'&&o[0]==='read')).map(o=>`<option value="${o[0]}"${(cur||(base==='read'?'':''))===o[0]?' selected':''}>${o[0]===''&&base==='read'?'Included (read only)':o[1]}</option>`).join('')}</select>`;
         return `<tr><td><b>${esc(e[1])}</b><span class="vsub">${esc(e[4])}</span></td><td>${esc(e[2])}</td><td>${ctl}</td></tr>`; }).join('');
       ed=`<div class="secedit" id="secedit"><div class="vphd"><h3 style="margin:0">${esc(open.name)}</h3><button type="button" class="mini" data-secopen="">Close</button></div>
