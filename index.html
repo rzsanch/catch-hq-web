@@ -4421,13 +4421,21 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       m++; if(m>11){ m=0; y++; } if(y>end.getFullYear()+1) break; }
     return out; }
   const repEndDefault=iso=>{ const d=new Date((iso||isoOf(new Date()))+'T12:00:00'); return `${d.getFullYear()}-12-31`; };
+  // Live music: the event name is a dropdown of our bands (Rick, Dec 12 2026). "+ Someone new" switches back to typing.
+  function evBandNames(){ const src=(S.bands&&Object.keys(S.bands).length)?Object.values(S.bands):(S.bandList||null);
+    if(!src&&!S.bandListLoading&&window.__sb){ S.bandListLoading=true; window.__sb.from('docs').select('id,data').eq('collection','bands').then(({data})=>{ S.bandList=(data||[]).map(r=>({id:r.id,...r.data})); S.bandListLoading=false; if(S.evEdit) render(); }); }
+    return src? src.map(b=>b.name).filter(Boolean).sort((a,b)=>a.replace(/^the\s+/i,'').localeCompare(b.replace(/^the\s+/i,''))) : null; }
+  function evNameField(d){ const cat=d.category||'Live music', names=cat==='Live music'&&S.evNameFree!==S.evEdit?evBandNames():null;
+    if(!names||!names.length) return `<label for="ev-name">Event name<input id="ev-name" required value="${esc(d.name||'')}" placeholder="${cat==='Live music'?'Band name':'e.g. Santa at the Catch'}"></label>${cat==='Live music'&&S.evNameFree===S.evEdit?'<div class="note">New band? Add them in Settings → Entertainment too, so their cost fills in.</div>':''}`;
+    const curIn=d.name&&!names.some(n=>n.toLowerCase()===String(d.name).toLowerCase());
+    return `<label for="ev-name">Band<select id="ev-name" required><option value="">Pick a band…</option>${names.map(n=>`<option${String(d.name||'').toLowerCase()===n.toLowerCase()?' selected':''}>${esc(n)}</option>`).join('')}${curIn?`<option selected>${esc(d.name)}</option>`:''}<option value="__other">+ Someone new (type the name)</option></select></label>`; }
   function evEditor(){
     const id=S.evEdit, cur=id==='new'?{}:((S.events||[]).find(x=>x.id===id)||{}), d={...cur,...(S.evDraft||{})};
     const start=d.start??(/^\d{2}:\d{2}$/.test(d.sort||'')?d.sort:''), stop=d.stop??evEndOf(d);
     const res=d.takesRes??(cur.booked!==undefined||Array.isArray(cur.guests)), mode=d.guestApp||guestMode(d.id?d:{...d,id:(EVPFX[d.category]||'special')+'-x'});
     return `<section class="card" id="evbox"><h2>${id==='new'?'Add an event':'Edit '+esc(cur.name||'event')}</h2>
     <form class="newform" data-evform="1">
-      <label for="ev-name">Event name<input id="ev-name" required value="${esc(d.name||'')}" placeholder="e.g. The Sea Hunters"></label>
+      ${evNameField(d)}
       <div class="rfrow"><label for="ev-date" style="flex:1">Date<input id="ev-date" type="date" required value="${esc(d.date||'')}"></label>
         <label for="ev-cat" style="flex:1">Type<select id="ev-cat">${EVCATS.map(c=>`<option${c===(d.category||'Live music')?' selected':''}>${esc(c)}</option>`).join('')}${d.category&&!EVCATS.includes(d.category)?`<option selected>${esc(d.category)}</option>`:''}</select></label></div>
       ${id==='new'?`<div class="rfrow"><label for="ev-rep" style="flex:2">Repeats<select id="ev-rep">${repOptions(d.date,d.repeat)}</select></label>
@@ -4449,6 +4457,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${cur.updatedBy?`<div class="note">Last changed by ${esc(cur.updatedBy)}${cur.updatedAt?' · '+new Date(cur.updatedAt).toLocaleDateString('en-US',{month:'numeric',day:'numeric'}):''}</div>`:''}
     </form></section>`;
   }
+  document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.closest||!t.closest('[data-evform]')) return;
+    if(t.id==='ev-cat'){ S.evDraft=readEvForm(); if(S.evNameFree===S.evEdit) S.evNameFree=null; render(); setTimeout(()=>{const c=document.getElementById('ev-cat'); c&&c.focus();},0); }
+    else if(t.id==='ev-name'&&t.value==='__other'){ S.evDraft={...readEvForm(),name:''}; S.evNameFree=S.evEdit; render(); setTimeout(()=>{const n=document.getElementById('ev-name'); n&&n.focus();},0); } });
   function readEvForm(){ const f=document.querySelector('[data-evform]'); if(!f) return {}; const v=i=>(f.querySelector('#'+i)||{value:''}).value.trim();
     return {name:v('ev-name'),date:v('ev-date'),category:v('ev-cat'),start:v('ev-start'),stop:v('ev-stop'),detail:v('ev-detail'),staffNote:v('ev-note'),img:v('ev-img'),ticketUrl:v('ev-link'),takesRes:!!(f.querySelector('#ev-res')||{}).checked,capacity:v('ev-cap'),guestApp:v('ev-ga'),repeat:v('ev-rep')||'none',until:v('ev-until'),series:!!(f.querySelector('#ev-series')||{}).checked}; }
   // Upload event artwork (Rick, Dec 11 2026): stores the image and fills in its link.
