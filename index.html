@@ -4266,7 +4266,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function ciOpens(e){ if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date||'')) return 0; const t=/^\d{2}:\d{2}$/.test(e.sort||'')?e.sort:''; const d=new Date(`${e.date}T${t||'00:00'}:00`); return t? d.getTime()-90*60000 : d.getTime(); }
   function ciOpenText(ms){ const d=new Date(ms), today=new Date(); const sameDay=d.toDateString()===today.toDateString();
     const tm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); return sameDay?`at ${tm}`:`${d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, ${tm}`; }
-  const ciCount=(e,g)=>{ if(!(S.full||S.role==='employee')||!g.length) return ''; const inn=g.filter(x=>x.k&&ciOf(e,x)); if(!inn.length) return ''; const ppl=inn.reduce((a,x)=>a+(+ciOf(e,x).arrived||+x.party||1),0); const booked=inn.reduce((a,x)=>a+(+x.party||1),0); return `<div class="note" style="text-align:right;color:var(--good)">${inn.length} of ${g.length} checked in · ${ppl} guest${ppl===1?'':'s'} arrived${ppl!==booked?` (of ${booked} booked)`:''}</div>`; };
+  const ciCount=(e,g)=>{ if(!evCi()||!g.length) return ''; const inn=g.filter(x=>x.k&&ciOf(e,x)); if(!inn.length) return ''; const ppl=inn.reduce((a,x)=>a+(+ciOf(e,x).arrived||+x.party||1),0); const booked=inn.reduce((a,x)=>a+(+x.party||1),0); return `<div class="note" style="text-align:right;color:var(--good)">${inn.length} of ${g.length} checked in · ${ppl} guest${ppl===1?'':'s'} arrived${ppl!==booked?` (of ${booked} booked)`:''}</div>`; };
   function evCard(e,artHtml){
     const isRes = Array.isArray(e.guests) || e.booked!=null;
     if(!isRes) return `<div class="evline"><span class="etime">${esc(e.time||'')}</span><span><b>${esc(e.name)}</b>${e.detail?`<span class="note"> · ${esc(e.detail)}</span>`:''}</span><span class="tag t-${esc((e.category||'').toLowerCase().replace(/[^a-z]+/g,'-'))}">${esc(e.category||'')}</span></div>${guestTag(e)}`;
@@ -4280,7 +4280,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${g.length?`<ul class="guests">${g.slice().sort((a,b)=>String(a.last||'').localeCompare(String(b.last||''))).map(x=>`<li>
         <div class="gtop"><b>${esc(x.first)} ${esc(x.last)}</b><span class="pill ok">${+x.party||1} ${+x.party===1?'guest':'guests'}</span></div>
         ${(()=>{ const ct=S.isOwner?(((S.gcontacts||{})[e.id]||{})[x.k]||{}):{}; const ph=S.isOwner?(x.phone||ct.phone):'', em=S.isOwner?(x.email||ct.email):''; return (ph||em)?`<div class="gmeta">${ph?`<span>${phone(ph)}</span>`:''}${em?`<span class="email">${esc(em)}</span>`:''}</div>`:''; })()}
-        ${x.k&&(S.full||S.role==='employee')?ciRow(e,x):''}
+        ${x.k&&evCi()?ciRow(e,x):''}
         <div class="gmeta">${x.table?`<span>Table ${esc(x.table)}</span>`:''}${x.paid?`<span>Paid ${money(x.paid)}</span>`:''}${x.booked?`<span>Booked ${esc(x.booked)}</span>`:''}${x.source?`<span>${esc(x.source)}</span>`:''}</div>
         ${x.notes?`<div class="gnote">${esc(x.notes)}</div>`:''}</li>`).join('')}</ul>`:`<div class="note" style="padding-top:6px">No one has registered yet.</div>`}
     </details>`;
@@ -4297,16 +4297,17 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return `<div class="gatag" role="group" aria-label="Where ${esc(e.name)} shows"><span class="gak">Shows in</span><span class="seg gaseg">${[['internal','Internal only'],['both','Internal + guest app']].map(([k,l])=>`<button type="button" class="${m===k?'on':''}" aria-pressed="${m===k}" data-ga="${k}" data-ga-id="${esc(e.id)}" ${busy?'disabled':''}>${l}</button>`).join('')}</span>${e.guestApp?'':'<span class="feeonly">default</span>'}</div>`; };
   const byDate=list=>{const m=new Map(); list.forEach(e=>{if(!m.has(e.date))m.set(e.date,[]); m.get(e.date).push(e);}); return [...m.entries()];};
   const upcoming=()=>{const t=new Date(); t.setHours(0,0,0,0); return S.events.filter(e=>new Date(e.date+'T23:59:00')>=t).sort((a,b)=>(a.date+(a.sort||'')).localeCompare(b.date+(b.sort||'')));};
+  const evEd=()=>can('act_ev_edit'), evCi=()=>S.full||S.role==='employee'||S.role==='instore'||can('act_ev_checkin');
   const isBand=e=>/live music/i.test(e.category||'')||/^(band|karaoke)-/.test(e.id||'');
   const bandKey=n=>String(n||'').toLowerCase().replace(/&/g,'and').replace(/^the\s+/,'').replace(/[^a-z0-9]+/g,'');
   const bandFor=e=>{ const k=bandKey(e.name); return Object.values(S.bands||{}).find(b=>bandKey(b.name)===k||(b.aliases||[]).some(a=>bandKey(a)===k))||null; };
   const feeOf=e=>{ const o=(S.fees||{})[e.id]; if(o&&o.fee!=null) return {fee:+o.fee,note:o.note||'',night:true}; const b=bandFor(e); return b&&b.fee!=null?{fee:+b.fee,note:b.extras||'',night:false}:null; };
   const bandFee=e=>{ const f=feeOf(e); return `<div class="note bandfee">${f?`${/^karaoke-/.test(e.id||'')?'Karaoke host':'Band cost'}: <b>${money(f.fee,0)}</b>${f.note?' · '+esc(f.note):''} <span class="feeonly">${f.night?'this night':'usual'}</span> <button type="button" class="linkbtn" data-fee-edit="${esc(e.id)}" data-fee-name="${esc(e.name)}">${f.night?'Edit':'Change for this night'}</button>`:`<button type="button" class="mini" data-fee-edit="${esc(e.id)}" data-fee-name="${esc(e.name)}">+ Add band cost</button>`} <span class="feeonly">· owners &amp; GMs only</span></div>`; };
-  const bandSpend=list=>{ if(!S.full) return ''; const m=new Map(); list.filter(isBand).forEach(e=>{ const f=feeOf(e); if(!f) return; const k=new Date(e.date+'T12:00').toLocaleDateString('en-US',{month:'short'}); m.set(k,(m.get(k)||0)+f.fee); }); return m.size?` · band spend ${[...m.entries()].map(([k,v])=>k+' '+money(v,0)).join(', ')}`:''; };
+  const bandSpend=list=>{ if(!can('act_band_costs')) return ''; const m=new Map(); list.filter(isBand).forEach(e=>{ const f=feeOf(e); if(!f) return; const k=new Date(e.date+'T12:00').toLocaleDateString('en-US',{month:'short'}); m.set(k,(m.get(k)||0)+f.fee); }); return m.size?` · band spend ${[...m.entries()].map(([k,v])=>k+' '+money(v,0)).join(', ')}`:''; };
   function evTile(e){
     const cls=(e.category||'').toLowerCase().replace(/[^a-z]+/g,'-');
     return `<article class="etile hasart">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<button type="button" class="thumb" data-evcard="${esc(JSON.stringify({n:e.name||'',d:e.date||'',t:e.time||'',x:e.detail||'',c:e.category||''}))}" aria-label="View ${esc(e.name)} details"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></button>`}
-      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${S.full&&isBand(e)?bandFee(e):''}${e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${S.full?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
+      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${can('act_band_costs')&&isBand(e)?bandFee(e):''}${e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${evEd()?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
   }
   // Tapping anywhere on an event card opens its artwork/flyer (Rick, Dec 9 2026); buttons inside keep their own action
   /* Reserve page: tapping the event's picture or description opens its flyer or details card (Rick, Dec 9 2026) */
@@ -4321,12 +4322,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const list=isPast? allPast.filter(e=>new Date(e.date+'T12:00')>=from) : allUp.filter(e=>W==='all'||new Date(e.date+'T12:00')<=end);
     const left=isPast? allPast.length-list.length : W==='all'?0 : allUp.length-list.length;
     const loadMore=left>0?`<div class="bagbtns" style="justify-content:center;margin:14px 0 24px"><button type="button" class="btn ghost" data-evmore="1">Load more</button><span class="note">${left} more ${isPast?'past ':''}event${left===1?'':'s'}</span></div>`:'';
-    const bar=pillbar(S.full?['Next 31 days','All upcoming','Past events']:['Next 31 days','Past events'],'data-ev',isPast?(S.full?2:1):(W==='all'?1:0));
-    const add=(S.evNote?`<div class="card note" role="status" style="color:var(--good)">${esc(S.evNote)}</div>`:'')+(S.full&&!S.evEdit?`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-evedit="new">+ Add event</button></div>`:'');
-    const ed=S.full&&S.evEdit?evEditor():'';
+    const bar=pillbar(evEd()?['Next 31 days','All upcoming','Past events']:['Next 31 days','Past events'],'data-ev',isPast?(evEd()?2:1):(W==='all'?1:0));
+    const add=(S.evNote?`<div class="card note" role="status" style="color:var(--good)">${esc(S.evNote)}</div>`:'')+(evEd()&&!S.evEdit?`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-evedit="new">+ Add event</button></div>`:'');
+    const ed=evEd()&&S.evEdit?evEditor():'';
     const V=S.evView||'list';
     const views=`<div class="seg evviews" role="group" aria-label="Events view">${[['list','List'],['week','Week'],['month','Month']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" aria-pressed="${V===k}" data-evview="${k}">${l}</button>`).join('')}</div>`;
-    if(V!=='list') return `<div><h1>Events</h1><div class="sub">${V==='week'?'Week view':'Month view'}${S.full?' · tap a day to add an event':' · tap an event to see it'}</div></div>${views}${add}${ed}${S.full?'':evShowCard()}${evCalendar(V)}`;
+    if(V!=='list') return `<div><h1>Events</h1><div class="sub">${V==='week'?'Week view':'Month view'}${evEd()?' · tap a day to add an event':' · tap an event to see it'}</div></div>${views}${add}${ed}${evEd()?'':evShowCard()}${evCalendar(V)}`;
     const head=`<div><h1>Events</h1><div class="sub">${isPast?(more?`History · last ${span} days`:'History'):W==='all'?'Everything booked ahead':`Next ${span} days`} · ${list.length} events${bandSpend(list)}</div></div>${views}`;
     if(!list.length) return `${head}${bar}${add}${ed}<div class="empty">${isPast?'Past events will collect here.':'No events in this range.'}</div>${loadMore}`;
     return `${head}${bar}${add}${ed}`
@@ -4337,7 +4338,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const monOf=d=>{ const x=new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }; // weeks run Mon–Sun, left to right (Rick, Dec 7 2026)
   const evOn=iso=>(S.events||[]).filter(e=>e.date===iso).sort((a,b)=>String(a.sort||'').localeCompare(String(b.sort||'')));
   const evChip=(e,short)=>{ const cls=isRes(e)?' res':(guestMode(e)==='internal'?' int':''); const t=/^\d{2}:\d{2}$/.test(e.sort||'')?t12(e.sort,true)+' ':''; const lbl=`${t}${e.name||''}`, txt=short?(e.name||''):lbl;
-    return S.full?`<button type="button" class="evchip${cls}" data-evedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<button type="button" class="evchip${cls}" data-evshow="${esc(e.id)}" title="${esc(lbl)}" aria-label="Open ${esc(lbl)}">${esc(txt)}</button>`; };
+    return evEd()?`<button type="button" class="evchip${cls}" data-evedit="${esc(e.id)}" title="${esc(lbl)}" aria-label="Edit ${esc(lbl)}">${esc(txt)}</button>`:`<button type="button" class="evchip${cls}" data-evshow="${esc(e.id)}" title="${esc(lbl)}" aria-label="Open ${esc(lbl)}">${esc(txt)}</button>`; };
   // Read-only logins (Employee, Inventory) tap an event in Week/Month to open the same card the List view shows.
   const evArt=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<button type="button" class="thumb" data-evcard="${esc(JSON.stringify({n:e.name||'',d:e.date||'',t:e.time||'',x:e.detail||'',c:e.category||''}))}" aria-label="View ${esc(e.name)} details"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></button>`;
   function evShowCard(){ const e=(S.events||[]).find(x=>x.id===S.evShow); if(!e) return '';
@@ -4346,7 +4347,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const today=isoOf(new Date()), a=new Date((S.evAnchor||today)+'T12:00:00');
     const dayBox=(d,inMonth,max)=>{ const iso=isoOf(d), l=evOn(iso), shown=max?l.slice(0,max):l;
       const rows=V==='week'&&S.evWeekDir==='v'; const hd=V==='week'?(rows?d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}):d.toLocaleDateString('en-US',{weekday:'short'})+' '+d.getDate()):String(d.getDate());
-      return `<div class="calday${iso===today?' today':''}${inMonth?'':' other'}"${S.full?` data-evday="${iso}" role="button" tabindex="0" aria-label="Add an event on ${esc(longDay(iso))}"`:''}><div class="calhd">${esc(hd)}</div>${shown.map(e=>evChip(e,V!=='week')).join('')}${max&&l.length>max?`<button type="button" class="calmore" data-evweek="${iso}">+${l.length-max} more</button>`:''}${S.full&&V==='week'?`<span class="caladd">${rows?'+ Add event':'+ Add'}</span>`:''}</div>`; };
+      return `<div class="calday${iso===today?' today':''}${inMonth?'':' other'}"${evEd()?` data-evday="${iso}" role="button" tabindex="0" aria-label="Add an event on ${esc(longDay(iso))}"`:''}><div class="calhd">${esc(hd)}</div>${shown.map(e=>evChip(e,V!=='week')).join('')}${max&&l.length>max?`<button type="button" class="calmore" data-evweek="${iso}">+${l.length-max} more</button>`:''}${evEd()&&V==='week'?`<span class="caladd">${rows?'+ Add event':'+ Add'}</span>`:''}</div>`; };
     if(V==='week'){ const m=monOf(a), days=[...Array(7)].map((_,i)=>{const x=new Date(m); x.setDate(m.getDate()+i); return x;});
       const lbl=`${days[0].toLocaleDateString('en-US',{month:'short',day:'numeric'})} – ${days[6].toLocaleDateString('en-US',{month:days[0].getMonth()===days[6].getMonth()?undefined:'short',day:'numeric'})}`;
       return `<div class="calnav"><button type="button" class="mini" data-evnav="-1" aria-label="Previous week">‹</button><b>${esc(lbl)}</b><button type="button" class="mini" data-evnav="1" aria-label="Next week">›</button><button type="button" class="mini" data-evnav="0">Today</button><span class="seg" role="group" aria-label="Week layout" style="margin-left:auto">${[['h','Columns'],['v','Rows']].map(([k,l])=>`<button type="button" class="${(S.evWeekDir||'h')===k?'on':''}" aria-pressed="${(S.evWeekDir||'h')===k}" data-evdir="${k}">${l}</button>`).join('')}</span></div><div class="calweek${S.evWeekDir==='v'?' rows':''}">${days.map(d=>dayBox(d,true,0)).join('')}</div>`; }
@@ -4354,7 +4355,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const cells=[]; for(let d=new Date(start); d<=last||cells.length%7; d.setDate(d.getDate()+1)) cells.push(new Date(d));
     return `<div class="calnav"><button type="button" class="mini" data-evnav="-1" aria-label="Previous month">‹</button><b>${esc(first.toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</b><button type="button" class="mini" data-evnav="1" aria-label="Next month">›</button><button type="button" class="mini" data-evnav="0">Today</button></div>
       <div class="calmonth">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="caldow">${x}</div>`).join('')}${cells.map(d=>dayBox(d,d.getMonth()===first.getMonth(),3)).join('')}</div>
-      <div class="note" style="margin-top:6px">Orange = takes reservations · gray = Catch HQ only${S.full?' · tap an event to edit it':' · tap an event to open it'}</div>`;
+      <div class="note" style="margin-top:6px">Orange = takes reservations · gray = Catch HQ only${evEd()?' · tap an event to edit it':' · tap an event to open it'}</div>`;
   }
   // ---- Events admin (Rick, Dec 7 2026): events are added and edited here instead of 7shifts. Owners & GMs (S.full). ----
   // Each event is one 'events' doc. The id is set once (prefix-date) and never changes, so band costs, guest lists and
@@ -4408,7 +4409,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <label for="ev-cap">Seats available (optional)<input id="ev-cap" inputmode="numeric" value="${esc(d.capacity??'')}" placeholder="e.g. 96"></label>
       <label for="ev-ga">Shows in<select id="ev-ga"><option value="both"${mode==='both'?' selected':''}>Catch HQ + guest app</option><option value="internal"${mode==='internal'?' selected':''}>Catch HQ only</option></select></label>
       ${S.evMsg?`<div class="note" role="status" style="color:var(--warn)">${esc(S.evMsg)}</div>`:''}
-      <div class="bagbtns"><button type="submit" class="btn">${id==='new'?'Add event':'Save'}</button><button type="button" class="btn ghost" data-evedit="">Cancel</button>${id!=='new'?(S.evDel?`<span class="cancelwarn"><b>Delete ${cur.seriesId?'which nights':'this event'}?</b> <button type="button" class="mini danger" data-evdel="yes">${cur.seriesId?'Just this night':'Yes, delete'}</button>${cur.seriesId?` <button type="button" class="mini danger" data-evdel="series">This and every later night</button>`:''} <button type="button" class="mini" data-evdel="no">Keep</button></span>`:`<button type="button" class="mini cancelbtn" data-evdel="ask">Delete</button>`):''}</div>
+      <div class="bagbtns"><button type="submit" class="btn">${id==='new'?'Add event':'Save'}</button><button type="button" class="btn ghost" data-evedit="">Cancel</button>${id!=='new'&&can('act_ev_delete')?(S.evDel?`<span class="cancelwarn"><b>Delete ${cur.seriesId?'which nights':'this event'}?</b> <button type="button" class="mini danger" data-evdel="yes">${cur.seriesId?'Just this night':'Yes, delete'}</button>${cur.seriesId?` <button type="button" class="mini danger" data-evdel="series">This and every later night</button>`:''} <button type="button" class="mini" data-evdel="no">Keep</button></span>`:`<button type="button" class="mini cancelbtn" data-evdel="ask">Delete</button>`):''}</div>
       ${cur.updatedBy?`<div class="note">Last changed by ${esc(cur.updatedBy)}${cur.updatedAt?' · '+new Date(cur.updatedAt).toLocaleDateString('en-US',{month:'numeric',day:'numeric'}):''}</div>`:''}
     </form></section>`;
   }
@@ -4635,6 +4636,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(S.acc&&S.acc.grants&&Object.keys(S.acc.grants).some(k=>k.startsWith('act_inv_'))) extra.push('inventory');
     if(S.acc&&S.acc.grants&&['act_tip_bags','act_tips_paid','act_tip_audit','act_boh_pool'].some(k=>S.acc.grants[k])) extra.push('tipouts');
     if(S.acc&&S.acc.grants&&S.acc.grants.act_drawer_count) extra.push('drawers');
+    if(S.acc&&S.acc.grants&&['act_ev_edit','act_ev_delete','act_ev_checkin','act_band_costs'].some(k=>S.acc.grants[k])) extra.push('events');
     if(S.acc&&S.acc.builtin===false) return [...new Set([...extra,'msgs','book'])];
     return [...new Set([...baseLimitedTabs(),...extra])]; };
   const baseLimitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.instore?['team','msgs','book','events','reservations','club']:window.__hqMe&&window.__hqMe.demo?['team','me','msgs','book','events','reservations']:['team','me','msgs','book','events','reservations','club']):['inventory','team','msgs','book']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
@@ -4727,7 +4729,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['tipouts','Tip-outs','Sidebar',false,'See tip-outs, the week view and tips owed (what they can change is under Tips & drawers actions)'],
     ['discounts','Discounts','Sidebar',false,'Discounts issued in Toast'],
     ['promos','Specials','Sidebar',true,'Weekly specials and promos'],
-    ['events','Events','Sidebar',true,'Events calendar, guest lists and check-ins'],
+    ['events','Events','Sidebar',false,'See the events calendar and guest lists (what they can change is under Events actions)'],
     ['reservations','Reservations','Sidebar',false,'Toast reservations'],
     ['clockins','Clock-ins','Sidebar',false,'Early clock-ins and punches'],
     ['inventory','Inventory','Sidebar',false,'See bar and food inventory (what they can change is set under Inventory actions)'],
@@ -4760,6 +4762,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_tips_paid','Mark tips paid','Tips & drawers actions',true,'Clear tips owed once the person is paid'],
     ['act_tip_audit','Tip Audit','Tips & drawers actions',true,"Owners' daily check of each server's kitchen bag (see and update)"],
     ['act_boh_pool','Kitchen tip pool','Tips & drawers actions',true,'Enter the weekly kitchen tips and split them by hours and tier'],
+    ['act_ev_edit','Add & edit events','Events actions',true,'Add events, change details, times and artwork'],
+    ['act_ev_delete','Delete events','Events actions',true,'Remove an event or a series (kept in the archive)'],
+    ['act_ev_checkin','Check guests in','Events actions',true,'Mark guests arrived at an event'],
+    ['act_band_costs','See & change band costs','Events actions',true,'Band and karaoke costs on the calendar, and monthly band spend'],
     ['act_callouts','See and acknowledge call-outs','Other actions',true,'View call-outs and mark them "Got it"'],
     ['act_msg_delete',"Remove anyone's messages",'Other actions',true,'Delete messages in shared channels (everyone can remove their own)'],
     ['act_verify_card','Verify staff cards','Other actions',true,'Scan a staff card to check it is active'],
@@ -4769,10 +4775,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_menu_prices','Change menu and upgrade prices','Other actions',true,'Price changes sent to Toast from the app (owners review and publish)']];
   const isAct=k=>k.startsWith('act_');
   const ACC_BASE={owner:'all',demo:'demo',
-    gm:{act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'read',tipouts:'read',act_drawer_count:'write',act_tip_bags:'write',act_tips_paid:'write',discounts:'read',promos:'write',events:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read'},
+    gm:{act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'read',tipouts:'read',act_drawer_count:'write',act_tip_bags:'write',act_tips_paid:'write',discounts:'read',promos:'write',events:'read',act_ev_edit:'write',act_ev_delete:'write',act_ev_checkin:'write',act_band_costs:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read'},
     inventory:{inventory:'read',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',team:'read'},
-    employee:{events:'read',reservations:'read',team:'read',club:'read',act_club_redeem:'write'},
-    instore:{events:'read',reservations:'read',team:'read',club:'read',act_club_redeem:'write'}};
+    employee:{events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'},
+    instore:{events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'}};
   const LVL={read:'Read only',write:'Read & write'};
   function secLoad(){ if(S.sec&&S.sec.loading) return; S.sec={...(S.sec||{}),loading:true};
     window.__sb.rpc('owner_roles').then(({data,error})=>{ S.sec={...S.sec,loading:false,roles:data||[],err:error?"Couldn't load roles.":null}; if(lsGet('hq.settab','app')==='security') render(); }); }
@@ -6562,7 +6568,7 @@ Dave and Rick</div></details></div>
   })();
   document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-evday],[data-tmday]')){ e.preventDefault(); e.target.click(); } });
   document.addEventListener('submit',e=>{ const f=e.target.closest('[data-tmform]'); if(!f) return; e.preventDefault(); if(!S.full) return; saveTeam(); });
-  document.addEventListener('submit',e=>{ const f=e.target.closest('[data-evform]'); if(!f) return; e.preventDefault(); if(!S.full) return; saveEvent(); });
+  document.addEventListener('submit',e=>{ const f=e.target.closest('[data-evform]'); if(!f) return; e.preventDefault(); if(!can('act_ev_edit')) return; saveEvent(); });
   document.addEventListener('submit',e=>{ const f=e.target.closest('.odform'); if(!f) return; e.preventDefault(); if(!S.isOwner) return; docsUpload(f); });
   document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-frform]'); if(!f) return; e.preventDefault();
     const d=readFrForm(); if(!d.name) return; d.lines=(d.lines||[]).filter(l=>l.n||l.p||l.r);
@@ -6653,14 +6659,14 @@ Dave and Rick</div></details></div>
       lb.insertAdjacentHTML('afterbegin',`<div class="lbcard"><img src="${LOGO}" alt="The Fishermen's Catch logo">${v.c?`<div class="lbcat">${esc(v.c)}</div>`:''}<h2>${esc(v.n)}</h2>${dt?`<div class="lbwhen">${esc(dt)}</div>`:''}${v.t?`<div class="lbwhen">${esc(v.t)}</div>`:''}${v.x?`<p>${esc(v.x)}</p>`:''}</div>`); lb.hidden=false; return; } if(e.target.closest('#lb')){document.getElementById('lb').hidden=true; return;}const b=e.target.closest('[data-wk]'); if(b){S.wk=+b.dataset.wk; render(); return;}
     const evm=e.target.closest('[data-evmore]'); if(evm){ S.evMore=(S.evMore||0)+1; render(); return; }
     const ev=e.target.closest('[data-ev]'); if(ev){const k=ev.dataset.ev; S.evMore=0; S.evWhen=S.full?(k==='2'?'past':k==='1'?'all':'up'):(k==='1'?'past':'up'); render(); return;}
-    const evE=e.target.closest('[data-evedit]'); if(evE){ if(!S.full) return; S.evEdit=evE.dataset.evedit||null; S.evDraft=null; S.evNote=''; S.evDel=false; S.evMsg=''; if(S.evEdit&&S.panel!=='events'){ location.hash='events'; } render(); if(S.evEdit) setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
+    const evE=e.target.closest('[data-evedit]'); if(evE){ if(!can('act_ev_edit')) return; S.evEdit=evE.dataset.evedit||null; S.evDraft=null; S.evNote=''; S.evDel=false; S.evMsg=''; if(S.evEdit&&S.panel!=='events'){ location.hash='events'; } render(); if(S.evEdit) setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
     const evv=e.target.closest('[data-evview]'); if(evv){ S.evView=evv.dataset.evview; try{localStorage.setItem('hq.evview',S.evView);}catch(x){} render(); return; }
     const evn=e.target.closest('[data-evnav]'); if(evn){ const k=+evn.dataset.evnav, a=new Date((S.evAnchor||isoOf(new Date()))+'T12:00:00'); if(k===0) S.evAnchor=isoOf(new Date()); else { if((S.evView||'list')==='week') a.setDate(a.getDate()+7*k); else { a.setDate(1); a.setMonth(a.getMonth()+k); } S.evAnchor=isoOf(a); } render(); return; }
     const evsh=e.target.closest('[data-evshow]'); if(evsh){ S.evShow=evsh.dataset.evshow||null; render(); if(S.evShow) setTimeout(()=>{const b=document.getElementById('evshow'); b&&b.scrollIntoView({block:'start',behavior:'smooth'});},40); return; }
     const evdr=e.target.closest('[data-evdir]'); if(evdr){ S.evWeekDir=evdr.dataset.evdir; try{localStorage.setItem('hq.evweekdir',S.evWeekDir);}catch(x){} render(); return; }
     const evw=e.target.closest('[data-evweek]'); if(evw){ S.evView='week'; S.evAnchor=evw.dataset.evweek; render(); return; }
-    const evdy=e.target.closest('[data-evday]'); if(evdy){ if(!S.full) return; S.evEdit='new'; S.evDraft={date:evdy.dataset.evday}; S.evNote=''; S.evDel=false; S.evMsg=''; render(); setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'}); const n=document.getElementById('ev-name'); n&&n.focus({preventScroll:true});},40); return; }
-    const evd=e.target.closest('[data-evdel]'); if(evd){ if(!S.full) return; const v=evd.dataset.evdel; if(v==='yes'){ deleteEvent(); } else if(v==='series'){ deleteSeries(); } else { S.evDel=v==='ask'; render(); } return; }
+    const evdy=e.target.closest('[data-evday]'); if(evdy){ if(!can('act_ev_edit')) return; S.evEdit='new'; S.evDraft={date:evdy.dataset.evday}; S.evNote=''; S.evDel=false; S.evMsg=''; render(); setTimeout(()=>{const b=document.getElementById('evbox'); b&&b.scrollIntoView({block:'start'}); const n=document.getElementById('ev-name'); n&&n.focus({preventScroll:true});},40); return; }
+    const evd=e.target.closest('[data-evdel]'); if(evd){ if(!can('act_ev_delete')) return; const v=evd.dataset.evdel; if(v==='yes'){ deleteEvent(); } else if(v==='series'){ deleteSeries(); } else { S.evDel=v==='ask'; render(); } return; }
     const tmE=e.target.closest('[data-tmedit]'); if(tmE){ if(!S.full) return; S.tmEdit=tmE.dataset.tmedit||null; S.tmDraft=null; S.tmNote=''; S.tmDel=false; S.tmMsg=''; render(); if(S.tmEdit) setTimeout(()=>{const b=document.getElementById('tmbox'); b&&b.scrollIntoView({block:'start'});},40); return; }
     const tmv=e.target.closest('[data-tmview]'); if(tmv){ S.tmView=tmv.dataset.tmview; try{localStorage.setItem('hq.tmview',S.tmView);}catch(x){} render(); return; }
     const tmn=e.target.closest('[data-tmnav]'); if(tmn){ const k=+tmn.dataset.tmnav, a=new Date((S.tmAnchor||isoOf(new Date()))+'T12:00:00'); if(k===0) S.tmAnchor=isoOf(new Date()); else { if(S.tmView==='list') a.setDate(a.getDate()+14*k); else if(S.tmView!=='month') a.setDate(a.getDate()+7*k); else { a.setDate(1); a.setMonth(a.getMonth()+k); } S.tmAnchor=isoOf(a); } render(); return; }
@@ -6835,7 +6841,7 @@ Dave and Rick</div></details></div>
     const ga=e.target.closest('[data-ga]'); if(ga){ e.preventDefault(); const id=ga.dataset.gaId, mode=ga.dataset.ga; const ev=(S.events||[]).find(x=>x.id===id); if(!ev||guestMode(ev)===mode&&ev.guestApp) return; const prev=ev.guestApp; ev.guestApp=mode; S.gaBusy=id; render();
       try{ const { error } = await window.__sb.rpc('event_guest_app', { p_id: id, p_mode: mode }); if(error) throw error; }catch(x){ ev.guestApp=prev; alertBox("Couldn't change where this event shows. Only owners and managers can."); }
       S.gaBusy=null; render(); return; }
-    const fe=e.target.closest('[data-fee-edit]'); if(fe){ const id=fe.dataset.feeEdit, cur=(S.fees||{})[id]; const ev=(S.events||[]).find(x=>x.id===id)||{name:fe.dataset.feeName}; const b=bandFor(ev); const v=prompt(`Band cost for ${fe.dataset.feeName} on this night (whole dollars).${b&&b.fee!=null?' Usual: $'+b.fee+'. Leave empty to use the usual cost.':''} Change a band's usual cost in Settings → Entertainment.`, cur&&cur.fee!=null?cur.fee:''); if(v===null) return; const n=String(v).replace(/[^0-9.]/g,''); try{ if(n==='') await window.__db.collection('bandfees').doc(id).delete(); else await window.__db.collection('bandfees').doc(id).set({fee:+n,updatedAt:new Date().toISOString()}); }catch(x){ alertBox("Couldn't save the band cost."); } return; }
+    const fe=e.target.closest('[data-fee-edit]'); if(fe){ if(!can('act_band_costs')) return; const id=fe.dataset.feeEdit, cur=(S.fees||{})[id]; const ev=(S.events||[]).find(x=>x.id===id)||{name:fe.dataset.feeName}; const b=bandFor(ev); const v=prompt(`Band cost for ${fe.dataset.feeName} on this night (whole dollars).${b&&b.fee!=null?' Usual: $'+b.fee+'. Leave empty to use the usual cost.':''} Change a band's usual cost in Settings → Entertainment.`, cur&&cur.fee!=null?cur.fee:''); if(v===null) return; const n=String(v).replace(/[^0-9.]/g,''); try{ if(n==='') await window.__db.collection('bandfees').doc(id).delete(); else await window.__db.collection('bandfees').doc(id).set({fee:+n,updatedAt:new Date().toISOString()}); }catch(x){ alertBox("Couldn't save the band cost."); } return; }
     const ad=e.target.closest('.admbtn'); if(ad){ e.preventDefault(); if(S.panel==='admin'){ location.hash=S.prevPanel||'glance'; } else { if(S.panel!=='settings') S.prevPanel=S.panel; location.hash='admin'; } return; }
     const gr=e.target.closest('.gear'); if(gr){ e.preventDefault(); if(S.panel==='settings'){ location.hash=S.prevPanel||'glance'; } else { S.prevPanel=S.panel; location.hash='settings'; } return; }
     const zb=e.target.closest('[data-zoom]'); if(zb){ const v=zb.dataset.zoom; window.__setZoom(v==='reset'?1:(window.__getZoom()+ +v)); return; }
@@ -6863,7 +6869,7 @@ Dave and Rick</div></details></div>
   S.limited=!S.full;
   try{ S.isOwner=!!(user&&user.isOwner()); }catch(e){ S.isOwner=false; }
   try{ S.role=(user&&user.role&&user.role())||''; }catch(e){ S.role=''; }
-  try{ window.__sb.rpc('my_access').then(({data})=>{ if(data){ S.acc=data; if((can('act_tip_audit')||can('act_boh_pool'))&&window.__ownerTipSub) window.__ownerTipSub(); applyTabs(); route(); } }); }catch(e){}
+  try{ window.__sb.rpc('my_access').then(({data})=>{ if(data){ S.acc=data; if((can('act_tip_audit')||can('act_boh_pool'))&&window.__ownerTipSub) window.__ownerTipSub(); if(can('act_band_costs')&&window.__bandSub) window.__bandSub(); applyTabs(); route(); } }); }catch(e){}
   if(window.ReactNativeWebView){ toNative({type:'ready'}); setTimeout(()=>toNative({type:'push'}),1500); }
   if(window.__hqMe&&window.__hqMe.demo&&!document.getElementById('demobar')) (document.querySelector('header')||document.body).insertAdjacentHTML('beforeend','<div id="demobar" role="status" style="flex-basis:100%;width:100%;margin-top:6px;border-radius:6px;background:#F4C462;color:#0E2142;text-align:center;font:600 13px/1.4 system-ui,sans-serif;padding:6px 10px">Demo account · sample data only, no real staff or guests</div>');
   try{ if(user&&user.me){ const mm=await user.me(); S.meName=(mm&&(mm.name||mm.email))||''; } }catch(e){}
@@ -6888,7 +6894,8 @@ Dave and Rick</div></details></div>
         route(); render(); }); } }
   applyTabs();
   { const want=S.reqHash; S.reqHash=''; if(location.hash==='#admin'||location.hash==='#costs') route(); else if(['admin','costs','sched'].includes(want)){ try{ history.replaceState(null,'','#'+want); }catch(x){} route(); } } // re-open the requested tab once the sign-in role is known (Rick, Dec 9 2026: Build landed on Glance after a refresh and its tab link stopped working)
-  if(S.full){ S.fees={}; S.bands={}; db.collection('bandfees').onSnapshot(s=>{ S.fees={}; s.docs.forEach(d=>S.fees[d.id]=d.data()); if(S.panel==='events') render(); },()=>{}); db.collection('bands').onSnapshot(s=>{ S.bands={}; s.docs.forEach(d=>S.bands[d.id]={id:d.id,...d.data()}); window.__hqBands=S.bands; if(S.panel==='events') render(); },()=>{}); }
+  window.__bandSub=()=>{ if(window.__bandSubbed) return; window.__bandSubbed=true; S.fees={}; S.bands={}; db.collection('bandfees').onSnapshot(s=>{ S.fees={}; s.docs.forEach(d=>S.fees[d.id]=d.data()); if(S.panel==='events') render(); },()=>{}); db.collection('bands').onSnapshot(s=>{ S.bands={}; s.docs.forEach(d=>S.bands[d.id]={id:d.id,...d.data()}); window.__hqBands=S.bands; if(S.panel==='events') render(); },()=>{}); }
+  if(S.full) window.__bandSub();
   window.__hqEvents=()=>S.events||[];
   let uid=null; try{ uid=user? await user.id():null; }catch(e){}
   window.__prefDoc=k=> uid? db.collection('data/users/'+uid).doc(k) : db.doc('prefs/'+k);
