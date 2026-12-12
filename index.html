@@ -2928,6 +2928,7 @@ var qrcode = function() {
           <div class="note">${[b.type, b.style, b.extras, b.soloFee != null ? 'solo $' + b.soloFee : '', b.regular, b.contact].filter(Boolean).map(esc).join(' · ')} · ${esc(FLYER[b.flyer] || 'Real photos')}${next.length ? ' · booked ' + next.map(md).join(', ') : ''}${past.length ? ' · played ' + past.map(md).join(', ') : ''}</div>
           ${(b.history || []).length > 1 ? `<div class="note">Cost history: ${b.history.map(h => esc(h.date ? md(h.date) : '') + ' $' + h.fee).join(' → ')}</div>` : ''}
           <form class="newform" data-band-save="${esc(b.id)}">
+            <label>Name<input name="bname" value="${esc(b.name || '')}" required></label>
             <label>Usual cost ($)<input name="fee" inputmode="numeric" value="${b.fee != null ? esc(b.fee) : ''}"></label>
             <label>Solo price ($)<input name="soloFee" inputmode="numeric" value="${b.soloFee != null ? esc(b.soloFee) : ''}"></label>
             <label>Lineup<input name="type" value="${esc(b.type || '')}" placeholder="Solo, Duo, Trio, Band"></label>
@@ -2958,11 +2959,22 @@ var qrcode = function() {
     const old = (cur && cur.data) || {};
     const fee = f.fee.value.replace(/[^0-9.]/g, '');
     const solo = f.soloFee.value.replace(/[^0-9.]/g, '');
-    const next = { ...old, type: f.type.value.trim(), regular: f.regular.value.trim(), extras: f.extras.value.trim(), style: f.style.value.trim(), flyer: f.flyer.value, contact: f.contact.value.trim(), notes: f.notes.value.trim() };
+    // Rename (Rick, Dec 12 2026: fix a misspelled name). The old name is kept as an alias so past nights still match, and upcoming events with the old name are renamed too.
+    const newName = f.bname.value.trim().replace(/\s+/g, ' '), oldName = old.name || '';
+    const renamed = newName && newName !== oldName;
+    const next = { ...old, name: newName || oldName, type: f.type.value.trim(), regular: f.regular.value.trim(), extras: f.extras.value.trim(), style: f.style.value.trim(), flyer: f.flyer.value, contact: f.contact.value.trim(), notes: f.notes.value.trim() };
     if (fee === '') delete next.fee; else next.fee = +fee;
     if (solo === '') delete next.soloFee; else next.soloFee = +solo;
     if (fee !== '' && +fee !== old.fee) next.history = [...(old.history || []), { date: new Date().toISOString().slice(0, 10), fee: +fee }];
+    if (renamed) next.aliases = [...new Set([...(old.aliases || []), oldName].filter(a => a && bkey(a) !== bkey(newName)))];
     const { error } = await sb.from('docs').upsert({ collection: 'bands', id, data: next });
+    let evRenamed = 0;
+    if (!error && renamed && bkey(oldName) !== bkey(newName)) {
+      const today = new Date().toISOString().slice(0, 10);
+      const evIds = (window.__hqEvents ? window.__hqEvents() : []).filter(e => e.date >= today && bkey(e.name) === bkey(oldName)).map(e => e.id);
+      if (evIds.length) { const { data: evs } = await sb.from('docs').select('id,data').eq('collection', 'events').in('id', evIds);
+        for (const r of (evs || [])) { const { error: e3 } = await sb.from('docs').upsert({ collection: 'events', id: r.id, data: { ...r.data, name: newName } }); if (!e3) evRenamed++; } }
+    }
     let moved = 0;
     if (!error && fee !== '' && +fee !== old.fee) {
       const keys = [next.name, ...(next.aliases || [])].map(bkey); const today = new Date().toISOString().slice(0, 10);
@@ -2970,7 +2982,7 @@ var qrcode = function() {
       if (ids.length) { const { data: fr } = await sb.from('docs').select('id,data').eq('collection', 'bandfees').in('id', ids);
         for (const r of (fr || []).filter(r => r.data && r.data.source === 'baseline')) { const { error: e2 } = await sb.from('docs').upsert({ collection: 'bandfees', id: r.id, data: { ...r.data, fee: +fee, updatedAt: new Date().toISOString() } }); if (!e2) moved++; } }
     }
-    const m = f.querySelector('[data-band-msg]'); m.textContent = error ? "Couldn't save. Try again." : 'Saved.' + (moved ? ` Updated ${moved} upcoming night${moved > 1 ? 's' : ''}.` : '');
+    const m = f.querySelector('[data-band-msg]'); m.textContent = error ? "Couldn't save. Try again." : 'Saved.' + (renamed ? ` Renamed to ${newName}.` : '') + (evRenamed ? ` Renamed ${evRenamed} upcoming event${evRenamed > 1 ? 's' : ''}.` : '') + (moved ? ` Updated ${moved} upcoming night${moved > 1 ? 's' : ''}.` : '');
     if (!error) setTimeout(() => fillBands(f.closest('#bandscard')), 600);
   });
   async function fillData(el) {
