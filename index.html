@@ -2908,6 +2908,10 @@ var qrcode = function() {
   const bkey = n => String(n || '').toLowerCase().replace(/&/g, 'and').replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '');
   const slug = n => String(n || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const FLYER = { photos: 'Real photos', logo: 'Logo only', name: 'Name only' };
+  // Booking phone in its own field, tap to call on a phone (Rick, Dec 12 2026)
+  const telDigits = p => { const d = String(p || '').replace(/\D/g, ''); return d.length === 10 ? '+1' + d : d.length === 11 && d[0] === '1' ? '+' + d : ''; };
+  const telShow = p => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(p || ''); };
+  const telLink = p => telDigits(p) ? `<a class="tellink" href="tel:${telDigits(p)}">📞 ${esc(telShow(p))}</a>` : esc(p || '');
   async function fillBands(el) {
     el.dataset.filled = '1';
     el.innerHTML = '<div class="note">Loading the band list…</div>';
@@ -2925,7 +2929,7 @@ var qrcode = function() {
         const keys = [b.name, ...(b.aliases || [])].map(bkey); const mine = evs.filter(e => keys.includes(bkey(e.name))).map(e => e.date).sort();
         const past = mine.filter(d => d < today), next = mine.filter(d => d >= today);
         return `<li><details><summary class="gtop"><span class="bandbtn" role="button"><span class="bandclef" aria-hidden="true">🎵</span>${esc(b.name)}</span><span class="owedamt"><b>${b.fee != null ? '$' + Number(b.fee).toLocaleString() : '<span class="note">no cost yet</span>'}</b></span></summary>
-          <div class="note">${[b.type, b.style, b.extras, b.soloFee != null ? 'solo $' + b.soloFee : '', b.regular, b.contact].filter(Boolean).map(esc).join(' · ')} · ${esc(FLYER[b.flyer] || 'Real photos')}${next.length ? ' · booked ' + next.map(md).join(', ') : ''}${past.length ? ' · played ' + past.map(md).join(', ') : ''}</div>
+          ${b.contact || b.phone ? `<div class="bandcall">${b.contact ? `<span>${esc(b.contact)}</span>` : ''}${b.phone ? telLink(b.phone) : ''}</div>` : ''}<div class="note">${[b.type, b.style, b.extras, b.soloFee != null ? 'solo $' + b.soloFee : '', b.regular].filter(Boolean).map(esc).join(' · ')}${[b.type, b.style, b.extras, b.soloFee, b.regular].some(x => x != null && x !== '') ? ' · ' : ''}${esc(FLYER[b.flyer] || 'Real photos')}${next.length ? ' · booked ' + next.map(md).join(', ') : ''}${past.length ? ' · played ' + past.map(md).join(', ') : ''}</div>
           ${(b.history || []).length > 1 ? `<div class="note">Cost history: ${b.history.map(h => esc(h.date ? md(h.date) : '') + ' $' + h.fee).join(' → ')}</div>` : ''}
           <form class="newform" data-band-save="${esc(b.id)}">
             <label>Name<input name="bname" value="${esc(b.name || '')}" required></label>
@@ -2936,11 +2940,12 @@ var qrcode = function() {
             <label>Regular night<input name="regular" value="${esc(b.regular || '')}" placeholder="e.g. Third Friday every month"></label>
             <label>Music style<input name="style" value="${esc(b.style || '')}"></label>
             <label>Flyer<select name="flyer">${Object.entries(FLYER).map(([k, v]) => `<option value="${k}"${(b.flyer || 'photos') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-            <label>Booking contact<input name="contact" value="${esc(b.contact || '')}" placeholder="name, phone or email"></label>
+            <label>Booking contact<input name="contact" value="${esc(b.contact || '')}" placeholder="name or email"></label>
+            <label>Phone<input name="phone" type="tel" inputmode="tel" autocomplete="off" value="${esc(b.phone ? telShow(b.phone) : '')}" placeholder="(805) 555-1234"></label>
             <label>Notes<input name="notes" value="${esc(b.notes || '')}"></label>
             <div class="bagbtns"><button type="submit" class="btn">Save</button><span class="note" data-band-msg role="status"></span></div>
           </form></details></li>`; }).join('')}</ul>
-      <form class="newform" data-band-add><label>New entertainment name<input name="name" required placeholder="e.g. a band, duo or karaoke host"></label><label>Usual cost ($)<input name="fee" inputmode="numeric"></label><div class="bagbtns"><button type="submit" class="btn ghost">Add Entertainment</button></div></form>`;
+      <form class="newform" data-band-add><label>New entertainment name<input name="name" required placeholder="e.g. a band, duo or karaoke host"></label><label>Usual cost ($)<input name="fee" inputmode="numeric"></label><label>Booking contact<input name="contact" placeholder="name or email"></label><label>Phone<input name="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="(805) 555-1234"></label><div class="bagbtns"><button type="submit" class="btn ghost">Add Entertainment</button></div></form>`;
   }
   document.addEventListener('submit', async e => {
     const f = e.target.closest('[data-band-save]'), add = e.target.closest('[data-band-add]');
@@ -2949,7 +2954,10 @@ var qrcode = function() {
     if (add) {
       const name = add.name.value.trim(); if (!name) return;
       const fee = add.fee.value.replace(/[^0-9.]/g, '');
-      const d = { name, flyer: 'photos' }; if (fee) { d.fee = +fee; d.history = [{ date: new Date().toISOString().slice(0, 10), fee: +fee }]; }
+      const d = { name, flyer: 'photos' };
+      if (add.contact.value.trim()) d.contact = add.contact.value.trim();
+      if (add.phone.value.trim()) d.phone = telShow(add.phone.value.trim()).replace(/^\((\d{3})\) (\d{3})-(\d{4})$/, '$1-$2-$3');
+      if (fee) { d.fee = +fee; d.history = [{ date: new Date().toISOString().slice(0, 10), fee: +fee }]; }
       const { error } = await sb.from('docs').upsert({ collection: 'bands', id: slug(name), data: d });
       if (error) { alert("Couldn't add the band."); return; }
       fillBands(add.closest('#bandscard')); return;
@@ -2963,6 +2971,7 @@ var qrcode = function() {
     const newName = f.bname.value.trim().replace(/\s+/g, ' '), oldName = old.name || '';
     const renamed = newName && newName !== oldName;
     const next = { ...old, name: newName || oldName, type: f.type.value.trim(), regular: f.regular.value.trim(), extras: f.extras.value.trim(), style: f.style.value.trim(), flyer: f.flyer.value, contact: f.contact.value.trim(), notes: f.notes.value.trim() };
+    const ph = f.phone.value.trim(); if (ph) next.phone = telShow(ph).replace(/^\((\d{3})\) (\d{3})-(\d{4})$/, '$1-$2-$3'); else delete next.phone;
     if (fee === '') delete next.fee; else next.fee = +fee;
     if (solo === '') delete next.soloFee; else next.soloFee = +solo;
     if (fee !== '' && +fee !== old.fee) next.history = [...(old.history || []), { date: new Date().toISOString().slice(0, 10), fee: +fee }];
@@ -3324,7 +3333,7 @@ nav.tabs a[hidden]{display:none!important}
 .ictl button{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--zebra);color:var(--ink);font-size:1.1rem;font-weight:700;cursor:pointer}
 .ictl input{width:64px;height:38px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:1rem;font-variant-numeric:tabular-nums}
 .ictl input.has{border-color:var(--good);font-weight:700}
-.ntfsms{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.ntfsms .ntfchips{margin:6px 0}.ntfcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 12px}.ntfcard h3{margin:0 0 2px;font-size:1rem;color:var(--teal,#0f4c5c)}.ntfrow{display:grid;grid-template-columns:70px 1fr;gap:6px 10px;align-items:start;margin-top:10px}.ntflbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-top:6px}.ntfchips{display:flex;flex-wrap:wrap;gap:6px}.ntfchip{display:inline-flex;align-items:center;gap:4px;font-size:.85rem;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--teal,#0f4c5c) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--teal,#0f4c5c) 30%,var(--line))}.ntfchip button{font:inherit;font-weight:700;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;line-height:1}.ntfchip button:hover{background:#fde3e0;color:#c0392b}.ntfadd{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}.ntfadd input{font:inherit;flex:1;min-width:200px;max-width:320px;min-height:34px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.bandcall{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:6px 0 4px;font-weight:600}.tellink{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--accent,#0f4c5c);font-weight:700}.ntfsms{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.ntfsms .ntfchips{margin:6px 0}.ntfcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 12px}.ntfcard h3{margin:0 0 2px;font-size:1rem;color:var(--teal,#0f4c5c)}.ntfrow{display:grid;grid-template-columns:70px 1fr;gap:6px 10px;align-items:start;margin-top:10px}.ntflbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-top:6px}.ntfchips{display:flex;flex-wrap:wrap;gap:6px}.ntfchip{display:inline-flex;align-items:center;gap:4px;font-size:.85rem;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--teal,#0f4c5c) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--teal,#0f4c5c) 30%,var(--line))}.ntfchip button{font:inherit;font-weight:700;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;line-height:1}.ntfchip button:hover{background:#fde3e0;color:#c0392b}.ntfadd{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}.ntfadd input{font:inherit;flex:1;min-width:200px;max-width:320px;min-height:34px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .secgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:8px 0 12px}.seccard{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}.seccard:hover{border-color:var(--teal,#0f4c5c)}.seccard.on{border:2px solid var(--teal,#0f4c5c);background:color-mix(in srgb,var(--teal,#0f4c5c) 6%,var(--surface))}.sechd{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sechd b{font-size:1.05rem}.sccust{color:#7a4fb3}.secn{margin-left:auto;font-size:.78rem;color:var(--muted)}.secchips{display:flex;flex-wrap:wrap;gap:4px}.secchip{font-size:.72rem;padding:1px 8px;border-radius:999px;background:var(--zebra)}.secchip i{font-style:normal;opacity:.7}.secchip.add{background:color-mix(in srgb,var(--teal,#0f4c5c) 16%,var(--surface));font-weight:700}.secchip.all{background:var(--teal,#0f4c5c);color:#fff}.secedit{border:2px solid var(--teal,#0f4c5c);border-radius:12px;padding:12px;margin:6px 0 14px}.secform{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}.secform label{display:flex;flex-direction:column;font-size:.75rem;font-weight:700;color:var(--muted);gap:3px}.secform input{font:inherit;font-weight:400;min-height:34px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:200px}.sectbl select{font:inherit;min-height:32px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.secnew{margin-top:6px}.sectbl tr.secgrp td{background:color-mix(in srgb,var(--teal,#0f4c5c) 10%,var(--surface))!important;font-weight:800;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--teal,#0f4c5c)}.secchip.act{border:1px dashed color-mix(in srgb,var(--teal,#0f4c5c) 40%,transparent)}.secnew>summary{list-style:none;display:inline-block}.secnew>summary::-webkit-details-marker{display:none}
 .btn{border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;background:var(--teal);color:var(--teal-ink);cursor:pointer;justify-self:start}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
