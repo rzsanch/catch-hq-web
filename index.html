@@ -4944,7 +4944,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     {key:'price_alert_to', title:'Price change alerts', when:'Right after each new vendor invoice comes in', what:'Every price that went up or down on the invoice (red = up 5%+, green = down 5%+).'},
     {key:'audit_to', title:'Daily cash & tip audit', when:'Every morning, about 5:30 AM', what:'Yesterday at a glance, drawers, tip-outs, discounts, gift cards and chargebacks.', cc:'audit_cc'},
     {key:'stale_vendor_to', title:'Weekly vendor check', when:'Mondays, about 8:20 AM', what:'Vendors with no invoice in The Catch HQ for more than 2 weeks.'},
-    {key:'missing_inv_to', title:'Missing main-vendor invoice', when:'Mondays, about 9:20 AM (also a phone notification)', what:'Sysco, Pacific Coast Produce, IFS or Andersen with no invoice last week.'}];
+    {key:'missing_inv_to', title:'Missing main-vendor invoice', when:'Mondays, about 9:20 AM (also a phone notification)', what:'Sysco, Pacific Coast Produce, IFS or Andersen with no invoice last week.'},
+    {key:'menu_change_to', title:'Toast menu changes to publish', when:'Within the hour after a menu change is made in the app', what:'New items, price changes, renames and rollbacks put into Toast that need someone to review and publish.'},
+    {key:'print_folder_to', title:'Weekly print-folder update', when:'Mondays, with the weekly summary', what:'The Weekly Highlights, band flyers and event PDFs added to the Teams print folder.', cc:'print_folder_cc'}];
   function ntfLoad(){ if(S.ntf&&S.ntf.loading) return; S.ntf={...(S.ntf||{}),loading:true};
     window.__sb.rpc('owner_notify_lists').then(({data,error})=>{ S.ntf={lists:data||{}, err:error?"Couldn't load the notification lists.":null, msg:(S.ntf||{}).msg}; if(lsGet('hq.settab','app')==='notify') render(); }); }
   function ntfTab(){ const N=S.ntf; if(!N||(!N.lists&&!N.err)){ ntfLoad(); return '<div class="note">Loading notification lists…</div>'; } if(N.err) return `<div class="note">${esc(N.err)}</div>`;
@@ -4953,9 +4955,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <form class="ntfadd" data-ntfadd="${esc(key)}"><input type="email" list="ntfall" placeholder="name@email.com" aria-label="Add an email to ${esc(label)}" autocomplete="off" required><button type="submit" class="mini">+ Add</button></form></div>`; };
     return `${N.msg?`<div class="note" role="status">${esc(N.msg)}</div>`:''}<p class="note">Who gets each automatic email. Changes take effect with the next email. Owners only.</p><datalist id="ntfall">${all.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
       ${NTF.map(d=>`<div class="ntfcard"><h3>${esc(d.title)}</h3><div class="vsub">${esc(d.when)} · ${esc(d.what)}</div>${list(d.key,d.cc?'To':'Send to')}${d.cc?list(d.cc,'Cc'):''}</div>`).join('')}
-      <p class="note">Not listed here yet: Toast menu change emails (Rick only while testing) and the weekly print-folder email to Julio.</p>`; }
+`; }
   async function ntfSave(key,emails,msg){ const { data, error } = await window.__sb.rpc('owner_set_notify_list',{p_key:key,p_emails:emails});
-    if(error){ S.ntf.msg=/needs at least one/.test(error.message)?'The daily audit email needs at least one person in To.':/not an email/.test(error.message)?"That doesn't look like an email address.":"Couldn't save the change."; }
+    if(error){ S.ntf.msg=/needs at least one/.test(error.message)?'This email needs at least one person in To.':/not an email/.test(error.message)?"That doesn't look like an email address.":"Couldn't save the change."; }
     else { S.ntf.lists[key]=data||[]; S.ntf.msg=msg; } render(); }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-ntfrm]'); if(!b) return; const [key,em]=b.dataset.ntfrm.split('|'); const cur=(S.ntf.lists[key]||[]).filter(x=>x!==em);
     const d=NTF.find(x=>x.key===key||x.cc===key); ntfSave(key,cur,`Removed ${em} from ${d?d.title:'the list'}.`); });
