@@ -2849,16 +2849,19 @@ var qrcode = function() {
   async function fillTeam(el) {
     el.dataset.filled = '1';
     if (me.role !== 'owner') { el.innerHTML = '<div class="note">Rick and Dave manage who can use the app.</div>'; return; }
-    const [{ data: inv }, { data: prof }] = await Promise.all([
+    const [{ data: inv }, { data: prof }, { data: ro }] = await Promise.all([
       sb.from('staff_invites').select('*').order('role').order('full_name'),
-      sb.from('profiles').select('email,role,active')
+      sb.from('profiles').select('email,role,active'),
+      sb.rpc('owner_role_options')
     ]);
+    // Roles come from Settings → Security (Rick, Dec 12 2026), including custom roles.
+    const RO = (ro && ro.length) ? ro.map(r => [r.key, r.name]) : Object.entries(ROLE_NAMES);
     const signed = new Set((prof || []).map(p => p.email));
-    el.innerHTML = `<div class="note">People on this list can create a password and sign in with their email. Owners see everything and manage this list. GMs see every tab. Inventory sees bar and food counts only. Employees (staff on shift) see Events, Reservations and Captain's Club.</div>
-      <ul class="guests">${(inv || []).map(p => `<li><div class="gtop"><b>${esc(p.full_name)}</b><span class="owedamt">${p.email === me.email ? `<span class="note">Owner (you)</span>` : `<select class="mini" data-team-role="${esc(p.email)}" aria-label="Access for ${esc(p.full_name)}">${['owner','gm','inventory','employee','instore'].map(r => `<option value="${r}"${r === p.role ? ' selected' : ''}>${r === 'gm' ? 'GM' : r === 'instore' ? 'In Store' : r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select>`}${p.email === me.email ? '' : `${signed.has(p.email) ? `<button type="button" class="mini" data-team-reset="${esc(p.email)}">Reset password</button>` : ''}<button type="button" class="mini" data-team-remove="${esc(p.email)}">Remove</button>`}</span></div><div class="note">${esc(p.email)} · ${signed.has(p.email) ? 'signed in' : 'not signed in yet'}</div></li>`).join('')}</ul>
+    el.innerHTML = `<div class="note">People on this list can create a password and sign in with their email. Owners see everything and manage this list. What each role can see is set in Settings → Security.</div>
+      <ul class="guests">${(inv || []).map(p => `<li><div class="gtop"><b>${esc(p.full_name)}</b><span class="owedamt">${p.email === me.email ? `<span class="note">Owner (you)</span>` : `<select class="mini" data-team-role="${esc(p.email)}" aria-label="Access for ${esc(p.full_name)}">${RO.map(([k, v]) => `<option value="${esc(k)}"${k === p.role ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`}${p.email === me.email ? '' : `${signed.has(p.email) ? `<button type="button" class="mini" data-team-reset="${esc(p.email)}">Reset password</button>` : ''}<button type="button" class="mini" data-team-remove="${esc(p.email)}">Remove</button>`}</span></div><div class="note">${esc(p.email)} · ${signed.has(p.email) ? 'signed in' : 'not signed in yet'}</div></li>`).join('')}</ul>
       <form class="newform" data-team-add><label>Name<input name="n" required placeholder="e.g. Francisco"></label>
       <label>Email<input name="e" type="email" required placeholder="name@example.com" autocomplete="off"></label>
-      <label>Access<select name="r">${Object.entries(ROLE_NAMES).map(([k, v]) => `<option value="${k}"${k === 'inventory' ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label>Access<select name="r">${RO.map(([k, v]) => `<option value="${esc(k)}"${k === 'inventory' ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
       <div class="bagbtns"><button type="submit" class="btn">Add person</button></div><div class="note" data-team-msg role="status"></div></form>`;
   }
   document.addEventListener('change', async e => {
@@ -3299,6 +3302,7 @@ nav.tabs a[hidden]{display:none!important}
 .ictl input{width:64px;height:38px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:1rem;font-variant-numeric:tabular-nums}
 .ictl input.has{border-color:var(--good);font-weight:700}
 .ntfcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 12px}.ntfcard h3{margin:0 0 2px;font-size:1rem;color:var(--teal,#0f4c5c)}.ntfrow{display:grid;grid-template-columns:70px 1fr;gap:6px 10px;align-items:start;margin-top:10px}.ntflbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-top:6px}.ntfchips{display:flex;flex-wrap:wrap;gap:6px}.ntfchip{display:inline-flex;align-items:center;gap:4px;font-size:.85rem;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--teal,#0f4c5c) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--teal,#0f4c5c) 30%,var(--line))}.ntfchip button{font:inherit;font-weight:700;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;line-height:1}.ntfchip button:hover{background:#fde3e0;color:#c0392b}.ntfadd{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}.ntfadd input{font:inherit;flex:1;min-width:200px;max-width:320px;min-height:34px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.secgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:8px 0 12px}.seccard{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}.seccard:hover{border-color:var(--teal,#0f4c5c)}.seccard.on{border:2px solid var(--teal,#0f4c5c);background:color-mix(in srgb,var(--teal,#0f4c5c) 6%,var(--surface))}.sechd{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sechd b{font-size:1.05rem}.sccust{color:#7a4fb3}.secn{margin-left:auto;font-size:.78rem;color:var(--muted)}.secchips{display:flex;flex-wrap:wrap;gap:4px}.secchip{font-size:.72rem;padding:1px 8px;border-radius:999px;background:var(--zebra)}.secchip i{font-style:normal;opacity:.7}.secchip.add{background:color-mix(in srgb,var(--teal,#0f4c5c) 16%,var(--surface));font-weight:700}.secchip.all{background:var(--teal,#0f4c5c);color:#fff}.secedit{border:2px solid var(--teal,#0f4c5c);border-radius:12px;padding:12px;margin:6px 0 14px}.secform{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}.secform label{display:flex;flex-direction:column;font-size:.75rem;font-weight:700;color:var(--muted);gap:3px}.secform input{font:inherit;font-weight:400;min-height:34px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:200px}.sectbl select{font:inherit;min-height:32px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.secnew{margin-top:6px}.secnew>summary{list-style:none;display:inline-block}.secnew>summary::-webkit-details-marker{display:none}
 .btn{border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;background:var(--teal);color:var(--teal-ink);cursor:pointer;justify-self:start}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .photos figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -4620,12 +4624,19 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
 
   const TABNAMES={msgs:'Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club"};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
-  const limitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.instore?['team','msgs','book','events','reservations','club']:window.__hqMe&&window.__hqMe.demo?['team','me','msgs','book','events','reservations']:['team','me','msgs','book','events','reservations','club']):['inventory','team','msgs','book']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
+  // Roles & access (Rick, Dec 12 2026): extra parts of the app granted to a role in Settings → Security.
+  const ACC_TABS=['glance','drawers','tipouts','discounts','promos','events','reservations','clockins','inventory','team','sched','costs'];
+  const gr=el=>!!(S.isOwner||(S.acc&&S.acc.grants&&S.acc.grants[el]));
+  const grW=el=>!!(S.isOwner||(S.acc&&S.acc.grants&&S.acc.grants[el]==='write'));
+  const limitedTabs=()=>{ const extra=ACC_TABS.filter(k=>k!=='costs'&&k!=='sched'&&S.acc&&S.acc.grants&&S.acc.grants[k]);
+    if(S.acc&&S.acc.builtin===false) return [...new Set([...extra,'msgs','book'])];
+    return [...new Set([...baseLimitedTabs(),...extra])]; };
+  const baseLimitedTabs=()=>S.role==='employee'?(window.__hqMe&&window.__hqMe.instore?['team','msgs','book','events','reservations','club']:window.__hqMe&&window.__hqMe.demo?['team','me','msgs','book','events','reservations']:['team','me','msgs','book','events','reservations','club']):['inventory','team','msgs','book']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
   const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
   // Build Schedule is owners-only for now (Rick, Dec 11 2026: until we're ready to publish from Catch HQ). Set true to give GMs Build again.
-  const SCHED_FOR_GM=false; const canSched=()=>S.isOwner||(SCHED_FOR_GM&&S.full);
-  function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!S.isOwner)||(a.dataset.p==='sched'&&!canSched())||(a.dataset.p==='me'&&S.role!=='employee')); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
+  const SCHED_FOR_GM=false; const canSched=()=>S.isOwner||(SCHED_FOR_GM&&S.full)||grW('sched');
+  function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=h.includes(a.dataset.p)||(a.dataset.p==='costs'&&!gr('costs'))||(a.dataset.p==='sched'&&!canSched())||(a.dataset.p==='me'&&S.role!=='employee')); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
   const ACCENTS=[['teal','Harbor teal','#0f4c5c'],['navy','Navy','#1f3a68'],['ocean','Ocean blue','#0b6e99'],['burgundy','Burgundy','#7a1f35'],['forest','Forest green','#2f5d3a'],['slate','Slate','#3d4752'],['purple','Deep purple','#4b2a7b'],['pink','Pink','#d63f86'],['yellow','Yellow','#e3b400']];
   const getLook=()=>{ if(S.look) return S.look; try{ return JSON.parse(localStorage.getItem('hq.look')||'{}'); }catch(e){ return {}; } };
   function applyLook(){ const L=getLook(), r=document.documentElement; if(L.theme==='light'||L.theme==='dark') r.setAttribute('data-theme',L.theme); else if(S.lookTouched) r.removeAttribute('data-theme'); r.setAttribute('data-accent',L.accent||'teal'); }
@@ -4703,11 +4714,72 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="pcsum"><b>${rows.length}</b> price change${rows.length===1?'':'s'} on <b>${Object.keys(inv).length}</b> invoice${Object.keys(inv).length===1?'':'s'} · <span class="up">${up} up</span> · <span class="dn">${dn} down</span></div>
       ${blocks||'<div class="note">No price changes for these filters.</div>'}
       <div class="note">Same comparison as the price-change emails: each item's price on an invoice vs the last invoice from the same vendor for the same item and pack size. Seafood per lb; bar items per bottle or keg.</div>`; }
+  // ===== Security → Roles & access (Rick, Dec 12 2026) =====
+  const ACC_EL=[
+    ['glance','At a glance','Sidebar',false,'Sales, labor and yesterday at a glance'],
+    ['drawers','Drawers','Sidebar',true,'Enter drawer counts and cash bags'],
+    ['tipouts','Tip-outs','Sidebar',true,'Tip-outs and tip bags'],
+    ['discounts','Discounts','Sidebar',false,'Discounts issued in Toast'],
+    ['promos','Specials','Sidebar',true,'Weekly specials and promos'],
+    ['events','Events','Sidebar',true,'Events calendar, guest lists and check-ins'],
+    ['reservations','Reservations','Sidebar',false,'Toast reservations'],
+    ['clockins','Clock-ins','Sidebar',false,'Early clock-ins and punches'],
+    ['inventory','Inventory','Sidebar',true,'Bar and food counts, recipes'],
+    ['team','My Schedule','Sidebar',false,'The posted team schedule'],
+    ['sched','Build Schedule','Sidebar',true,'Build and edit the schedule (publishing tools also need GM)'],
+    ['costs','Owners (Costs)','Sidebar',true,'Food and bar cost, invoices, owner reports'],
+    ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers'],
+    ['vendors','Vendors','Settings',true,'Vendor list, profiles and invoices'],
+    ['prices','Price Changes','Settings',false,'Vendor price changes'],
+    ['ent','Entertainment','Settings',true,'Bands and band fees'],
+    ['notify','Notifications','Settings',true,'Who gets the automatic emails'],
+    ['refresh','Refresh data','Settings',true,'Pull the latest from Toast and 7shifts']];
+  const ACC_BASE={owner:'all',demo:'demo',
+    gm:{glance:'write',drawers:'write',tipouts:'write',discounts:'read',promos:'write',events:'write',reservations:'read',clockins:'read',inventory:'write',team:'read',vendors:'write',prices:'read'},
+    inventory:{inventory:'write',team:'read'},
+    employee:{events:'read',reservations:'read',team:'read'},
+    instore:{events:'read',reservations:'read',team:'read'}};
+  const LVL={read:'Read only',write:'Read & write'};
+  function secLoad(){ if(S.sec&&S.sec.loading) return; S.sec={...(S.sec||{}),loading:true};
+    window.__sb.rpc('owner_roles').then(({data,error})=>{ S.sec={...S.sec,loading:false,roles:data||[],err:error?"Couldn't load roles.":null}; if(lsGet('hq.settab','app')==='security') render(); }); }
+  function secTab(){ const Q=S.sec; if(!Q||(!Q.roles&&!Q.err)){ secLoad(); return '<div class="note">Loading roles…</div>'; } if(Q.err) return `<div class="note">${esc(Q.err)}</div>`;
+    const open=Q.open&&Q.roles.find(r=>r.key===Q.open);
+    const sum=r=>{ const b=ACC_BASE[r.key]; if(b==='all') return '<span class="secchip all">Everything</span>'; if(b==='demo') return '<span class="secchip">Sample data only</span>';
+      const base=b||{}, g=r.grants||{}; const items=ACC_EL.filter(e=>base[e[0]]||g[e[0]]).map(e=>{ const lv=g[e[0]]&&(!base[e[0]]||g[e[0]]==='write')?g[e[0]]:base[e[0]]; return `<span class="secchip${g[e[0]]&&!base[e[0]]?' add':''}">${esc(e[1])}${lv==='read'?' <i>read</i>':''}</span>`; });
+      return items.length?items.join(''):'<span class="note">No access yet. Open the role to add parts of the app.</span>'; };
+    const card=r=>`<button type="button" class="seccard${Q.open===r.key?' on':''}" data-secopen="${esc(r.key)}"><span class="sechd"><b>${esc(r.name)}</b>${r.builtin?'<span class="pill">Built in</span>':'<span class="pill sccust">Custom</span>'}<span class="secn">${r.members} ${r.members===1?'person':'people'}${r.invited>r.members?` · ${r.invited-r.members} invited`:''}</span></span><span class="vsub">${esc(r.description||'')}</span><span class="secchips">${sum(r)}</span></button>`;
+    let ed='';
+    if(open){ const b=ACC_BASE[open.key], locked=open.locked, g=open.grants||{};
+      const rows=ACC_EL.map(e=>{ const base=(b&&typeof b==='object')?b[e[0]]:null, cur=g[e[0]]||'';
+        const opts=[['','No access'],['read','Read only']].concat(e[3]?[['write','Read & write']]:[]);
+        const ctl=locked?`<span class="note">${b==='all'?'Read & write':'—'}</span>`:base==='write'?'<span class="note">Included (read & write)</span>'
+          :`<select data-secset="${esc(e[0])}" aria-label="${esc(e[1])} access for ${esc(open.name)}">${opts.filter(o=>!(base==='read'&&o[0]==='read')).map(o=>`<option value="${o[0]}"${(cur||(base==='read'?'':''))===o[0]?' selected':''}>${o[0]===''&&base==='read'?'Included (read only)':o[1]}</option>`).join('')}</select>`;
+        return `<tr><td><b>${esc(e[1])}</b><span class="vsub">${esc(e[4])}</span></td><td>${esc(e[2])}</td><td>${ctl}</td></tr>`; }).join('');
+      ed=`<div class="secedit" id="secedit"><div class="vphd"><h3 style="margin:0">${esc(open.name)}</h3><button type="button" class="mini" data-secopen="">Close</button></div>
+        ${locked?`<div class="note">${open.key==='owner'?'Owners always have everything, including Team and passwords, App data and Security.':'The Demo login only sees sample data and can\'t be changed.'}</div>`:`
+        <form class="secform" data-secsave="${esc(open.key)}"><label>Role name<input name="n" value="${esc(open.name)}" required maxlength="40"></label><label>Short description<input name="d" value="${esc(open.description||'')}" maxlength="160"></label><button type="submit" class="mini">Save name</button></form>`}
+        <table class="vtbl sectbl"><thead><tr><th>Part of the app</th><th>Where</th><th>Access</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="note">Changes save right away and are checked by the server, not just hidden on screen. People in this role see new tabs the next time they open the app. Team and passwords, App data and Security stay owners only.</div>
+        ${!open.builtin?`<div class="bagbtns"><button type="button" class="btn ghost" data-secdel="${esc(open.key)}"${open.members||open.invited?' disabled title="Move everyone off this role first"':''}>Delete role</button></div>`:''}</div>`; }
+    return `${Q.msg?`<div class="note" role="status">${esc(Q.msg)}</div>`:''}<div class="note">Each role controls which parts of The Catch HQ a person sees and whether they can change things. Click a role to add parts of the app. Assign people to roles in Team and passwords.</div>
+      <div class="secgrid">${Q.roles.map(card).join('')}</div>${ed}
+      <details class="secnew"${Q.newOpen?' open':''}><summary class="btn">+ Create role</summary><form class="secform" data-secsave=""><label>Role name<input name="n" required maxlength="40" placeholder="e.g. Bookkeeper"></label><label>Short description<input name="d" maxlength="160" placeholder="What this role is for"></label><button type="submit" class="btn">Create role</button></form></details>`; }
+  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-secopen]'); if(!b) return; S.sec.open=b.dataset.secopen||null; S.sec.msg=null; render(); if(S.sec.open) setTimeout(()=>{ const el=document.getElementById('secedit'); el&&el.scrollIntoView({behavior:'smooth',block:'start'}); },50); });
+  document.addEventListener('change',async e=>{ const sel=e.target.closest&&e.target.closest('[data-secset]'); if(!sel) return; const Q=S.sec, role=Q.open, el=sel.dataset.secset, lv=sel.value;
+    const { data, error } = await window.__sb.rpc('owner_set_role_access',{p_role:role,p_element:el,p_level:lv||'none'});
+    const r=Q.roles.find(x=>x.key===role), nm=(ACC_EL.find(x=>x[0]===el)||[])[1];
+    if(error){ Q.msg="Couldn't save that change."; } else { r.grants=data||{}; Q.msg=`${r.name}: ${nm} ${lv?'set to '+LVL[lv].toLowerCase():'removed'}.`; } render(); });
+  document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('[data-secsave]'); if(!f) return; e.preventDefault(); const key=f.dataset.secsave, n=f.querySelector('[name=n]').value.trim(), d=f.querySelector('[name=d]').value.trim();
+    const { data, error } = await window.__sb.rpc('owner_save_role',{p_key:key,p_name:n,p_description:d});
+    if(error){ S.sec.msg=/already exists/.test(error.message)?'A role with that name already exists.':"Couldn't save the role."; render(); return; }
+    S.sec.msg=key?`Saved ${n}.`:`Created ${n}. Now pick what it can see.`; S.sec.open=data; S.sec.newOpen=false; S.sec.roles=null; secLoad(); });
+  document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-secdel]'); if(!b||b.disabled) return; if(!confirm('Delete this role? This can\'t be undone.')) return;
+    const { error } = await window.__sb.rpc('owner_delete_role',{p_role:b.dataset.secdel}); S.sec.msg=error?(/move everyone/.test(error.message)?'Move everyone off this role first (Team and passwords).':"Couldn't delete the role."):'Role deleted.'; if(!error){ S.sec.open=null; S.sec.roles=null; secLoad(); } else render(); });
   function admBody(t){ return {refresh:'<section class="card"><h2>Refresh data</h2><div id="refreshcard"></div></section>',
       team:'<section class="card"><h2>Team and passwords</h2><div id="teamcard"></div></section>',
       data:'<section class="card"><h2>App data</h2><div id="datacard"></div></section>',
 
-      security:'<section class="card"><h2>Security</h2><div class="note">Every screen\'s data is locked on the server by role. Owners see everything plus the owner-only tabs in Settings (Notifications, Refresh data, Team and passwords, App data, Security). GMs see every tab. Inventory sees bar and food counts only. Removing someone cuts off their access right away.</div></section>'}[t]; }
+      security:`<section class="card"><h2>Security · Roles & access</h2>${secTab()}</section>`}[t]; }
   // Owner admin tabs moved into Settings (Rick, Dec 12 2026); the old #admin page now opens Settings.
   function admin(){ let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(a=>a[0]===t)) t='refresh'; lsSet('hq.settab',t); try{ history.replaceState(null,'','#settings'); }catch(x){} S.panel='settings'; return settings(); }
   // ---- Messages (Rick, Dec 9 2026): Announcements (managers post), Whole team, FOH, BOH, and private direct messages.
@@ -4964,7 +5036,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function settings(){ const h=getHidden();
     // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment, Notifications and the admin tabs (Refresh data, Team and passwords, App data, Security) owners only (Dec 12 2026).
     const mgr=!S.limited&&(S.isOwner||S.role==='gm');
-    const ST=[['app','App Settings']].concat(S.isOwner?[['emps','Employees (Toast)']]:[]).concat(mgr?[['vendors','Vendors'],['prices','Price Changes']]:[]).concat(S.isOwner?[['ent','Entertainment'],['notify','Notifications']].concat(ADMT):[]);
+    const g2=el=>!S.mimic&&gr(el);
+    const ST=[['app','App Settings']].concat(g2('emps')?[['emps','Employees (Toast)']]:[]).concat(mgr||g2('vendors')?[['vendors','Vendors']]:[]).concat(mgr||g2('prices')?[['prices','Price Changes']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
     let st=lsGet('hq.settab','app'); if(!ST.some(x=>x[0]===st)) st='app';
     const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
     if(ST.length>1){ const tabs=foldTabs(ST,st,'data-settab');
@@ -6394,7 +6467,7 @@ Dave and Rick</div></details></div>
     if(S.panel==='tipouts' && S.tipView==='week'){ m.innerHTML = tipSwitch() + tipWeek(); return; }
     if(S.panel==='tipouts' && S.tipView==='boh' && S.isOwner){ m.innerHTML = tipSwitch() + bohView(); return; }
     if(S.panel==='tipouts' && S.tipView==='audit' && S.isOwner){ m.innerHTML = tipSwitch() + tipAudit(); return; }
-    if(S.panel==='costs'){ if(!S.isOwner){ m.innerHTML='<div class="empty">Owners only.</div>'; return; } costSub(); m.innerHTML = costsView(); return; }
+    if(S.panel==='costs'){ if(!gr('costs')){ m.innerHTML='<div class="empty">Owners only.</div>'; return; } costSub(); m.innerHTML = costsView(); return; }
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? pillbar(S.days.map(d=>fmtDay(d)),'data-day',S.idx) : '');
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
@@ -6418,7 +6491,7 @@ Dave and Rick</div></details></div>
   document.addEventListener('focusin',e=>{ if(e.target.matches&&e.target.matches('.tcell')){ window.__tcBusy=true; clearTimeout(window.__tcT); } });
   document.addEventListener('focusout',e=>{ if(e.target.matches&&e.target.matches('.tcell')&&!(e.relatedTarget&&e.relatedTarget.matches&&e.relatedTarget.matches('.tcell'))){ clearTimeout(window.__tcT); window.__tcT=setTimeout(()=>{ window.__tcBusy=false; if(S.panel==='inventory') render(); },400); } });
   const hdr=document.querySelector('header'); const setHH=()=>document.documentElement.style.setProperty('--hh', hdr.offsetHeight+'px'); setHH(); try{ new ResizeObserver(setHH).observe(hdr); }catch(e){ window.addEventListener('resize',setHH); }
-  function route(){ if(/^#staff\/[0-9a-f-]{36}$/i.test(location.hash)){ staffVerify(location.hash.slice(7)); return; } let h=location.hash.slice(1); if(h.startsWith('msgs/')){ S.msgChan=decodeURIComponent(h.slice(5)); h='msgs'; } else if(h==='msgs') S.msgChan=null; const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'||pnl==='costs')&&!S.isOwner) pnl='glance'; if(pnl==='admin'){ let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(x=>x[0]===t)) t='refresh'; lsSet('hq.settab',t); pnl='settings'; try{ history.replaceState(null,'','#settings'); }catch(x){} } if(pnl==='sched'&&!canSched()) pnl='glance'; if(pnl==='me'&&S.role!=='employee') pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
+  function route(){ if(/^#staff\/[0-9a-f-]{36}$/i.test(location.hash)){ staffVerify(location.hash.slice(7)); return; } let h=location.hash.slice(1); if(h.startsWith('msgs/')){ S.msgChan=decodeURIComponent(h.slice(5)); h='msgs'; } else if(h==='msgs') S.msgChan=null; const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if((pnl==='admin'&&!S.isOwner)||(pnl==='costs'&&!gr('costs'))) pnl='glance'; if(pnl==='admin'){ let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(x=>x[0]===t)) t='refresh'; lsSet('hq.settab',t); pnl='settings'; try{ history.replaceState(null,'','#settings'); }catch(x){} } if(pnl==='sched'&&!canSched()) pnl='glance'; if(pnl==='me'&&S.role!=='employee') pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&hid.includes(pnl)) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
   applyTabs();
   window.addEventListener('hashchange', route);
   (()=>{ const mainEl=document.getElementById('main'); let z=1, z0=1; try{ z=+localStorage.getItem('hq.zoom')||1; }catch(e){}
@@ -6740,6 +6813,7 @@ Dave and Rick</div></details></div>
   S.limited=!S.full;
   try{ S.isOwner=!!(user&&user.isOwner()); }catch(e){ S.isOwner=false; }
   try{ S.role=(user&&user.role&&user.role())||''; }catch(e){ S.role=''; }
+  try{ window.__sb.rpc('my_access').then(({data})=>{ if(data){ S.acc=data; applyTabs(); route(); } }); }catch(e){}
   if(window.ReactNativeWebView){ toNative({type:'ready'}); setTimeout(()=>toNative({type:'push'}),1500); }
   if(window.__hqMe&&window.__hqMe.demo&&!document.getElementById('demobar')) (document.querySelector('header')||document.body).insertAdjacentHTML('beforeend','<div id="demobar" role="status" style="flex-basis:100%;width:100%;margin-top:6px;border-radius:6px;background:#F4C462;color:#0E2142;text-align:center;font:600 13px/1.4 system-ui,sans-serif;padding:6px 10px">Demo account · sample data only, no real staff or guests</div>');
   try{ if(user&&user.me){ const mm=await user.me(); S.meName=(mm&&(mm.name||mm.email))||''; } }catch(e){}
