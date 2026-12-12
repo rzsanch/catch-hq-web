@@ -3298,6 +3298,7 @@ nav.tabs a[hidden]{display:none!important}
 .ictl button{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--zebra);color:var(--ink);font-size:1.1rem;font-weight:700;cursor:pointer}
 .ictl input{width:64px;height:38px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:1rem;font-variant-numeric:tabular-nums}
 .ictl input.has{border-color:var(--good);font-weight:700}
+.ntfcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 12px}.ntfcard h3{margin:0 0 2px;font-size:1rem;color:var(--teal,#0f4c5c)}.ntfrow{display:grid;grid-template-columns:70px 1fr;gap:6px 10px;align-items:start;margin-top:10px}.ntflbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-top:6px}.ntfchips{display:flex;flex-wrap:wrap;gap:6px}.ntfchip{display:inline-flex;align-items:center;gap:4px;font-size:.85rem;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--teal,#0f4c5c) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--teal,#0f4c5c) 30%,var(--line))}.ntfchip button{font:inherit;font-weight:700;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;line-height:1}.ntfchip button:hover{background:#fde3e0;color:#c0392b}.ntfadd{grid-column:2;display:flex;gap:6px;flex-wrap:wrap}.ntfadd input{font:inherit;flex:1;min-width:200px;max-width:320px;min-height:34px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .btn{border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;background:var(--teal);color:var(--teal-ink);cursor:pointer;justify-self:start}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .photos figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -4938,17 +4939,40 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(!S.full){ msg='Only managers can check staff cards.'; }
     else { try{ const { data, error } = await window.__sb.rpc('verify_staff_card',{p_card:id}); msg=error?"Couldn't check this card.":(data&&data.valid?`✓ ${data.name} is a current team member.`:'✗ This card is not active. The person is not on the current team.'); }catch(x){ msg="Couldn't check this card."; } }
     alert(msg); try{ history.replaceState(null,'','#'+(S.panel||'team')); }catch(x){} }
+  // Notifications subscriber lists (Rick, Dec 12 2026): owners add/remove who gets each automatic email.
+  const NTF=[
+    {key:'price_alert_to', title:'Price change alerts', when:'Right after each new vendor invoice comes in', what:'Every price that went up or down on the invoice (red = up 5%+, green = down 5%+).'},
+    {key:'audit_to', title:'Daily cash & tip audit', when:'Every morning, about 5:30 AM', what:'Yesterday at a glance, drawers, tip-outs, discounts, gift cards and chargebacks.', cc:'audit_cc'},
+    {key:'stale_vendor_to', title:'Weekly vendor check', when:'Mondays, about 8:20 AM', what:'Vendors with no invoice in The Catch HQ for more than 2 weeks.'},
+    {key:'missing_inv_to', title:'Missing main-vendor invoice', when:'Mondays, about 9:20 AM (also a phone notification)', what:'Sysco, Pacific Coast Produce, IFS or Andersen with no invoice last week.'}];
+  function ntfLoad(){ if(S.ntf&&S.ntf.loading) return; S.ntf={...(S.ntf||{}),loading:true};
+    window.__sb.rpc('owner_notify_lists').then(({data,error})=>{ S.ntf={lists:data||{}, err:error?"Couldn't load the notification lists.":null, msg:(S.ntf||{}).msg}; if(lsGet('hq.settab','app')==='notify') render(); }); }
+  function ntfTab(){ const N=S.ntf; if(!N||(!N.lists&&!N.err)){ ntfLoad(); return '<div class="note">Loading notification lists…</div>'; } if(N.err) return `<div class="note">${esc(N.err)}</div>`;
+    const L=N.lists, all=[...new Set(NTF.flatMap(d=>[...(L[d.key]||[]),...(d.cc?(L[d.cc]||[]):[])]))].sort();
+    const list=(key,label)=>{ const em=L[key]||[]; return `<div class="ntfrow"><span class="ntflbl">${label}</span><div class="ntfchips">${em.length?em.map(e=>`<span class="ntfchip">${esc(e)}<button type="button" aria-label="Remove ${esc(e)}" data-ntfrm="${esc(key)}|${esc(e)}">×</button></span>`).join(''):'<span class="note">No one</span>'}</div>
+      <form class="ntfadd" data-ntfadd="${esc(key)}"><input type="email" list="ntfall" placeholder="name@email.com" aria-label="Add an email to ${esc(label)}" autocomplete="off" required><button type="submit" class="mini">+ Add</button></form></div>`; };
+    return `${N.msg?`<div class="note" role="status">${esc(N.msg)}</div>`:''}<p class="note">Who gets each automatic email. Changes take effect with the next email. Owners only.</p><datalist id="ntfall">${all.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
+      ${NTF.map(d=>`<div class="ntfcard"><h3>${esc(d.title)}</h3><div class="vsub">${esc(d.when)} · ${esc(d.what)}</div>${list(d.key,d.cc?'To':'Send to')}${d.cc?list(d.cc,'Cc'):''}</div>`).join('')}
+      <p class="note">Not listed here yet: Toast menu change emails (Rick only while testing) and the weekly print-folder email to Julio.</p>`; }
+  async function ntfSave(key,emails,msg){ const { data, error } = await window.__sb.rpc('owner_set_notify_list',{p_key:key,p_emails:emails});
+    if(error){ S.ntf.msg=/needs at least one/.test(error.message)?'The daily audit email needs at least one person in To.':/not an email/.test(error.message)?"That doesn't look like an email address.":"Couldn't save the change."; }
+    else { S.ntf.lists[key]=data||[]; S.ntf.msg=msg; } render(); }
+  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-ntfrm]'); if(!b) return; const [key,em]=b.dataset.ntfrm.split('|'); const cur=(S.ntf.lists[key]||[]).filter(x=>x!==em);
+    const d=NTF.find(x=>x.key===key||x.cc===key); ntfSave(key,cur,`Removed ${em} from ${d?d.title:'the list'}.`); });
+  document.addEventListener('submit',e=>{ const f=e.target.closest&&e.target.closest('[data-ntfadd]'); if(!f) return; e.preventDefault(); const key=f.dataset.ntfadd, em=f.querySelector('input').value.trim().toLowerCase(); if(!em) return;
+    const cur=S.ntf.lists[key]||[]; const d=NTF.find(x=>x.key===key||x.cc===key); if(cur.includes(em)){ S.ntf.msg=`${em} is already on ${d.title}.`; render(); return; } ntfSave(key,[...cur,em],`Added ${em} to ${d?d.title:'the list'}.`); });
   function settings(){ const h=getHidden();
     // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment owners only.
     const mgr=!S.limited&&(S.isOwner||S.role==='gm');
-    const ST=[['app','App Settings']].concat(S.isOwner?[['emps','Employees (Toast)']]:[]).concat(mgr?[['vendors','Vendors'],['prices','Price Changes']]:[]).concat(S.isOwner?[['ent','Entertainment']]:[]);
+    const ST=[['app','App Settings']].concat(S.isOwner?[['emps','Employees (Toast)']]:[]).concat(mgr?[['vendors','Vendors'],['prices','Price Changes']]:[]).concat(S.isOwner?[['ent','Entertainment'],['notify','Notifications']]:[]);
     let st=lsGet('hq.settab','app'); if(!ST.some(x=>x[0]===st)) st='app';
     const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
     if(ST.length>1){ const tabs=foldTabs(ST,st,'data-settab');
       const body=st==='ent'?`<section class="card"><h2>Entertainment</h2><div class="note">Owners only.</div><div id="bandscard"></div></section>`
         :st==='emps'?(()=>{ sbSub(); S.sbA=S.sbA||{tab:'log'}; return `<section class="card"><h2>Employees (Toast)</h2>${S.sbA.msg?`<div class="note" role="status">${esc(S.sbA.msg)}</div>`:''}${sbEmpToast()}</section>`; })()
         :st==='vendors'?`<section class="card"><h2>Vendors</h2>${admVendors()}</section>`
-        :st==='prices'?`<section class="card"><h2>Price Changes</h2>${admPrices()}</section>`:settingsApp(h);
+        :st==='prices'?`<section class="card"><h2>Price Changes</h2>${admPrices()}</section>`
+        :st==='notify'?`<section class="card"><h2>Email Notifications</h2>${ntfTab()}</section>`:settingsApp(h);
       return head+tabs+`<div class="sbfoldbody">${body}</div>`; }
     return head+settingsApp(h); }
   function settingsApp(h){
