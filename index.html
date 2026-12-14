@@ -6956,6 +6956,9 @@ Dave and Rick</div></details></div>
           const P=(data||[]).filter(x=>x.active!==false); const fl=x=>{ const w=String(x||'').trim().split(/\s+/); return nk(w[0])+'|'+nk(w[w.length-1]); }; // first + last word, so Toast's "Julio Sr Lopez" matches the login "Julio Lopez"
           const m=P.find(x=>x.toast_guid===guid)||P.find(x=>nk(x.full_name)===nk(name))||P.find(x=>fl(x.full_name)===fl(name)); return (m&&['owner','gm','inventory','employee'].includes(m.role))?m.role:'employee'; }catch(_){ return 'employee'; } };
       va.addEventListener('change',async()=>{ let r=va.value; const emp=r.startsWith('emp:'); S.mimic=emp?{guid:r.slice(4),name:va.options[va.selectedIndex].textContent.replace(/^View as: /,'')}:null; if(emp){ r=await roleFor(S.mimic.guid,S.mimic.name); if(r==='owner') r='gm'; S.mimic.role=r; } S.me=emp?{guid:S.mimic.guid}:{}; mimicBar();
+        // View as uses that role's Security grants (Rick, Dec 14 2026: GM's Kitchen tip pool didn't show when viewing as Fernando/Julio).
+        if(!S.ownerAcc) S.ownerAcc=S.acc;
+        if(r==='owner') S.acc=S.ownerAcc; else { try{ const { data } = await window.__sb.rpc('owner_roles'); const rr=(data||[]).find(x=>x.key===r); S.acc={...(S.ownerAcc||{}),role:r,extra:[],builtin:rr?rr.builtin!==false:true,grants:(rr&&rr.grants)||{}}; }catch(_){ S.acc={grants:{}}; } }
         S.viewAs=r; S.role=r; S.extra=[]; S.full=(r==='owner'||r==='gm'); S.isOwner=r==='owner'; S.limited=!S.full;
         va.classList.toggle('on',r!=='owner'); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=true;
         S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance';
