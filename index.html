@@ -7506,6 +7506,10 @@ Dave and Rick</div></details></div>
     db.collection('events').onSnapshot(s=>{ S.events = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
     db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{});
   db.collection('eventcheckins').onSnapshot(s=>{ S.checkins={}; s.docs.forEach(d=>S.checkins[d.id]=d.data()); render(); }, ()=>{}); }
+  if(!S.full){ // granted extras for limited logins (Area Happenings, Story look); the database only answers if the role has the grant
+    db.collection('localevents').onSnapshot(s=>{ S.local={}; s.docs.forEach(d=>S.local[d.id]=d.data()); if(S.panel==='events') render(); },()=>{});
+    db.doc('localzips/list').onSnapshot(s=>{ S.localZips=s.exists?(s.data().zips||[]):[]; if(S.panel==='events') render(); },()=>{});
+    db.doc('social/logos').onSnapshot(s=>{ S.social=s.exists?s.data():{}; },()=>{}); }
   if(S.full){
   db.collection('days').onSnapshot(snap=>{
     clearTimeout(timer); S.ok=true;
