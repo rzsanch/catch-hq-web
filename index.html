@@ -3563,6 +3563,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
 .tbweek{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));gap:6px;overflow-x:auto}.tbwd{border:1px solid var(--line);border-radius:8px;padding:6px;min-height:140px;display:flex;flex-direction:column;gap:4px;background:var(--surface)}.tbwd.today{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
 .tbwh{all:unset;cursor:pointer;display:flex;flex-direction:column}.tbchip{font:inherit;font-size:.8rem;text-align:left;border:0;border-radius:6px;padding:4px 6px;background:color-mix(in srgb,var(--teal) 14%,transparent);color:var(--ink);cursor:pointer}.tbchip.off{opacity:.5;text-decoration:line-through}.tbadd{font:inherit;border:1px dashed var(--line);background:none;border-radius:6px;cursor:pointer;color:var(--teal);margin-top:auto}
 .tbmonth{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.tbmh{font-size:.8rem;font-weight:700;text-align:center;padding:4px 0}.tbmd{font:inherit;min-height:74px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;padding:5px;cursor:pointer;gap:2px}.tbmd.other{opacity:.45}.tbmd.today{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}.tbmd b{font-size:.8rem;color:var(--teal)}.tbmd i{font-size:.72rem;font-style:normal;opacity:.8}
+.eoset .eohd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px} .eoline{margin:4px 0 6px} .eoform{margin:6px 0;border:1px dashed var(--line,#ccc)} .eochk{display:flex;gap:8px;align-items:center;margin:4px 0 8px;font-weight:600} a.mini{text-decoration:none;display:inline-block}
 .tbexp{margin:2px 0 6px}.tbexpr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--warn,#b26a00) 10%,transparent);margin:3px 0;flex-wrap:wrap}.tbchip.exp{background:color-mix(in srgb,var(--warn,#b26a00) 16%,transparent)}.tbmd em{font-size:.7rem;font-style:normal;line-height:1.1;text-align:left}
 </style>
 
@@ -4341,7 +4342,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         ${x.k&&evCi()?ciRow(e,x):''}
         <div class="gmeta">${x.table?`<span>Table ${esc(x.table)}</span>`:''}${x.paid?`<span>Paid ${money(x.paid)}</span>`:''}${x.booked?`<span>Booked ${esc(x.booked)}</span>`:''}${x.source?`<span>${esc(x.source)}</span>`:''}</div>
         ${x.notes?`<div class="gnote">${esc(x.notes)}</div>`:''}${x.manual&&tbCan()?`<div class="bagbtns" style="margin-top:4px"><button type="button" class="mini" data-egedit="${esc(x.mid)}">Change</button><button type="button" class="mini" data-egrm="${esc(x.mid)}">Remove</button></div>`:''}</li>`).join('')}</ul>`:`<div class="note" style="padding-top:6px">No one has registered yet.</div>`}
-    </details>`;
+    </details>${eoLine(e)}`;
   }
   const pillbar=(items,attr,active)=>`<div class="wkpick scrollx" role="tablist">${items.map((t,k)=>`<button type="button" role="tab" aria-selected="${k===active}" ${attr}="${k}" class="${k===active?'on':''}">${esc(t)}</button>`).join('')}</div>`;
   const past=()=>{const t=new Date(); t.setHours(0,0,0,0); return S.events.filter(e=>new Date(e.date+'T23:59:00')<t).sort((a,b)=>(b.date+(b.sort||'')).localeCompare(a.date+(a.sort||'')));};
@@ -5144,9 +5145,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   S.mg=null; S.eg=null;
   const evBooked=e=>{ const g=e.guests||[]; const m=g.filter(x=>x.manual).reduce((a,x)=>a+(+x.party||0),0); return e.booked!=null?(+e.booked||0)+m:g.reduce((a,x)=>a+(+x.party||0),0); };
   function evMergeManual(){ (S.events||[]).forEach(e=>{ if(!Object.prototype.hasOwnProperty.call(e,'_base')) e._base=e.guests; const m=(S.mg||[]).filter(g=>g.event_id===e.id&&g.status==='active');
-    if(m.length) e.guests=(Array.isArray(e._base)?e._base:[]).concat(m.map(g=>({k:'m-'+g.id,mid:g.id,first:g.first,last:g.last,party:g.party,notes:[g.occasion?('🎉 '+g.occasion):'',g.notes||''].filter(Boolean).join(' · '),table:g.table_name||'',source:'Added by '+(g.created_by_name||'staff'),manual:true})));
+    if(m.length) e.guests=(Array.isArray(e._base)?e._base:[]).concat(m.map(g=>({k:'m-'+g.id,mid:g.id,first:g.first,last:g.last,party:g.party,notes:[g.occasion?('🎉 '+g.occasion):'',g.notes||''].filter(Boolean).join(' · '),table:g.table_name||'',source:g.source==='online'?'🌐 Booked online':'Added by '+(g.created_by_name||'staff'),manual:true})));
     else e.guests=e._base; }); }
-  async function mgLoad(){ if(!window.__sb) return; const r=await window.__sb.from('event_manual_guests').select('*').eq('status','active'); if(!r.error){ S.mg=r.data||[]; evMergeManual(); } }
+  async function mgLoad(){ if(!window.__sb) return; eoLoad().then(()=>render()); const r=await window.__sb.from('event_manual_guests').select('*').eq('status','active'); if(!r.error){ S.mg=r.data||[]; evMergeManual(); } }
   const resEvents=()=>(S.events||[]).filter(e=>isRes(e)&&e.date>=isoOf(new Date())).sort((a,b)=>(a.date+(a.sort||'')).localeCompare(b.date+(b.sort||'')));
   function egNew(evId){ S.eg={id:null,event:evId||'',first:'',last:'',party:2,phone:'',email:'',occasion:'',table:'',notes:'',msg:'',err:false,busy:false}; }
   function egRead(){ const f=S.eg; if(!f) return; [['event','egev'],['first','egfirst'],['last','eglast'],['party','egparty'],['phone','egphone'],['email','egemail'],['occasion','egocc'],['table','egtable'],['notes','egnotes']].forEach(([k,id])=>{ const el=document.getElementById(id); if(el) f[k]=k==='party'?+el.value:el.value; }); }
@@ -5187,6 +5188,58 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       f.busy=true; render(); const r=await sb.rpc('eg_save',{p_id:f.id,p:{event:f.event,first:f.first,last:f.last,party:+f.party,phone:f.phone,email:f.email,occasion:f.occasion,table:f.table,notes:f.notes}}); f.busy=false;
       if(r.error){ f.msg=r.error.message||"Couldn't save. Try again."; render(); return; }
       const ev=(S.events||[]).find(x=>x.id===f.event); S.eg=null; S.tb.msg=`${f.id?'Updated':'Added'} ${f.first} ${f.last} (party of ${f.party}) to ${ev?ev.name:'the event'}.`; S.tb.err=false; await mgLoad(); render(); return; } });
+
+  // ===== Online booking for Experiences without prepayment (Rick, Dec 15 2026) =====
+  // Guests book at hq.fishermenscatch.com/book/ (edge function exp-book). Each Experience is off until an owner/GM turns it on here
+  // with a seat count; the page itself stays private (preview link only) until "Make page public". Bookings land in event_manual_guests
+  // (source 'online'), so they show in the guest list with check-in and count against the same seats as Toast and hand-added guests.
+  const OB_URL='https://hq.fishermenscatch.com/book/';
+  const eoCan=()=>S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm');
+  S.eo=null; S.eos=null; S.eoEdit=null; S.eoMsg=''; S.eoErr=false;
+  async function eoLoad(){ const sb=window.__sb; if(!sb) return; const r=await sb.from('exp_online').select('*'); if(!r.error){ S.eo={}; (r.data||[]).forEach(x=>S.eo[x.event_id]=x); }
+    if(eoCan()){ const t=await sb.from('exp_online_settings').select('*').eq('id',1).maybeSingle(); if(!t.error) S.eos=t.data; } }
+  const eoLink=id=>OB_URL+(id?'?e='+encodeURIComponent(id):'');
+  function eoSetCard(){ if(!eoCan()||!S.eos) return ''; const s=S.eos, on=Object.values(S.eo||{}).filter(o=>o.enabled).length;
+    return `<section class="card eoset"><div class="eohd"><b>🌐 Online booking page</b><span class="pill ${s.page_live?'ok':''}">${s.page_live?'Public':'Not public yet'}</span></div>
+      <div class="note">Guests book Experiences without paying online, right from <b>${esc(OB_URL.replace('https://',''))}</b>. ${on} Experience${on===1?'':'s'} turned on below. Confirmation emails: <b>${s.send_emails?'On':'Off'}</b>.${s.page_live?'':' While it\'s not public, only the preview link works.'}</div>
+      ${S.eoMsg&&!S.eoEdit?`<div class="note" role="${S.eoErr?'alert':'status'}" style="color:${S.eoErr?'var(--bad,#c62828)':'var(--good)'}">${esc(S.eoMsg)}</div>`:''}
+      <div class="bagbtns"><a class="mini" href="${esc(OB_URL+'?preview='+s.preview_key)}" target="_blank" rel="noopener">Open preview</a>
+        <button type="button" class="mini" data-eoset="page_live" data-eoval="${!s.page_live}">${s.page_live?'Take page down':'Make page public'}</button>
+        <button type="button" class="mini" data-eoset="send_emails" data-eoval="${!s.send_emails}">${s.send_emails?'Turn emails off':'Turn emails on'}</button>
+        ${s.page_live?`<button type="button" class="mini" data-eocopy="">Copy page link</button>`:''}</div></section>`; }
+  function eoLine(e){ if(!(e.date>=isoOf(new Date()))) return ''; const o=(S.eo||{})[e.id], on=!!(o&&o.enabled); if(!eoCan()&&!on) return '';
+    if(S.eoEdit&&S.eoEdit.id===e.id) return eoForm(e);
+    const live=!S.eos||S.eos.page_live;
+    return `<div class="eoline note">🌐 Online booking: <b>${on?'On':'Off'}</b>${on?` · ${o.seats} seats · up to ${o.max_party} per party · closes ${o.cutoff_hours}h before${live?'':' · <span class="feeonly">page not public yet</span>'}`:''}
+      ${eoCan()?`<button type="button" class="linkbtn" data-eoedit="${esc(e.id)}">${o?'Change':'Set up'}</button>`:''}${on&&eoCan()?` <button type="button" class="linkbtn" data-eocopy="${esc(e.id)}">Copy link</button>`:''}</div>`; }
+  function eoForm(e){ const f=S.eoEdit;
+    const inp=(id,v,type,extra)=>`<input id="${id}" type="${type||'text'}" value="${esc(v==null?'':v)}" ${extra||''} style="width:100%;font-size:16px">`;
+    return `<div class="card eoform"><h3 style="margin:0 0 6px">🌐 Online booking · ${esc(e.name)}</h3>
+      <label class="eochk"><input type="checkbox" id="eoon" ${f.enabled?'checked':''}> Take online bookings for this Experience (no payment online)</label>
+      <div class="tbgrid">
+        <label><span class="note"><b>Seats</b> * <small>(total, incl. Toast &amp; phone)</small></span>${inp('eoseats',f.seats,'number','min="1" max="300"')}</label>
+        <label><span class="note"><b>Largest party online</b></span>${inp('eomax',f.max_party,'number','min="1" max="20"')}</label>
+        <label><span class="note"><b>Close online booking</b> <small>(hours before)</small></span>${inp('eocut',f.cutoff_hours,'number','min="0" max="168"')}</label>
+        <label><span class="note"><b>Price shown</b> <small>(paid at the restaurant)</small></span>${inp('eoprice',f.price_text,'text','maxlength="80" placeholder="$85 per person, plus tax &amp; gratuity"')}</label>
+        <label class="tbwide"><span class="note"><b>Note for guests</b> <small>(optional)</small></span>${inp('eonote',f.note,'text','maxlength="200" placeholder="Entree choices taken at the table"')}</label>
+      </div>
+      <div class="note">${evBooked(e)} already booked${e.capacity?` · calendar capacity ${e.capacity}`:''}. Online stops offering seats when the total reaches the seat count.</div>
+      ${S.eoMsg?`<div class="note" role="${S.eoErr?'alert':'status'}" style="color:${S.eoErr?'var(--bad,#c62828)':'var(--good)'}">${esc(S.eoMsg)}</div>`:''}
+      <div class="bagbtns"><button type="button" class="btn go" data-eosave="${esc(e.id)}" ${f.busy?'disabled':''}>${f.busy?'Saving…':'Save'}</button><button type="button" class="mini" data-eoclose="1">Cancel</button></div></div>`; }
+  function eoRead(){ const f=S.eoEdit; if(!f) return; const g=id=>document.getElementById(id); if(g('eoon')) f.enabled=g('eoon').checked; [['seats','eoseats'],['max_party','eomax'],['cutoff_hours','eocut'],['price_text','eoprice'],['note','eonote']].forEach(([k,id])=>{ if(g(id)) f[k]=g(id).value; }); }
+  async function eoCopy(t){ try{ await navigator.clipboard.writeText(t); S.eoMsg='Link copied: '+t; }catch(err){ S.eoMsg='Link: '+t; } S.eoErr=false; }
+  document.addEventListener('click',async ev=>{ const t=ev.target.closest&&ev.target.closest('[data-eoedit],[data-eosave],[data-eoclose],[data-eocopy],[data-eoset]'); if(!t) return; ev.preventDefault(); ev.stopPropagation(); const d=t.dataset, sb=window.__sb;
+    if('eoedit' in d){ const e=(S.events||[]).find(x=>x.id===d.eoedit), o=(S.eo||{})[d.eoedit]; S.eoMsg=''; S.eoEdit={id:d.eoedit,enabled:o?o.enabled:true,seats:o?o.seats:(e&&e.capacity)||'',max_party:o?o.max_party:8,cutoff_hours:o?o.cutoff_hours:24,price_text:o?o.price_text||'':'',note:o?o.note||'':''}; render(); return; }
+    if('eoclose' in d){ S.eoEdit=null; S.eoMsg=''; render(); return; }
+    if('eocopy' in d){ await eoCopy(eoLink(d.eocopy)); render(); return; }
+    if('eoset' in d){ const v=d.eoval==='true', k=d.eoset;
+      const q=k==='page_live'?(v?'Make the online booking page public? Guests with the link (or from the website) can then book any Experience that has online booking turned on.':'Take the online booking page down? Existing bookings stay.'):(v?'Turn on confirmation emails? Each guest who gives an email gets one right after booking, with a cancel link.':'Turn off confirmation emails?');
+      if(!confirm(q)) return; const r=await sb.rpc('eo_settings_save',{p:{[k]:v}}); S.eoErr=!!r.error; S.eoMsg=r.error?(r.error.message||"Couldn't save."):(k==='page_live'?(v?'The booking page is public.':'The booking page is down.'):(v?'Confirmation emails are on.':'Confirmation emails are off.')); if(!r.error) S.eos=r.data; render(); return; }
+    if('eosave' in d){ eoRead(); const f=S.eoEdit; S.eoErr=true;
+      if(f.enabled&&!(+f.seats>0)){ S.eoMsg='Enter how many seats this Experience has.'; render(); return; }
+      f.busy=true; render(); const r=await sb.rpc('eo_save',{p_event:d.eosave,p:{enabled:f.enabled,seats:f.seats===''?null:+f.seats,max_party:+f.max_party||8,cutoff_hours:f.cutoff_hours===''?24:+f.cutoff_hours,price_text:f.price_text,note:f.note}}); f.busy=false;
+      if(r.error){ S.eoMsg=r.error.message||"Couldn't save."; render(); return; }
+      S.eo=S.eo||{}; S.eo[d.eosave]=r.data; S.eoEdit=null; S.eoErr=false; S.eoMsg=r.data.enabled?'Online booking is on for this Experience.':'Online booking is off for this Experience.'; render(); return; } });
   function reservations(){ if(!S.mg) setTimeout(mgLoad,0);
     const isPast=S.resWhen==='past';
     const list=isPast? past().filter(isRes) : upcoming().filter(isRes);
@@ -5194,7 +5247,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const guests=list.reduce((a,e)=>a+evBooked(e),0);
     const art=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<button type="button" class="thumb" data-evcard="${esc(JSON.stringify({n:e.name||'',d:e.date||'',t:e.time||'',x:e.detail||'',c:e.category||''}))}" aria-label="View ${esc(e.name)} details"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></button>`;
     const addG=!isPast&&tbCan()?(S.eg?egForm():`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-egnew="">+ Add a guest to an Experience</button></div>`)+(S.tb.msg&&!S.eg?`<div class="card note" role="status" style="color:var(--good)">${esc(S.tb.msg)}</div>`:''):'';
-    return `<div><h1>Reservations</h1><div class="sub">${isPast?'Past experiences':'Ticketed &amp; reserved experiences'} · ${guests} guests booked · tap Guest list to see who's coming</div></div>${bar}${addG}`
+    return `<div><h1>Reservations</h1><div class="sub">${isPast?'Past experiences':'Ticketed &amp; reserved experiences'} · ${guests} guests booked · tap Guest list to see who's coming</div></div>${bar}${isPast?'':eoSetCard()}${addG}`
       + (list.length? list.map(e=>`<section class="daygroup"><div class="dhead">${longDay(e.date)}</div>${evCard(e,art(e))}</section>`).join('') : `<div class="card note">${isPast?'Past reservation events will collect here.':'No events are taking reservations.'}</div>`)
       + otherRes(isPast)
       + `<div class="note">Guest details are private to this page. From Toast reservations and wine club replies.</div>`;
