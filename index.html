@@ -5037,7 +5037,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const evTabCur=()=>{ const L=evTabsFor(); const t=lsGet('hq.evtab','ent'); return L.some(x=>x[0]===t)?t:(L[0]||['ent'])[0]; };
   function eventsHub(){ const L=evTabsFor(), t=evTabCur();
     const split=html=>{ const m=html.match(/^<div><h1>[^<]*<\/h1><div class="sub">([\s\S]*?)<\/div><\/div>/); return m?[m[1],html.slice(m[0].length)]:['',html]; };
-    const [sub,body]=t==='res'?split(reservations()):t==='book'?split(bookView()):t==='posts'?['Stories for Facebook & Instagram',camCard()+evMediaCard()+(camCan()&&!S.media?'<div class="note">Loading…</div>':'')]:split(events());
+    const [sub,body]=t==='res'?split(reservations()):t==='book'?split(tbView()):t==='posts'?['Stories for Facebook & Instagram',camCard()+evMediaCard()+(camCan()&&!S.media?'<div class="note">Loading…</div>':'')]:split(events());
     return `<div><h1>Events</h1><div class="sub">${sub}</div></div>${L.length>1?`<div class="sbfoldbody evhubtabs" style="margin-bottom:6px">${foldTabs(L,t,'data-evtab')}</div>`:''}${body}`; }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-evtab]'); if(!b) return; lsSet('hq.evtab',b.dataset.evtab); render(); document.getElementById('main').scrollTop=0; if(b.dataset.evtab==='posts') evMediaLoad(true); if(b.dataset.evtab==='book') tbLoad(true); });
   // ===== Book Reservation (Rick, Dec 15 2026): our own table bookings. Tables, areas, hours (8 AM–10 PM), 15-minute slots and
@@ -5101,7 +5101,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function tbDayList(iso){ const L=tbOn(iso); const live=L.filter(b=>!['cancelled','no-show'].includes(b.status)); const guests=live.reduce((s,b)=>s+b.party,0);
     return `<section class="daygroup"><div class="dhead">${longDay(iso)} · ${live.length} reservation${live.length===1?'':'s'}, ${guests} guests${tbCan()?` <button type="button" class="mini" data-tbnew="${iso}" style="margin-left:8px">+ Book</button>`:''}</div>${L.length?`<ul class="tblist">${L.map(tbCard).join('')}</ul>`:'<div class="note" style="padding:6px 2px">No reservations.</div>'}</section>`; }
   function tbChip(b){ return `<button type="button" class="tbchip${['cancelled','no-show'].includes(b.status)?' off':''}" data-tbday="${b.booking_date}">${tb12(b.start_time).replace(':00','')} ${esc(b.name.split(' ')[0])} (${b.party})</button>`; }
-  function bookView(){ if(!S.tb.list||!S.tb.layout){ tbLoad(true); return `<div><h1>Book</h1><div class="sub">Loading…</div></div>`; } setTimeout(()=>tbLoad(),0);
+  function tbView(){ if(!S.tb.list||!S.tb.layout){ tbLoad(true); return `<div><h1>Book</h1><div class="sub">Loading…</div></div>`; } setTimeout(()=>tbLoad(),0);
     const V=S.tb.view, today=isoOf(new Date());
     const views=`<div class="seg evviews" role="group" aria-label="Reservations view">${[['list','List'],['week','Week'],['month','Month']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" aria-pressed="${V===k}" data-tbview="${k}">${l}</button>`).join('')}</div>`;
     const todayL=tbOn(today).filter(b=>!['cancelled','no-show'].includes(b.status));
