@@ -1,0 +1,5 @@
+firetv/.gradle/
+firetv/build/
+firetv/app/build/
+*.jks
+firetv/local.properties
