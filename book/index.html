@@ -31,6 +31,7 @@ label span{display:block;font-size:14px;font-weight:600;color:var(--navy);margin
 label small{font-weight:400;color:var(--mute)}
 input,select,textarea{width:100%;font-family:inherit;font-size:16px;padding:11px 12px;border:1px solid #c9bfa9;border-radius:8px;background:#fff;color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:3px solid rgba(201,162,74,.45);border-color:var(--gold)}
+.smsok{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mute);line-height:1.45}.smsok input{width:auto;margin-top:3px;flex:none;width:18px;height:18px}.smsok span{display:inline;font-weight:400;color:var(--mute);font-size:14px;margin:0}.smsok a{color:var(--navy)}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .err{color:var(--bad);font-weight:600;margin-top:10px}
 .ok{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px 18px;text-align:center}
@@ -65,6 +66,7 @@ function form(e){ const max=Math.min(e.max_party,e.left); return `<form data-ev=
    <label class="wide"><span>Email <small>(optional, for your confirmation)</small></span><input name="email" type="email" autocomplete="email"></label>
    <label><span>Special occasion <small>(optional)</small></span><select name="occasion"><option value="">None</option>${OCC.map(o=>`<option>${o}</option>`).join('')}</select></label>
    <label class="wide"><span>Notes <small>(optional)</small></span><textarea name="notes" rows="2" maxlength="500" placeholder="Seating requests, allergiesâ€¦"></textarea></label>
+   <label class="wide smsok"><input type="checkbox" name="sms_ok" value="1"> <span>Text me about this booking (confirmation, a reminder and any changes) from The Fishermen's Catch. Up to 4 messages per booking. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Consent is not required to book. See our <a href="../privacy.html#guests" target="_blank" rel="noopener">Privacy Policy</a> and <a href="../guest-sms.html" target="_blank" rel="noopener">Terms</a>.</span></label>
    <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
   </div>
   ${e.max_party<e.left?`<p class="meta">Online booking is for parties up to ${e.max_party}. Bigger group? Call 805-985-6200.</p>`:''}
@@ -92,9 +94,9 @@ function done(j){ app.innerHTML=`<div class="ok"><div style="font-size:40px">ðŸŽ
 app.addEventListener('click',e=>{ const o=e.target.closest('[data-open]'); if(o){ S.open=o.dataset.open; S.err=''; render(); const f=app.querySelector('form input[name=first]'); f&&f.focus(); return; }
   if(e.target.closest('[data-close]')){ S.open=null; S.err=''; render(); } });
 app.addEventListener('submit',async e=>{ e.preventDefault(); const f=e.target, v=n=>(f.elements[n]?f.elements[n].value:'').trim();
-  const b={event:f.dataset.ev,first:v('first'),last:v('last'),party:+v('party'),phone:v('phone'),email:v('email'),occasion:v('occasion'),notes:v('notes')};
-  const keep=()=>{ const vals={}; [...f.elements].forEach(x=>{ if(x.name) vals[x.name]=x.value; }); return vals; };
-  const restore=vals=>{ const g=app.querySelector('form'); if(g) Object.entries(vals).forEach(([k,x])=>{ if(g.elements[k]) g.elements[k].value=x; }); };
+  const b={event:f.dataset.ev,first:v('first'),last:v('last'),party:+v('party'),phone:v('phone'),email:v('email'),occasion:v('occasion'),notes:v('notes'),sms_ok:!!(f.elements.sms_ok&&f.elements.sms_ok.checked)};
+  const keep=()=>{ const vals={}; [...f.elements].forEach(x=>{ if(x.name) vals[x.name]=x.type==='checkbox'?x.checked:x.value; }); return vals; };
+  const restore=vals=>{ const g=app.querySelector('form'); if(g) Object.entries(vals).forEach(([k,x])=>{ if(g.elements[k]){ if(g.elements[k].type==='checkbox') g.elements[k].checked=!!x; else g.elements[k].value=x; } }); };
   let msg=''; if(!b.first||!b.last) msg='Please enter your first and last name.'; else if(b.phone.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'').length!==10) msg='Please enter a 10-digit phone number.'; else if(b.email&&!/^\S+@\S+\.\S+$/.test(b.email)) msg='That email doesn\'t look right (or leave it blank).';
   const vals=keep(); if(msg){ S.err=msg; render(); restore(vals); return; }
   S.busy=true; S.err=''; render(); restore(vals);
