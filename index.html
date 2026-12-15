@@ -3202,7 +3202,7 @@ td.loc,th.loc{background:var(--bg);color:var(--muted)}th.loc{font-size:.8rem}
 .gnote{font-size:.85rem;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:6px;padding:6px 8px}
 .sbs{padding:0;overflow:hidden}.sbsg{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sbshead{padding:10px 14px;font-weight:700;color:var(--accent,#0f4c5c);border-bottom:2px solid var(--line)}
 .sbsday{padding:10px 14px;border-bottom:1px solid var(--line)}.sbsday.today{background:rgba(15,76,92,.06)}.sbsh{font-weight:700;margin-bottom:6px}.sbsi{margin:0 0 6px}.sbsi.ongoing{opacity:.7}.sbsi .sbst{display:inline-block;min-width:0;margin-right:6px;color:var(--muted,#6b7785);font-size:.9em}
-.sbsi a{color:inherit;text-decoration:underline;text-decoration-color:rgba(0,0,0,.25)}.evcam{margin-top:6px}
+.sbsi a{color:inherit;text-decoration:underline;text-decoration-color:rgba(0,0,0,.25)}.evcam{margin-top:6px}.campanel{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(15,76,92,.04)}.camtext{width:100%;margin:6px 0 8px;font-size:16px}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:8px 0}.mtile{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
 .mthumb{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;background:#0b1a2e;border:0;padding:0}.mthumb img{width:100%;height:100%;object-fit:cover;display:block}.mmeta{padding:8px}
 @media (max-width:560px){.sbsg{gap:8px}.sbsday,.sbshead{padding:8px 10px}}
@@ -4348,7 +4348,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function evTile(e){
     const cls=(e.category||'').toLowerCase().replace(/[^a-z]+/g,'-');
     return `<article class="etile hasart">${e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<button type="button" class="thumb" data-evcard="${esc(JSON.stringify({n:e.name||'',d:e.date||'',t:e.time||'',x:e.detail||'',c:e.category||''}))}" aria-label="View ${esc(e.name)} details"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></button>`}
-      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${can('act_band_costs')&&isBand(e)?bandFee(e):''}${e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${camOk(e)?`<button type="button" class="mini evcam" data-evcam="${esc(e.id)}" ${S.camBusy?'disabled':''} aria-label="Take a photo or video at ${esc(e.name)}">📷 Photo / video</button>`:''}${evEd()?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
+      <div class="ebody"><span class="tag t-${cls}">${esc(e.category||'')}</span><div class="what">${esc(e.name)}</div><div class="note">${esc(e.time||'')}</div>${e.detail?`<div class="note">${esc(e.detail)}</div>`:''}${can('act_band_costs')&&isBand(e)?bandFee(e):''}${e.staffNote?`<div class="note"><span class="feeonly">Staff note</span> ${esc(e.staffNote)}</div>`:''}${guestTag(e)}${camOk(e)?(S.camOpen===e.id?camPanel(e):`<button type="button" class="mini evcam" data-camopen="${esc(e.id)}" ${S.camBusy?'disabled':''} aria-label="Take a photo or video at ${esc(e.name)}">📷 Photo / video</button>`):''}${evEd()?`<button type="button" class="linkbtn" data-evedit="${esc(e.id)}">Edit event</button>`:''}</div></article>`;
   }
   // Tapping anywhere on an event card opens its artwork/flyer (Rick, Dec 9 2026); buttons inside keep their own action
   /* Reserve page: tapping the event's picture or description opens its flyer or details card (Rick, Dec 9 2026) */
@@ -4393,37 +4393,67 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   setInterval(()=>{ if(S.panel==='events'&&camCan()&&!document.hidden) evMediaLoad(); },30000);
   const mStat={pending:['Waiting for approval','warn'],approved:['Posting soon','ok'],scheduled:['Posting…','ok'],posted:['Posted ✓','ok'],failed:["Didn't post",'bad'],skipped:['Not posted','']};
   function evMediaCard(){ if(!camCan()) return ''; if(!S.media){ evMediaLoad(true); return ''; } setTimeout(()=>evMediaLoad(),0);
-    const msg=S.camMsg?`<div class="note" role="status" style="color:${S.camErr?'var(--bad,#c62828)':'var(--good)'}">${esc(S.camMsg)}</div>`:'';
+    const msg=S.camMsg?`<div class="note" role="status" data-cammsg="1" style="color:${S.camErr?'var(--bad,#c62828)':'var(--good)'}">${esc(S.camMsg)}</div>`:'';
     if(!S.media.length) return msg?`<section class="card">${msg}</section>`:'';
     const pend=S.media.filter(m=>m.status==='pending'), rest=S.media.filter(m=>m.status!=='pending').slice(0,12);
     const tile=m=>{ const url=m.public_url||(S.mediaUrl||{})[m.id]; const [t,c]=mStat[m.status]||[m.status,''];
       const media=!url?'<div class="mthumb"></div>':m.kind==='video'?`<video class="mthumb" src="${esc(url)}" preload="metadata" muted playsinline controls></video>`:`<button type="button" class="mthumb" data-img="${esc(url)}" aria-label="View photo"><img src="${esc(url)}" alt="Photo from ${esc(m.event_name||'event')}" loading="lazy"></button>`;
       const btns=m.status==='pending'&&camAuto()?`<div class="bagbtns"><button type="button" class="mini go" data-mapprove="${esc(m.id)}" ${S.camBusy?'disabled':''}>Approve & post</button><button type="button" class="mini" data-mskip="${esc(m.id)}" ${S.camBusy?'disabled':''}>Don't post</button></div>`:'';
       return `<div class="mtile">${media}<div class="mmeta"><span class="pill ${c}">${esc(t)}</span><div class="note">${esc(m.event_name||m.event_id)} · ${esc(m.uploaded_by_name||'')} · ${esc(new Date(m.uploaded_at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}</div>${m.status==='failed'&&m.error?`<div class="note">${esc(m.error)}</div>`:''}${btns}</div></div>`; };
-    return `<section class="card"><h2>Event photos & videos</h2>${msg}${pend.length?`<div class="note">${pend.length} waiting${camAuto()?' for your OK':' for Rick, Dave or a GM to approve'}</div><div class="mgrid">${pend.map(tile).join('')}</div>`:''}${rest.length?`<details${pend.length?'':' open'}><summary class="note">Recent (last 3 days)</summary><div class="mgrid">${rest.map(tile).join('')}</div></details>`:''}<div class="note">Approved photos and videos go out as Facebook & Instagram Stories within about 15 minutes.</div></section>`; }
+    return `<section class="card"><h2>Event photos & videos</h2>${msg}${pend.length?`<div class="note">${pend.length} waiting${camAuto()?' for your OK':' for Rick, Dave or a GM to approve'}</div><div class="mgrid">${pend.map(tile).join('')}</div>`:''}${rest.length?`<details${pend.length?'':' open'}><summary class="note">Recent (last 3 days)</summary><div class="mgrid">${rest.map(tile).join('')}</div></details>`:''}<div class="note">Approved photos and videos go out automatically as Facebook & Instagram Stories.</div></section>`; }
   const vidLen=f=>new Promise(r=>{ const v=document.createElement('video'); v.preload='metadata'; v.onloadedmetadata=()=>{ const d=v.duration; URL.revokeObjectURL(v.src); r(d); }; v.onerror=()=>r(null); v.src=URL.createObjectURL(f); });
-  const toJpeg=f=>new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>{ const M=2160, k=Math.min(1,M/Math.max(i.naturalWidth,i.naturalHeight)); const c=document.createElement('canvas'); c.width=Math.round(i.naturalWidth*k); c.height=Math.round(i.naturalHeight*k); c.getContext('2d').drawImage(i,0,0,c.width,c.height); URL.revokeObjectURL(i.src); c.toBlob(b=>b?res(b):rej(new Error('convert')),'image/jpeg',0.9); }; i.onerror=()=>rej(new Error("Couldn't read that photo")); i.src=URL.createObjectURL(f); });
-  async function evCamUpload(ev,file){ const isVid=/^video\//.test(file.type); S.camBusy=true; S.camErr=false; S.camMsg=isVid?'Uploading video…':'Uploading photo…'; render();
+  const toJpeg=(f,text)=>new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>{ const M=2160, k=Math.min(1,M/Math.max(i.naturalWidth,i.naturalHeight)); const c=document.createElement('canvas'); c.width=Math.round(i.naturalWidth*k); c.height=Math.round(i.naturalHeight*k); const g=c.getContext('2d'); g.drawImage(i,0,0,c.width,c.height); camOverlay(g,c.width,c.height,text); URL.revokeObjectURL(i.src); c.toBlob(b=>b?res(b):rej(new Error('convert')),'image/jpeg',0.9); }; i.onerror=()=>rej(new Error("Couldn't read that photo")); i.src=URL.createObjectURL(f); });
+  // Text overlay (Rick, Dec 14 2026): type a line before picking the photo/video; it's burned onto the picture in our standard style
+  // (white bold text on a navy fade near the bottom, gold "THE FISHERMEN'S CATCH" line under it). Videos get it too where the phone's
+  // browser can re-record the clip; if it can't, the video posts without text and we say so.
+  function camPanel(e){ return `<div class="campanel"><label for="camtext-${esc(e.id)}" class="note"><b>Text on the photo/video</b> (optional)</label><input id="camtext-${esc(e.id)}" class="camtext" maxlength="80" placeholder="e.g. Live music right now!" value="${esc(S.camText||'')}"><div class="bagbtns"><button type="button" class="btn" data-evcam="${esc(e.id)}" ${S.camBusy?'disabled':''}>📷 Take or choose photo / video</button><button type="button" class="mini" data-camopen="">Cancel</button></div></div>`; }
+  function camWrap(g,text,maxW,font){ g.font=font; const words=text.split(/\s+/), lines=[]; let cur=''; words.forEach(w=>{ const t=cur?cur+' '+w:w; if(g.measureText(t).width>maxW&&cur){ lines.push(cur); cur=w; } else cur=t; }); if(cur) lines.push(cur); return lines.slice(0,3); }
+  function camOverlay(g,W,H,text){ if(!text) return; const fs=Math.round(Math.min(W,H*0.5625)*0.07), small=Math.round(fs*0.42), font=`800 ${fs}px "Helvetica Neue",Arial,sans-serif`;
+    const lines=camWrap(g,text,W*0.86,font), lh=fs*1.15, block=lines.length*lh+small*1.8, base=H*0.86; const top=base-block;
+    const gr=g.createLinearGradient(0,top-fs*1.2,0,base+small*1.2); gr.addColorStop(0,'rgba(11,26,46,0)'); gr.addColorStop(0.35,'rgba(11,26,46,0.72)'); gr.addColorStop(1,'rgba(11,26,46,0.82)');
+    g.fillStyle=gr; g.fillRect(0,top-fs*1.2,W,base+small*1.2-(top-fs*1.2));
+    g.textAlign='center'; g.textBaseline='alphabetic'; g.shadowColor='rgba(0,0,0,.55)'; g.shadowBlur=fs*0.18; g.fillStyle='#fff'; g.font=font;
+    lines.forEach((l,i)=>g.fillText(l,W/2,top+lh*(i+0.85)));
+    g.shadowBlur=0; g.fillStyle='#F4C462'; g.font=`700 ${small}px "Helvetica Neue",Arial,sans-serif`; g.fillText("THE FISHERMEN'S CATCH · OXNARD",W/2,base); }
+  async function vidOverlay(file,text,onProg){ // re-record the clip with the text drawn on every frame
+    const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m));
+    if(!mime||!HTMLCanvasElement.prototype.captureStream) throw new Error('unsupported');
+    const v=document.createElement('video'); v.src=URL.createObjectURL(file); v.playsInline=true; v.muted=false; await new Promise((r,j)=>{ v.onloadedmetadata=r; v.onerror=()=>j(new Error('read')); });
+    const k=Math.min(1,1920/Math.max(v.videoWidth,v.videoHeight)), W=Math.round(v.videoWidth*k/2)*2, H=Math.round(v.videoHeight*k/2)*2;
+    const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); const st=c.captureStream(30);
+    try{ const ac=new (window.AudioContext||window.webkitAudioContext)(); const src=ac.createMediaElementSource(v); const dst=ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t=>st.addTrack(t)); }catch(x){ v.muted=true; }
+    const rec=new MediaRecorder(st,{mimeType:mime,videoBitsPerSecond:6e6}); const parts=[]; rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    const done=new Promise(r=>rec.onstop=r); let raf; const draw=()=>{ g.drawImage(v,0,0,W,H); camOverlay(g,W,H,text); onProg&&onProg(v.currentTime,v.duration); if(!v.ended) raf=requestAnimationFrame(draw); };
+    rec.start(500); await v.play(); draw(); await new Promise(r=>v.onended=r); cancelAnimationFrame(raf); rec.stop(); await done; URL.revokeObjectURL(v.src);
+    const type=mime.split(';')[0]; if(type!=='video/mp4') throw new Error('unsupported'); // Stories need MP4; WebM isn't accepted
+    return new Blob(parts,{type}); }
+
+  window.__camPreview=(text,W=1080,H=1920)=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); const gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,'#c98a4b'); gr.addColorStop(1,'#3b2a1a'); g.fillStyle=gr; g.fillRect(0,0,W,H); camOverlay(g,W,H,text); return c.toDataURL('image/jpeg',0.8); };
+  async function evCamUpload(ev,file,text){ const isVid=/^video\//.test(file.type); S.camBusy=true; S.camErr=false; S.camMsg=isVid?'Uploading video…':'Uploading photo…'; render();
+    let noText=false; text=String(text||'').trim();
     try{ let blob=file, mime=file.type, ext, secs=null;
-      if(isVid){ if(!/^video\/(mp4|quicktime)$/.test(file.type)) throw new Error('Please use an MP4 or iPhone (MOV) video.'); secs=await vidLen(file); if(secs&&secs>60) throw new Error(`That video is ${Math.round(secs)} seconds. Stories take up to 60 seconds; trim it and try again.`); if(file.size>50*1024*1024) throw new Error('That video is over 50 MB. Record a shorter clip and try again.'); ext=file.type==='video/mp4'?'mp4':'mov'; }
-      else { blob=await toJpeg(file); mime='image/jpeg'; ext='jpg'; }
+      if(isVid){ if(!/^video\/(mp4|quicktime)$/.test(file.type)) throw new Error('Please use an MP4 or iPhone (MOV) video.'); secs=await vidLen(file); if(secs&&secs>60) throw new Error(`That video is ${Math.round(secs)} seconds. Stories take up to 60 seconds; trim it and try again.`); if(file.size>50*1024*1024) throw new Error('That video is over 50 MB. Record a shorter clip and try again.'); ext=file.type==='video/mp4'?'mp4':'mov';
+        if(text){ try{ S.camMsg='Adding your text to the video (it plays through once)…'; render(); const b=await vidOverlay(file,text,(t,d)=>{ const el=document.querySelector('[data-cammsg]'); if(el&&d) el.textContent=`Adding your text… ${Math.round(t)} of ${Math.round(d)} seconds`; }); if(b.size>50*1024*1024) throw new Error('big'); blob=b; mime='video/mp4'; ext='mp4'; S.camMsg='Uploading video…'; render(); }catch(x){ noText=true; } } }
+      else { blob=await toJpeg(file,text); mime='image/jpeg'; ext='jpg'; }
       const path=`${ev.id}/${isoOf(new Date())}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}.${ext}`;
       let bucket=camAuto()?'eventpost':'eventmedia'; let up=await window.__sb.storage.from(bucket).upload(path,blob,{contentType:mime,upsert:false});
       if(up.error&&bucket==='eventpost'){ bucket='eventmedia'; up=await window.__sb.storage.from(bucket).upload(path,blob,{contentType:mime,upsert:false}); }
       if(up.error) throw new Error("Couldn't upload. Check the connection and try again.");
-      const r=await window.__sb.rpc('ev_media_add',{p_event:ev.id,p_bucket:bucket,p_path:path,p_kind:isVid?'video':'photo',p_mime:mime,p_bytes:blob.size,p_seconds:secs});
+      const r=await window.__sb.rpc('ev_media_add',{p_event:ev.id,p_bucket:bucket,p_path:path,p_kind:isVid?'video':'photo',p_mime:mime,p_bytes:blob.size,p_seconds:secs,p_text:noText?null:(text||null)});
       if(r.error) throw new Error("Uploaded, but couldn't save it. Try again.");
-      S.camMsg=r.data&&r.data.status==='approved'?`Got it! It will post to our Stories within about 15 minutes.`:`Got it! It will post once Rick, Dave or a GM approves it.`;
+      S.camMsg=(r.data&&r.data.status==='approved'?`Got it! It will post to our Stories automatically.`:`Got it! It will post once Rick, Dave or a GM approves it.`)+(noText?" This phone couldn't add the text to the video, so it will post without it.":''); S.camOpen=null; S.camText='';
     }catch(x){ S.camErr=true; S.camMsg=x.message||"Couldn't upload. Try again."; }
     S.camBusy=false; await evMediaLoad(true); render(); }
   async function evMediaReview(id,ok){ const m=(S.media||[]).find(x=>x.id===id); if(!m) return; S.camBusy=true; S.camErr=false; S.camMsg=''; render();
     try{ let path=null;
       if(ok){ const dl=await window.__sb.storage.from('eventmedia').download(m.path); if(dl.error) throw new Error("Couldn't open that upload."); const up=await window.__sb.storage.from('eventpost').upload(m.path,dl.data,{contentType:m.mime||dl.data.type,upsert:true}); if(up.error) throw new Error("Couldn't move it for posting."); path=m.path; }
       const r=await window.__sb.rpc('ev_media_review',{p_id:id,p_approve:ok,p_path:path}); if(r.error) throw new Error(/already/.test(r.error.message)?'Someone already handled that one.':"Couldn't save. Try again.");
-      S.camMsg=ok?'Approved. It will post within about 15 minutes.':"Okay, that one won't be posted.";
+      S.camMsg=ok?'Approved. It will post to our Stories automatically.':"Okay, that one won't be posted.";
     }catch(x){ S.camErr=true; S.camMsg=x.message; }
     S.camBusy=false; await evMediaLoad(true); render(); }
-  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-evcam]'); if(b){ const ev=(S.events||[]).find(x=>x.id===b.dataset.evcam); if(!ev||S.camBusy) return; const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,video/mp4,video/quicktime'; inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(f) evCamUpload(ev,f); }; inp.click(); return; }
+  document.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('camtext')) S.camText=e.target.value; });
+  document.addEventListener('click',e=>{ const o=e.target.closest&&e.target.closest('[data-camopen]'); if(o){ S.camOpen=o.dataset.camopen||null; S.camMsg=''; render(); if(S.camOpen) setTimeout(()=>{ const t=document.querySelector('.camtext'); t&&t.focus(); },30); return; }
+    const b=e.target.closest&&e.target.closest('[data-evcam]'); if(b){ const ev=(S.events||[]).find(x=>x.id===b.dataset.evcam); if(!ev||S.camBusy) return; const txt=(document.querySelector('.camtext')||{}).value||S.camText||''; const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,video/mp4,video/quicktime'; inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(f) evCamUpload(ev,f,txt); }; inp.click(); return; }
     const a=e.target.closest&&e.target.closest('[data-mapprove]'); if(a){ evMediaReview(a.dataset.mapprove,true); return; }
     const k=e.target.closest&&e.target.closest('[data-mskip]'); if(k){ evMediaReview(k.dataset.mskip,false); return; } });
   function events(){
