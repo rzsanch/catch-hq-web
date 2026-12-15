@@ -3558,6 +3558,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
 .trstat.approved{background:#2e7d32;color:#fff}.trstat.denied,.trstat.cancelled{background:#9aa8ad;color:#fff}.msgb.mine .trstat{box-shadow:0 0 0 1px #fff}
 .newform label.hbchk,.hbform label.hbchk{display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600}.newform label.hbchk input{width:22px;height:22px;flex:none;margin:0}
 .ivmd{padding:6px 2px 10px}.ivmdh{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 14px;margin:4px 0 10px}.ivmdh div{display:flex;flex-direction:column}.ivmdh b{font-weight:600;white-space:pre-line}
+.tbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;margin:6px 0 10px}.tbgrid label{display:flex;flex-direction:column;gap:3px}.tbgrid .tbwide{grid-column:1/-1}
+.tblist{list-style:none;margin:0;padding:0}.tbrow{display:flex;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line)}.tbrow.off{opacity:.55}.tbt{display:flex;flex-direction:column;min-width:78px}.tbm{flex:1;min-width:0}
+.tbweek{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));gap:6px;overflow-x:auto}.tbwd{border:1px solid var(--line);border-radius:8px;padding:6px;min-height:140px;display:flex;flex-direction:column;gap:4px;background:var(--surface)}.tbwd.today{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.tbwh{all:unset;cursor:pointer;display:flex;flex-direction:column}.tbchip{font:inherit;font-size:.8rem;text-align:left;border:0;border-radius:6px;padding:4px 6px;background:color-mix(in srgb,var(--teal) 14%,transparent);color:var(--ink);cursor:pointer}.tbchip.off{opacity:.5;text-decoration:line-through}.tbadd{font:inherit;border:1px dashed var(--line);background:none;border-radius:6px;cursor:pointer;color:var(--teal);margin-top:auto}
+.tbmonth{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.tbmh{font-size:.8rem;font-weight:700;text-align:center;padding:4px 0}.tbmd{font:inherit;min-height:74px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;padding:5px;cursor:pointer;gap:2px}.tbmd.other{opacity:.45}.tbmd.today{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}.tbmd b{font-size:.8rem;color:var(--teal)}.tbmd i{font-size:.72rem;font-style:normal;opacity:.8}
 </style>
 
 <div class="app">
@@ -5028,20 +5033,117 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         : `<div class="card note">${isPast?'No past table reservations recorded yet.':'No other reservations booked in Toast for the next month.'}</div>`);
   }
   // Events hub (Rick, Dec 15 2026): Events and Reserve combined under Events, with folder tabs Entertainment / Reservations / Posts.
-  const evTabsFor=()=>{ const h=getHidden(); return [['ent','Entertainment',!h.includes('events')],['res','Reservations',!h.includes('reservations')],['posts','Posts',camCan()]].filter(x=>x[2]).map(x=>[x[0],x[1]]); };
+  const evTabsFor=()=>{ const h=getHidden(); return [['ent','Entertainment',!h.includes('events')],['res','Experiences',!h.includes('reservations')],['book','Book Reservation',!h.includes('reservations')||tbCan()],['posts','Posts',camCan()]].filter(x=>x[2]).map(x=>[x[0],x[1]]); };
   const evTabCur=()=>{ const L=evTabsFor(); const t=lsGet('hq.evtab','ent'); return L.some(x=>x[0]===t)?t:(L[0]||['ent'])[0]; };
   function eventsHub(){ const L=evTabsFor(), t=evTabCur();
     const split=html=>{ const m=html.match(/^<div><h1>[^<]*<\/h1><div class="sub">([\s\S]*?)<\/div><\/div>/); return m?[m[1],html.slice(m[0].length)]:['',html]; };
-    const [sub,body]=t==='res'?split(reservations()):t==='posts'?['Stories for Facebook & Instagram',camCard()+evMediaCard()+(camCan()&&!S.media?'<div class="note">Loading…</div>':'')]:split(events());
+    const [sub,body]=t==='res'?split(reservations()):t==='book'?split(bookView()):t==='posts'?['Stories for Facebook & Instagram',camCard()+evMediaCard()+(camCan()&&!S.media?'<div class="note">Loading…</div>':'')]:split(events());
     return `<div><h1>Events</h1><div class="sub">${sub}</div></div>${L.length>1?`<div class="sbfoldbody evhubtabs" style="margin-bottom:6px">${foldTabs(L,t,'data-evtab')}</div>`:''}${body}`; }
-  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-evtab]'); if(!b) return; lsSet('hq.evtab',b.dataset.evtab); render(); document.getElementById('main').scrollTop=0; if(b.dataset.evtab==='posts') evMediaLoad(true); });
+  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-evtab]'); if(!b) return; lsSet('hq.evtab',b.dataset.evtab); render(); document.getElementById('main').scrollTop=0; if(b.dataset.evtab==='posts') evMediaLoad(true); if(b.dataset.evtab==='book') tbLoad(true); });
+  // ===== Book Reservation (Rick, Dec 15 2026): our own table bookings. Tables, areas, hours (8 AM–10 PM), 15-minute slots and
+  // turn times come from Toast Tables (saved in reservations/layout). Bookings live in public.table_bookings; tb_save refuses a table
+  // that is already booked for an overlapping time. Required: name, party, phone. Email, occasion and notes are optional. =====
+  const TB_OCC=['Birthday','Anniversary','Date Night','Engagement','Wedding / Rehearsal','Graduation','Business Dinner','Holiday Celebration','Retirement','Baby / Bridal Shower','Reunion','First Visit','Other'];
+  S.tb={view:(()=>{ try{ return localStorage.getItem('hq.tbview')||'list'; }catch(x){ return 'list'; } })(),list:null,layout:null,form:null,msg:'',err:false,busy:false,wk:null,mo:null,day:null};
+  const tbCan=()=>S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm')||isEmp()||(S.role==='instore')||can('act_res_book');
+  const tbMin=t=>{ const [h,m]=String(t||'0:0').split(':').map(Number); return h*60+(m||0); };
+  const tbHM=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+  const tb12=t=>{ let m=typeof t==='number'?t:tbMin(t); const h=Math.floor(m/60), mm=m%60; return `${(h%12)||12}:${String(mm).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
+  const tbTurn=p=>{ const L=S.tb.layout||{}; return (L.turn||[])[p-1]||L.turnDefault||120; };
+  let tbAt=0;
+  async function tbLoad(force){ if(!window.__sb) return; if(!force&&Date.now()-tbAt<20000) return; tbAt=Date.now(); const sb=window.__sb;
+    if(!S.tb.layout){ const l=await sb.from('docs').select('data').eq('collection','reservations').eq('id','layout').maybeSingle(); S.tb.layout=(l.data&&l.data.data)||{areas:[]}; }
+    const a=new Date(); a.setDate(a.getDate()-62); const b=new Date(); b.setDate(b.getDate()+366);
+    const r=await sb.from('table_bookings').select('*').gte('booking_date',isoOf(a)).lte('booking_date',isoOf(b)).order('booking_date').order('start_time');
+    if(!r.error) S.tb.list=r.data||[]; if(S.panel==='events'&&evTabCur()==='book'&&!document.querySelector('.tbform input:focus,.tbform textarea:focus,.tbform select:focus')) render(); }
+  setInterval(()=>{ if(S.panel==='events'&&evTabCur()==='book'&&!document.hidden) tbLoad(); },30000);
+  const tbOn=iso=>(S.tb.list||[]).filter(b=>b.booking_date===iso);
+  // tables that are busy for [start, start+dur) on a date (cancelled / no-show free the table)
+  function tbBusy(iso,start,dur,skipId){ const s=tbMin(start), e=s+dur, busy=new Set(); tbOn(iso).forEach(b=>{ if(b.id===skipId||!['booked','seated'].includes(b.status)) return; const bs=tbMin(b.start_time), be=bs+b.duration_min; if(bs<e&&s<be) (b.tables||[]).forEach(t=>busy.add(t)); }); return busy; }
+  // options that fit the party: single tables (smallest first), then combos
+  function tbOptions(f){ const L=S.tb.layout||{}, p=+f.party||0, dur=tbTurn(p), busy=tbBusy(f.date,f.time,dur,f.id); const out=[];
+    (L.areas||[]).forEach(a=>{ if(f.area&&f.area!==a.name) return;
+      (a.tables||[]).forEach(t=>{ if(p&&t.max>=p&&t.min<=p&&!busy.has(t.n)) out.push({key:t.n,label:`${t.n} · seats ${t.min===t.max?t.max:t.min+'–'+t.max}`,tables:[t.n],area:a.name,max:t.max}); });
+      (a.combos||[]).forEach(c=>{ if(p&&c.max>=p&&c.min<=p&&c.tables.every(n=>!busy.has(n))) out.push({key:c.n,label:`${c.n} (joined) · seats ${c.min}–${c.max}`,tables:c.tables,area:a.name,max:c.max}); }); });
+    return out.sort((x,y)=>x.max-y.max); }
+  function tbSlots(){ const L=S.tb.layout||{}, o=tbMin(L.open||'08:00'), c=tbMin(L.close||'22:00'), st=L.slot||15, out=[]; for(let m=o;m<=c-45;m+=st) out.push(tbHM(m)); return out; }
+  function tbNew(date){ const now=new Date(); let t=Math.ceil((now.getHours()*60+now.getMinutes())/15)*15; const d=date||isoOf(now); if(d!==isoOf(now)||t<tbMin('11:00')) t=tbMin('17:00'); if(t>tbMin('21:00')) t=tbMin('17:00');
+    S.tb.form={id:null,date:d,time:tbHM(t),party:2,area:'',table:'',name:'',phone:'',email:'',occasion:'',notes:''}; S.tb.msg=''; S.tb.err=false; }
+  function tbRead(){ const f=S.tb.form; if(!f) return; const g=id=>{ const el=document.getElementById(id); return el?el.value:undefined; };
+    [['date','tbdate'],['time','tbtime'],['party','tbparty'],['area','tbarea'],['table','tbtable'],['name','tbname'],['phone','tbphone'],['email','tbemail'],['occasion','tbocc'],['notes','tbnotes']].forEach(([k,id])=>{ const v=g(id); if(v!==undefined) f[k]=k==='party'?+v:v; }); }
+  function tbForm(){ const f=S.tb.form, L=S.tb.layout||{}; if(!f) return ''; const opts=tbOptions(f), dur=tbTurn(+f.party||1);
+    if(f.table&&f.table!=='auto'&&!opts.some(o=>o.key===f.table)) f.table='';
+    const sel=(id,cur,list,blank)=>`<select id="${id}" style="width:100%;font-size:16px">${blank!=null?`<option value="">${esc(blank)}</option>`:''}${list.map(([v,l])=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+    const maxP=Math.max(L.maxParty||8,10);
+    return `<section class="card tbform"><h2>${f.id?'Change reservation':'New reservation'}</h2>
+      <div class="tbgrid">
+        <label><span class="note"><b>Date</b> *</span><input id="tbdate" type="date" value="${esc(f.date)}" min="${isoOf(new Date())}" style="width:100%;font-size:16px"></label>
+        <label><span class="note"><b>Time</b> *</span>${sel('tbtime',f.time,tbSlots().map(t=>[t,tb12(t)]))}</label>
+        <label><span class="note"><b>Party</b> *</span>${sel('tbparty',f.party,Array.from({length:maxP},(_,i)=>[i+1,(i+1)+(i?' guests':' guest')]))}</label>
+        <label><span class="note"><b>Area</b></span>${sel('tbarea',f.area,(L.areas||[]).map(a=>[a.name,a.name]),'Any area')}</label>
+        <label class="tbwide"><span class="note"><b>Table</b> · held ${dur} min</span>${opts.length?sel('tbtable',f.table,[['auto','Best available ('+opts[0].key+')'],...opts.map(o=>[o.key,o.area+' · '+o.label])],'Not assigned yet'):`<div class="note" style="color:var(--bad,#c62828);padding:8px 0">No open table fits ${f.party} at ${tb12(f.time)}${f.area?' in '+esc(f.area):''}. Try another time or area — you can still save it without a table.</div><input type="hidden" id="tbtable" value="">`}</label>
+        <label class="tbwide"><span class="note"><b>Name</b> *</span><input id="tbname" value="${esc(f.name)}" autocomplete="off" style="width:100%;font-size:16px"></label>
+        <label><span class="note"><b>Phone</b> *</span><input id="tbphone" type="tel" inputmode="tel" value="${esc(f.phone)}" placeholder="(805) 555-1234" style="width:100%;font-size:16px"></label>
+        <label><span class="note"><b>Email</b> (optional)</span><input id="tbemail" type="email" value="${esc(f.email)}" style="width:100%;font-size:16px"></label>
+        <label class="tbwide"><span class="note"><b>Special occasion</b> (optional)</span>${sel('tbocc',f.occasion,TB_OCC.map(o=>[o,o]),'None')}</label>
+        <label class="tbwide"><span class="note"><b>Notes</b></span><textarea id="tbnotes" rows="3" maxlength="500" placeholder="High chair, wheelchair access, window seat, allergies…" style="width:100%;font-size:16px">${esc(f.notes)}</textarea></label>
+      </div>
+      ${S.tb.msg?`<div class="note" role="${S.tb.err?'alert':'status'}" style="color:${S.tb.err?'var(--bad,#c62828)':'var(--good)'}">${esc(S.tb.msg)}</div>`:''}
+      <div class="bagbtns"><button type="button" class="btn go" data-tbsave="1" ${S.tb.busy?'disabled':''}>${S.tb.busy?'Saving…':f.id?'Save changes':'Book it'}</button><button type="button" class="mini" data-tbclose="1">Cancel</button></div></section>`; }
+  const TB_ST={booked:['Booked','pill'],seated:['Seated','pill ok'],completed:['Done','pill ok'],cancelled:['Cancelled','pill bad'],'no-show':['No-show','pill bad']};
+  function tbCard(b){ const [st,cl]=TB_ST[b.status]||[b.status,'pill']; const ed=tbCan(); const off=['cancelled','no-show'].includes(b.status);
+    const btn=(s,l)=>`<button type="button" class="mini" data-tbst="${b.id}|${s}">${l}</button>`;
+    return `<li class="tbrow${off?' off':''}"><div class="tbt"><b>${tb12(b.start_time)}</b><span class="note">${b.duration_min} min</span></div>
+      <div class="tbm"><div><b>${esc(b.name)}</b> · party of ${b.party} <span class="${cl}">${st}</span>${b.occasion?` <span class="pill">🎉 ${esc(b.occasion)}</span>`:''}</div>
+      <div class="note">${b.tables&&b.tables.length?`${esc(b.area||'')} · Table ${esc(b.tables.join(' + '))}`:`${esc(b.area||'Any area')} · table not assigned`} · <a href="tel:${esc(String(b.phone).replace(/[^\d+]/g,''))}">${esc(b.phone)}</a>${b.email?` · ${esc(b.email)}`:''}</div>
+      ${b.notes?`<div class="note">📝 ${esc(b.notes)}</div>`:''}<div class="note" style="opacity:.75">Booked by ${esc(b.created_by_name||'—')}${b.updated_by_name?` · updated by ${esc(b.updated_by_name)}`:''}</div>
+      ${ed?`<div class="bagbtns" style="margin-top:4px;flex-wrap:wrap">${b.status==='booked'?btn('seated','Seated'):''}${b.status==='seated'?btn('completed','Done'):''}${!off?`<button type="button" class="mini" data-tbedit="${b.id}">Change</button>`+btn('no-show','No-show')+btn('cancelled','Cancel'):btn('booked','Restore')}</div>`:''}</div></li>`; }
+  function tbDayList(iso){ const L=tbOn(iso); const live=L.filter(b=>!['cancelled','no-show'].includes(b.status)); const guests=live.reduce((s,b)=>s+b.party,0);
+    return `<section class="daygroup"><div class="dhead">${longDay(iso)} · ${live.length} reservation${live.length===1?'':'s'}, ${guests} guests${tbCan()?` <button type="button" class="mini" data-tbnew="${iso}" style="margin-left:8px">+ Book</button>`:''}</div>${L.length?`<ul class="tblist">${L.map(tbCard).join('')}</ul>`:'<div class="note" style="padding:6px 2px">No reservations.</div>'}</section>`; }
+  function tbChip(b){ return `<button type="button" class="tbchip${['cancelled','no-show'].includes(b.status)?' off':''}" data-tbday="${b.booking_date}">${tb12(b.start_time).replace(':00','')} ${esc(b.name.split(' ')[0])} (${b.party})</button>`; }
+  function bookView(){ if(!S.tb.list||!S.tb.layout){ tbLoad(true); return `<div><h1>Book</h1><div class="sub">Loading…</div></div>`; } setTimeout(()=>tbLoad(),0);
+    const V=S.tb.view, today=isoOf(new Date());
+    const views=`<div class="seg evviews" role="group" aria-label="Reservations view">${[['list','List'],['week','Week'],['month','Month']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" aria-pressed="${V===k}" data-tbview="${k}">${l}</button>`).join('')}</div>`;
+    const todayL=tbOn(today).filter(b=>!['cancelled','no-show'].includes(b.status));
+    const head=`<div><h1>Book</h1><div class="sub">Table reservations · today ${todayL.length} booked, ${todayL.reduce((s,b)=>s+b.party,0)} guests</div></div>${views}`;
+    const add=(tbCan()&&!S.tb.form?`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-tbnew="${S.tb.day||''}">+ New reservation</button></div>`:'')+(S.tb.form?tbForm():'')+(!S.tb.form&&S.tb.msg?`<div class="card note" role="status" style="color:${S.tb.err?'var(--bad,#c62828)':'var(--good)'}">${esc(S.tb.msg)}</div>`:'');
+    let body='';
+    if(V==='list'){ if(S.tb.day){ body=`<div class="bagbtns" style="margin:0 0 6px"><button type="button" class="mini" data-tbday="">← All upcoming</button></div>`+tbDayList(S.tb.day); }
+      else { const end=new Date(); end.setDate(end.getDate()+31); const days=[...new Set((S.tb.list||[]).filter(b=>b.booking_date>=today&&b.booking_date<=isoOf(end)).map(b=>b.booking_date))]; if(!days.includes(today)) days.unshift(today);
+        body=days.sort().map(tbDayList).join('')+`<div class="note">Showing the next 31 days. Use Month to look further ahead.</div>`; } }
+    else if(V==='week'){ const w=S.tb.wk||monOf(new Date()); S.tb.wk=w; const ds=Array.from({length:7},(_,i)=>{ const d=new Date(w); d.setDate(d.getDate()+i); return isoOf(d); });
+      body=`<div class="bagbtns" style="margin:0 0 8px;align-items:center"><button type="button" class="mini" data-tbwk="-1">‹ Prev</button><b>Week of ${esc(new Date(ds[0]+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}))}</b><button type="button" class="mini" data-tbwk="1">Next ›</button><button type="button" class="mini" data-tbwk="0">This week</button></div>
+        <div class="tbweek">${ds.map(d=>{ const L=tbOn(d), live=L.filter(b=>!['cancelled','no-show'].includes(b.status)); return `<div class="tbwd${d===today?' today':''}"><button type="button" class="tbwh" data-tbday="${d}"><b>${esc(new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))}</b><span class="note">${live.length} · ${live.reduce((s,b)=>s+b.party,0)} guests</span></button>${L.map(tbChip).join('')}${tbCan()?`<button type="button" class="tbadd" data-tbnew="${d}" aria-label="Book ${d}">+</button>`:''}</div>`; }).join('')}</div>`; }
+    else { const m=S.tb.mo||(today.slice(0,7)); S.tb.mo=m; const first=new Date(m+'-01T12:00'), start=monOf(first); const cells=Array.from({length:42},(_,i)=>{ const d=new Date(start); d.setDate(d.getDate()+i); return isoOf(d); });
+      body=`<div class="bagbtns" style="margin:0 0 8px;align-items:center"><button type="button" class="mini" data-tbmo="-1">‹ Prev</button><b>${esc(first.toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</b><button type="button" class="mini" data-tbmo="1">Next ›</button><button type="button" class="mini" data-tbmo="0">This month</button></div>
+        <div class="tbmonth">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="tbmh">${d}</div>`).join('')}${cells.map(d=>{ const live=tbOn(d).filter(b=>!['cancelled','no-show'].includes(b.status)); return `<button type="button" class="tbmd${d.slice(0,7)!==m?' other':''}${d===today?' today':''}" data-tbday="${d}"><span>${+d.slice(8)}</span>${live.length?`<b>${live.length} res</b><i>${live.reduce((s,b)=>s+b.party,0)} guests</i>`:''}</button>`; }).join('')}</div>`; }
+    return head+add+body; }
+  document.addEventListener('change',e=>{ if(!e.target.closest||!e.target.closest('.tbform')) return; if(['tbdate','tbtime','tbparty','tbarea'].includes(e.target.id)){ tbRead(); render(); } });
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-tbview],[data-tbnew],[data-tbedit],[data-tbst],[data-tbsave],[data-tbclose],[data-tbwk],[data-tbmo],[data-tbday]'); if(!t) return; const d=t.dataset, T=S.tb, sb=window.__sb;
+    if('tbview' in d){ T.view=d.tbview; lsSet('hq.tbview',d.tbview); if(d.tbview!=='list') T.day=null; render(); return; }
+    if('tbnew' in d){ tbNew(d.tbnew||T.day||''); render(); setTimeout(()=>{ const n=document.getElementById('tbname'); n&&n.scrollIntoView({block:'center'}); },30); return; }
+    if('tbedit' in d){ const b=(T.list||[]).find(x=>x.id===d.tbedit); if(!b) return; T.form={id:b.id,date:b.booking_date,time:String(b.start_time).slice(0,5),party:b.party,area:b.area||'',table:(b.tables||[]).length>1?((S.tb.layout.areas||[]).flatMap(a=>a.combos||[]).find(c=>c.tables.join()===b.tables.join())||{}).n||'':(b.tables||[])[0]||'',name:b.name,phone:b.phone,email:b.email||'',occasion:b.occasion||'',notes:b.notes||''}; T.msg=''; render(); return; }
+    if('tbclose' in d){ T.form=null; T.msg=''; render(); return; }
+    if('tbwk' in d){ const n=+d.tbwk; if(!n) T.wk=monOf(new Date()); else { const w=new Date(T.wk||monOf(new Date())); w.setDate(w.getDate()+7*n); T.wk=w; } render(); return; }
+    if('tbmo' in d){ const n=+d.tbmo; if(!n) T.mo=isoOf(new Date()).slice(0,7); else { const x=new Date((T.mo||isoOf(new Date()).slice(0,7))+'-15T12:00'); x.setMonth(x.getMonth()+n); T.mo=isoOf(x).slice(0,7); } render(); return; }
+    if('tbday' in d){ T.day=d.tbday||null; T.view='list'; render(); document.getElementById('main').scrollTop=0; return; }
+    if('tbst' in d){ const [id,st]=d.tbst.split('|'); if(st==='cancelled'&&!confirm('Cancel this reservation?')) return; const r=await sb.rpc('tb_status',{p_id:id,p_status:st}); T.msg=r.error?"Couldn't update it. Try again.":''; T.err=!!r.error; await tbLoad(true); render(); return; }
+    if('tbsave' in d){ tbRead(); const f=T.form; T.err=true;
+      if(!String(f.name).trim()){ T.msg='Name is required.'; render(); return; }
+      if(String(f.phone).replace(/\D/g,'').length<10){ T.msg='A 10-digit phone number is required.'; render(); return; }
+      if(f.email&&!/^\S+@\S+\.\S+$/.test(f.email)){ T.msg='That email doesn\'t look right (or leave it blank).'; render(); return; }
+      const opts=tbOptions(f); let pick=f.table==='auto'?opts[0]:opts.find(o=>o.key===f.table);
+      const body={date:f.date,time:f.time,party:+f.party,duration:tbTurn(+f.party),name:f.name,phone:f.phone,email:f.email,occasion:f.occasion,notes:f.notes,area:pick?pick.area:(f.area||''),tables:pick?pick.tables:[]};
+      T.busy=true; render(); const r=await sb.rpc('tb_save',{p_id:f.id,p:body}); T.busy=false;
+      if(r.error){ T.msg=/already booked/.test(r.error.message)?r.error.message.replace(/^.*?(Table)/,'$1')+'. Pick another table or time.':(r.error.message||"Couldn't save. Try again."); render(); return; }
+      T.err=false; T.msg=`${f.id?'Updated':'Booked'}: ${f.name}, party of ${f.party}, ${new Date(f.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} at ${tb12(f.time)}${pick?` · ${pick.area} table ${pick.tables.join(' + ')}`:''}.`; T.form=null; T.day=f.date; T.view='list'; await tbLoad(true); render(); return; } });
   function reservations(){
     const isPast=S.resWhen==='past';
     const list=isPast? past().filter(isRes) : upcoming().filter(isRes);
     const bar=pillbar(['Upcoming','Past'],'data-res',isPast?1:0);
     const guests=list.reduce((a,e)=>a+(e.guests||[]).reduce((s,x)=>s+(+x.party||0),0),0);
     const art=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<button type="button" class="thumb" data-evcard="${esc(JSON.stringify({n:e.name||'',d:e.date||'',t:e.time||'',x:e.detail||'',c:e.category||''}))}" aria-label="View ${esc(e.name)} details"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></button>`;
-    return `<div><h1>Reservations</h1><div class="sub">${isPast?'Past reservations':'Taking reservations'} · ${guests} guests booked · tap Guest list to see who's coming</div></div>${bar}`
+    return `<div><h1>Reservations</h1><div class="sub">${isPast?'Past experiences':'Ticketed &amp; reserved experiences'} · ${guests} guests booked · tap Guest list to see who's coming</div></div>${bar}`
       + (list.length? list.map(e=>`<section class="daygroup"><div class="dhead">${longDay(e.date)}</div>${evCard(e,art(e))}</section>`).join('') : `<div class="card note">${isPast?'Past reservation events will collect here.':'No events are taking reservations.'}</div>`)
       + otherRes(isPast)
       + `<div class="note">Guest details are private to this page. From Toast reservations and wine club replies.</div>`;
@@ -5311,7 +5413,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['discounts','Discounts','Sidebar',false,'Discounts issued in Toast'],
     ['promos','Specials','Sidebar',true,'Weekly specials and promos'],
     ['events','Events: Entertainment','Sidebar',false,'Events → Entertainment: the events calendar, bands and guest lists (what they can change is under Events actions)'],
-    ['reservations','Events: Reservations','Sidebar',false,'Events → Reservations: Toast reservations, guest lists and wine club RSVPs'],
+    ['reservations','Events: Experiences & Bookings','Sidebar',false,'Events → Experiences (ticketed events, guest lists, wine club RSVPs) and Book Reservation (table bookings)'],
     ['clockins','Clock-ins','Sidebar',false,'Early clock-ins and punches'],
     ['inventory','Inventory','Sidebar',false,'See bar and food inventory (what they can change is set under Inventory actions)'],
     ['team','My Schedule','Sidebar',false,'The posted team schedule'],
@@ -5352,6 +5454,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_band_costs','See & change band costs','Events actions',true,'Band and karaoke costs on the calendar, and monthly band spend'],
     ['act_ev_media','Post tab: make Stories','Events actions',true,"Events → Posts: take or choose photos and videos, add text, music and effects, and submit them or save them as drafts"],
     ['act_ev_media_auto','Post Stories without approval','Events actions',true,"Their Stories go straight to Facebook & Instagram; they can also post or discard drafts and approve or skip other people's uploads"],
+    ['act_res_book','Book table reservations','Events actions',true,'Events → Book Reservation: book, change, seat and cancel table reservations (guest phone and email are shown)'],
     ['act_area','Area Happenings','Events actions',true,"See what's happening around town (Events → Entertainment view and the 🎡 icon on Build Schedule)"],
     ['act_screens','Manage TV screens','Screens actions',true,'Pair TVs, build playlists, upload slides and set when they play'],
     ['act_callouts','See and acknowledge call-outs','Other actions',true,'View call-outs and mark them "Got it"'],
@@ -5363,10 +5466,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_menu_prices','Change menu and upgrade prices','Other actions',true,'Price changes sent to Toast from the app (owners review and publish)']];
   const isAct=k=>k.startsWith('act_');
   const ACC_BASE={owner:'all',demo:'demo',
-    gm:{act_inv_photo:'write',act_area:'write',act_screens:'write',screens:'write',act_ev_media:'write',act_ev_media_auto:'write',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'read',tipouts:'read',act_drawer_count:'write',act_tip_bags:'write',act_tips_paid:'write',discounts:'read',promos:'write',events:'read',act_ev_edit:'write',act_ev_delete:'write',act_ev_checkin:'write',act_band_costs:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read'},
+    gm:{act_res_book:'write',act_inv_photo:'write',act_area:'write',act_screens:'write',screens:'write',act_ev_media:'write',act_ev_media_auto:'write',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'read',tipouts:'read',act_drawer_count:'write',act_tip_bags:'write',act_tips_paid:'write',discounts:'read',promos:'write',events:'read',act_ev_edit:'write',act_ev_delete:'write',act_ev_checkin:'write',act_band_costs:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read'},
     inventory:{inventory:'read',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',team:'read'},
-    employee:{events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'},
-    instore:{events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'}};
+    employee:{act_res_book:'write',events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'},
+    instore:{act_res_book:'write',events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'}};
   const LVL={read:'Read only',write:'Read & write'};
   function secLoad(){ if(S.sec&&S.sec.loading) return; S.sec={...(S.sec||{}),loading:true};
     window.__sb.rpc('owner_roles').then(({data,error})=>{ S.sec={...S.sec,loading:false,roles:data||[],err:error?"Couldn't load roles.":null}; if(lsGet('hq.settab','app')==='security') render(); }); }
