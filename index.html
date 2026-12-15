@@ -5068,11 +5068,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return out.sort((x,y)=>x.max-y.max); }
   function tbSlots(){ const L=S.tb.layout||{}, o=tbMin(L.open||'08:00'), c=tbMin(L.close||'22:00'), st=L.slot||15, out=[]; for(let m=o;m<=c-45;m+=st) out.push(tbHM(m)); return out; }
   function tbNew(date){ const now=new Date(); let t=Math.ceil((now.getHours()*60+now.getMinutes())/15)*15; const d=date||isoOf(now); if(d!==isoOf(now)||t<tbMin('11:00')) t=tbMin('17:00'); if(t>tbMin('21:00')) t=tbMin('17:00');
-    S.tb.form={id:null,date:d,time:tbHM(t),party:2,area:'',table:'',name:'',phone:'',email:'',occasion:'',notes:''}; S.tb.msg=''; S.tb.err=false; }
+    S.tb.form={id:null,date:d,time:tbHM(t),party:2,area:'',table:'auto',name:'',phone:'',email:'',occasion:'',notes:''}; S.tb.msg=''; S.tb.err=false; }
   function tbRead(){ const f=S.tb.form; if(!f) return; const g=id=>{ const el=document.getElementById(id); return el?el.value:undefined; };
     [['date','tbdate'],['time','tbtime'],['party','tbparty'],['area','tbarea'],['table','tbtable'],['name','tbname'],['phone','tbphone'],['email','tbemail'],['occasion','tbocc'],['notes','tbnotes']].forEach(([k,id])=>{ const v=g(id); if(v!==undefined) f[k]=k==='party'?+v:v; }); }
   function tbForm(){ const f=S.tb.form, L=S.tb.layout||{}; if(!f) return ''; const opts=tbOptions(f), dur=tbTurn(+f.party||1);
-    if(f.table&&f.table!=='auto'&&!opts.some(o=>o.key===f.table)) f.table='';
+    if(f.table&&f.table!=='auto'&&!opts.some(o=>o.key===f.table)) f.table='auto';
     const sel=(id,cur,list,blank)=>`<select id="${id}" style="width:100%;font-size:16px">${blank!=null?`<option value="">${esc(blank)}</option>`:''}${list.map(([v,l])=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
     const maxP=Math.max(L.maxParty||8,10);
     return `<section class="card tbform"><h2>${f.id?'Change reservation':'New reservation'}</h2>
