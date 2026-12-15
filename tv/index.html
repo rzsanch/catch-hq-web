@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Catch HQ Screen</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-family:"Helvetica Neue",Arial,sans-serif;color:#fff}
+  .layer{position:absolute;inset:0;opacity:0;transition:opacity .7s ease;display:flex;align-items:center;justify-content:center;background:#000}
+  .layer.on{opacity:1}
+  .layer img,.layer video{width:100%;height:100%;object-fit:contain;display:block}
+  #pair,#idle{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 35%,#16365c,#0b1a2e 70%)}
+  #pair h1{font-size:3.2vw;margin:0 0 1.5vw;font-weight:700;letter-spacing:.02em}
+  #pair .code{font-size:11vw;font-weight:800;letter-spacing:.12em;color:#F4C462;margin:.5vw 0 1.5vw;font-variant-numeric:tabular-nums}
+  #pair p{font-size:1.8vw;margin:.4vw 0;color:#d8e2ec}
+  #pair .small,#idle .small{font-size:1.2vw;color:#8fa3b8;margin-top:2vw}
+  #idle img{width:34vw;max-width:640px}
+  #dot{position:absolute;right:.6vw;bottom:.6vw;width:.6vw;height:.6vw;border-radius:50%;background:#c62828;display:none;opacity:.7}
+</style>
+</head>
+<body>
+<div id="a" class="layer"></div><div id="b" class="layer"></div>
+<div id="pair"><img src="/brand/logo-approved.webp" alt="" style="width:20vw;margin-bottom:1.5vw"><h1>Connect this TV to Catch HQ</h1><div class="code" id="code">······</div><p>In Catch HQ, open <b>Screens</b> → <b>Pair a TV</b> and enter this code.</p><p id="pairmsg"></p><div class="small" id="pairinfo"></div></div>
+<div id="idle"><img src="/brand/logo-approved.webp" alt="The Fishermen's Catch"><div class="small" id="idlemsg"></div></div>
+<div id="dot" title="Offline – showing saved content"></div>
+<script>
+/* Catch HQ TV player (Rick, Dec 15 2026) — our own replacement for OptiSigns.
+   Pairs once with a 6-digit code, then plays the screen's playlist on a loop. Everything is decided on the TV in Pacific time
+   (item schedules, day/time playlist rules), and media are saved on the device, so it keeps playing if the internet drops. */
+(function(){
+  const VER='1.0.0', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  const $=id=>document.getElementById(id);
+  const ls={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
+  const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
+    try{ const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:ac.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(t); } };
+  const info=()=>({ver:VER,ua:navigator.userAgent.slice(0,160),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
+  let token=ls.get('sig.token'), feed=null, cur=null, idx=-1, timer=null, front='a', online=true;
+  try{ feed=JSON.parse(ls.get('sig.feed')||'null'); }catch(e){}
+
+  // ---------- pairing ----------
+  let pairCode=null, pairAt=0;
+  async function pairLoop(){
+    $('pair').style.display='flex'; $('idle').style.display='none'; stopPlay();
+    try{
+      if(!pairCode||Date.now()-pairAt>25*60e3){ pairCode=await rpc('signage_pair_new',{p_info:{ver:VER,ua:navigator.userAgent.slice(0,160)}}); pairAt=Date.now(); $('code').textContent=pairCode; $('pairmsg').textContent=''; }
+      const s=await rpc('signage_pair_status',{p_code:pairCode});
+      if(s&&s.status==='paired'&&s.token){ token=s.token; ls.set('sig.token',token); $('pairmsg').textContent=`Connected as ${s.screen||'a screen'}!`; pairCode=null; setTimeout(start,800); return; }
+      if(s&&s.status==='expired') pairCode=null;
+      $('pairinfo').textContent='';
+    }catch(e){ $('pairinfo').textContent='Waiting for internet…'; }
+    setTimeout(pairLoop,3000);
+  }
+
+  // ---------- media cache (plays from the device, survives internet drops) ----------
+  const CACHE='sig-media-v1'; const urls={};
+  async function media(u){ if(urls[u]) return urls[u];
+    try{ const c=await caches.open(CACHE); let r=await c.match(u); if(!r){ const f=await fetch(u,{mode:'cors'}); if(!f.ok) throw 0; await c.put(u,f.clone()); r=f; } const b=await r.blob(); urls[u]=URL.createObjectURL(b); return urls[u]; }
+    catch(e){ return u; } }
+  async function prune(keep){ try{ const c=await caches.open(CACHE); for(const req of await c.keys()){ if(!keep.has(req.url)){ await c.delete(req); if(urls[req.url]){ URL.revokeObjectURL(urls[req.url]); delete urls[req.url]; } } } }catch(e){} }
+
+  // ---------- schedules (Pacific time) ----------
+  function nowLA(){ const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,weekday:'short'}).formatToParts(new Date()); const g=t=>(p.find(x=>x.type===t)||{}).value;
+    return {date:`${g('year')}-${g('month')}-${g('day')}`, time:`${g('hour')==='24'?'00':g('hour')}:${g('minute')}:${g('second')}`, dow:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(g('weekday'))}; }
+  function on(x,n){ if(x.from&&n.date<x.from) return false; if(x.to&&n.date>x.to) return false;
+    const s=x.start&&String(x.start).slice(0,8), e=x.end&&String(x.end).slice(0,8);
+    let dow=n.dow; if(s&&e&&s>e&&n.time<e) dow=(dow+6)%7; // overnight window that started yesterday
+    if(Array.isArray(x.days)&&x.days.length&&!x.days.includes(dow)) return false;
+    if(s&&e){ return s<=e ? (n.time>=s&&n.time<e) : (n.time>=s||n.time<e); }
+    if(s) return n.time>=s; if(e) return n.time<e; return true; }
+  function activeItems(){ if(!feed) return []; const n=nowLA();
+    const rule=(feed.rules||[]).find(r=>on(r,n)); const pl=(rule&&rule.playlist)||feed.default; const list=(feed.playlists||{})[pl]||[];
+    return list.filter(i=>on(i,n)); }
+
+  // ---------- playback ----------
+  function stopPlay(){ clearTimeout(timer); timer=null; ['a','b'].forEach(k=>{ const v=$(k).querySelector('video'); if(v){ v.pause(); } }); }
+  async function next(){
+    clearTimeout(timer);
+    const L=activeItems();
+    if(!L.length){ cur=null; $('a').classList.remove('on'); $('b').classList.remove('on'); $('idle').style.display='flex'; $('idlemsg').textContent=feed?`${feed.screen&&feed.screen.name||''} · nothing scheduled right now`:'Loading…'; timer=setTimeout(next,15000); return; }
+    $('idle').style.display='none';
+    idx=(idx+1)%L.length; const it=L[idx]; cur=it;
+    const src=await media(it.url); const back=front==='a'?'b':'a', el=$(back);
+    el.querySelectorAll('video').forEach(v=>v.pause()); el.innerHTML='';
+    let shown=false; const show=()=>{ if(shown) return; shown=true; $(back).classList.add('on'); $(front).classList.remove('on'); const old=$(front); setTimeout(()=>{ old.querySelectorAll('video').forEach(v=>v.pause()); },800); front=back; };
+    if(it.kind==='video'){
+      const v=document.createElement('video'); v.src=src; v.muted=!(feed.screen&&feed.screen.mute===false); v.playsInline=true; v.autoplay=true; v.preload='auto'; el.appendChild(v);
+      const done=()=>{ clearTimeout(timer); next(); };
+      v.onended=done; v.onerror=()=>{ show(); timer=setTimeout(done,2000); };
+      v.onplaying=()=>{ show(); clearTimeout(timer); const d=isFinite(v.duration)&&v.duration>0?v.duration:+it.duration||30; timer=setTimeout(done,(d+2)*1000); };
+      v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); });
+      timer=setTimeout(()=>{ show(); timer=setTimeout(done,10000); },6000); // video won't start: show what we have, move on shortly
+    } else {
+      const img=new Image(); img.alt=''; img.onload=show; img.onerror=show; img.src=src; el.appendChild(img);
+      setTimeout(show,4000); timer=setTimeout(next,Math.max(1,+it.duration||10)*1000);
+    }
+    // warm the cache for what's coming up
+    const nx=L[(idx+1)%L.length]; if(nx) media(nx.url);
+  }
+
+  // ---------- feed ----------
+  let sig='';
+  async function pull(first){
+    try{
+      const f=await rpc('signage_feed',{p_token:token,p_info:info()});
+      if(f&&f.error==='unpaired'){ token=null; ls.set('sig.token',null); ls.set('sig.feed',null); feed=null; pairLoop(); return; }
+      online=true; $('dot').style.display='none';
+      const s=JSON.stringify([f.default,f.rules,f.playlists,f.screen]);
+      if(s!==sig){ sig=s; feed=f; ls.set('sig.feed',JSON.stringify(f));
+        const keep=new Set(); Object.values(f.playlists||{}).forEach(l=>l.forEach(i=>keep.add(i.url))); prune(keep);
+        for(const u of keep) media(u); // download everything once so it plays offline
+        if(!first){ idx=-1; next(); } }
+    }catch(e){ online=false; $('dot').style.display='block'; }
+    setTimeout(()=>pull(false),30000);
+  }
+
+  async function start(){ $('pair').style.display='none';
+    try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
+    if(feed) next(); await pull(true); if(!timer) next(); }
+
+  // Re-check the schedule every minute (so time-of-day changes kick in even with one long slide), reload the player daily at 4 AM for updates.
+  setInterval(()=>{ const n=nowLA(); if(n.time.slice(0,5)==='04:00'&&Date.now()-performance.timeOrigin>3600e3) location.reload(); },30000);
+  document.addEventListener('visibilitychange',()=>{ try{ if(!document.hidden&&navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){} });
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('/tv/sw.js',{scope:'/tv/'}).catch(()=>{});
+  window.__sig={get feed(){return feed;}, activeItems, nowLA, ver:VER};
+  token?start():pairLoop();
+})();
+</script>
+</body>
+</html>

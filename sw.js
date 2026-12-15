@@ -10,14 +10,14 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE && !k.startsWith('sig-')).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/sw.js') return;
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/sw.js' || url.pathname.startsWith('/tv')) return; // /tv is the TV player; it has its own worker
   const isPage = req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html';
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
