@@ -4353,7 +4353,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Tapping anywhere on an event card opens its artwork/flyer (Rick, Dec 9 2026); buttons inside keep their own action
   /* Reserve page: tapping the event's picture or description opens its flyer or details card (Rick, Dec 9 2026) */
   document.addEventListener('click',e=>{ const r=e.target.closest&&e.target.closest('.resrow'); if(!r||e.target.closest('[data-img],[data-evcard],a,input,select,textarea,label')) return; const im=r.querySelector('[data-img],[data-evcard]'); if(im){ e.preventDefault(); im.click(); } });
-  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('.etile.hasart'); if(!t||e.target.closest('button,a,input,select,textarea,label,video,.campv')) return; const im=t.querySelector('[data-img],[data-evcard]'); im&&im.click(); });
+  // Tapping the card no longer opens the artwork (Rick, Dec 15 2026: too easy to hit by accident now that the camera lives here); only the picture opens it.
   // ===== Side by side: our events next to local events (Rick, Dec 14 2026) =====
   // Local events are looked up nightly by Claude (web search) for every ZIP in docs localzips/list and saved in localevents/<zip>.
   // Typing a new ZIP adds it to that list; its events appear after the next nightly run.
