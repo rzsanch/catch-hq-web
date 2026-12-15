@@ -4592,6 +4592,46 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(ov) g.drawImage(ov,0,0); // text + logo sit under the fade/flash so they fade with the video
     if(black>0){ g.fillStyle=`rgba(0,0,0,${black.toFixed(3)})`; g.fillRect(0,0,W,H); } if(white>0){ g.fillStyle=`rgba(255,255,255,${white.toFixed(3)})`; g.fillRect(0,0,W,H); } }
   // One recorder for everything: draws frames (video or photo with slow zoom) plus the text, mixes the clip's own sound and the music, records MP4.
+  // Frame-by-frame Story maker (WebCodecs): draws and encodes every frame, so the Story is smooth on any phone. Falls back to the live recorder when the phone can't do it.
+  let muxLib=null; const loadMux=()=>muxLib||(muxLib=new Promise((r,j)=>{ if(window.Mp4Muxer) return r(window.Mp4Muxer); const s=document.createElement('script'); s.src='https://hq.fishermenscatch.com/vendor/mp4-muxer-5.2.2.js'; s.onload=()=>window.Mp4Muxer?r(window.Mp4Muxer):j(new Error('unsupported')); s.onerror=()=>{ muxLib=null; j(new Error('unsupported')); }; document.head.appendChild(s); }));
+  async function camRender({file,isVid,text,music,onProg,len,logo,mute,fx}){ fx=fx||(isVid?'none':'zoomout'); const NS=()=>new Error('unsupported');
+    if(!window.VideoEncoder||!window.AudioEncoder||!window.VideoFrame||!window.AudioData||!window.OfflineAudioContext) throw NS();
+    const FPS=30, SR=48000; let v=null, img=null, W, H, dur, srcLen=0;
+    if(isVid){ v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='auto'; v.src=URL.createObjectURL(file); await new Promise((r,j)=>{ v.onloadeddata=r; v.onerror=()=>j(new Error('read')); setTimeout(()=>j(NS()),15000); }); if(typeof v.requestVideoFrameCallback!=='function'){ URL.revokeObjectURL(v.src); throw NS(); }
+      const k=Math.min(1,1920/Math.max(v.videoWidth,v.videoHeight)); W=Math.round(v.videoWidth*k/2)*2; H=Math.round(v.videoHeight*k/2)*2; srcLen=v.duration; dur=len||v.duration; }
+    else { img=await new Promise((r,j)=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>j(new Error('read')); i.src=URL.createObjectURL(file); }); W=1080; H=1920; dur=len||15; }
+    const cleanup=()=>{ if(v){ v.pause(); URL.revokeObjectURL(v.src); } if(img) URL.revokeObjectURL(img.src); };
+    try{
+      let vcfg=null; for(const codec of ['avc1.640028','avc1.4d0028','avc1.42e028']){ const c={codec,width:W,height:H,bitrate:8e6,framerate:FPS,avc:{format:'avc'}}; try{ if((await VideoEncoder.isConfigSupported(c)).supported){ vcfg=c; break; } }catch(x){} }
+      const opus=!!window.__camTestOpus; const acfg={codec:opus?'opus':'mp4a.40.2',sampleRate:SR,numberOfChannels:2,bitrate:128000}; let aok=false; try{ aok=(await AudioEncoder.isConfigSupported(acfg)).supported; }catch(x){}
+      if(!vcfg||!aok) throw NS(); const M=await loadMux();
+      // 1. Sound: the clip's own audio and the music, mixed ahead of time.
+      const n=Math.ceil(dur*SR), oac=new OfflineAudioContext(2,n,SR);
+      if(isVid&&!mute){ try{ const ab=await oac.decodeAudioData(await file.arrayBuffer()); const s=oac.createBufferSource(); s.buffer=ab; const g1=oac.createGain(); g1.gain.value=music?0.35:1; s.connect(g1).connect(oac.destination); s.start(0); }catch(x){ throw NS(); } } // can't read the clip's sound here: the live recorder keeps it
+      if(music){ const ab=await oac.decodeAudioData(music.buf.slice(0)); const s=oac.createBufferSource(); s.buffer=ab; s.loop=true; const g2=oac.createGain(); g2.gain.setValueAtTime(0,0); g2.gain.linearRampToValueAtTime(0.85,0.8); g2.gain.setValueAtTime(0.85,Math.max(1,dur-1.5)); g2.gain.linearRampToValueAtTime(0,dur); s.connect(g2).connect(oac.destination); s.start(0); }
+      const mix=await oac.startRendering();
+      const mux=new M.Muxer({target:new M.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},audio:{codec:opus?'opus':'aac',numberOfChannels:2,sampleRate:SR},fastStart:'in-memory',firstTimestampBehavior:'offset'});
+      let err=null; const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>err=e}); ve.configure(vcfg);
+      const ae=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>err=e}); ae.configure(acfg);
+      const L=mix.getChannelData(0), R=mix.getChannelData(1);
+      for(let i=0;i<n;i+=1024){ const m=Math.min(1024,n-i), buf=new Float32Array(m*2); buf.set(L.subarray(i,i+m),0); buf.set(R.subarray(i,i+m),m); const ad=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:m,numberOfChannels:2,timestamp:Math.round(i/SR*1e6),data:buf}); ae.encode(ad); ad.close(); }
+      // 2. Picture: one frame every 1/30 s, each drawn and encoded in turn.
+      const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); const ov=document.createElement('canvas'); ov.width=W; ov.height=H; camOverlay(ov.getContext('2d'),W,H,text,logo);
+      const total=Math.round(dur*FPS); let k=0;
+      const emit=async(src,iw,ih)=>{ const t=k/FPS; fxDraw(g,src,iw,ih,W,H,t,dur,fx,ov); const f=new VideoFrame(c,{timestamp:Math.round(t*1e6),duration:Math.round(1e6/FPS)}); ve.encode(f,{keyFrame:k%60===0}); f.close(); k++; onProg&&onProg(t,dur); if(err) throw err; };
+      const drain=async()=>{ while(ve.encodeQueueSize>4) await new Promise(r=>setTimeout(r,5)); };
+      if(isVid){ const vEnd=Math.min(srcLen,dur), lastK=Math.min(total,Math.ceil(vEnd*FPS));
+        // play slowly and catch every frame the phone shows; each output frame uses the newest clip frame at or before its time
+        v.playbackRate=0.5; let busy=false, done=false; await new Promise((res,rej)=>{ const fin=()=>{ if(!done){ done=true; res(); } };
+          const cb=async(now,meta)=>{ if(done) return; if(busy){ v.requestVideoFrameCallback(cb); return; } busy=true; try{ const mt=meta.mediaTime; if(ve.encodeQueueSize>4){ v.pause(); await drain(); } while(k<lastK&&k/FPS<=mt+0.0005) await emit(v,v.videoWidth,v.videoHeight); if(v.paused&&!v.ended&&k<lastK) await v.play(); }catch(e){ done=true; rej(e); return; } busy=false; if(k>=lastK||v.ended) fin(); else v.requestVideoFrameCallback(cb); };
+          v.onended=()=>setTimeout(fin,50); v.requestVideoFrameCallback(cb); v.play().catch(rej); setTimeout(()=>rej(NS()),(vEnd*2+20)*1000); });
+        v.pause(); if(srcLen>dur) { v.currentTime=Math.max(0,dur-0.02); } else v.currentTime=Math.max(0,srcLen-0.04); await new Promise(r=>{ v.onseeked=r; setTimeout(r,1500); });
+        while(k<total){ await emit(v,v.videoWidth,v.videoHeight); if(k%8===0){ await drain(); await new Promise(r=>setTimeout(r,0)); } } }
+      else { while(k<total){ await emit(img,img.naturalWidth,img.naturalHeight); if(k%8===0){ await drain(); await new Promise(r=>setTimeout(r,0)); } } }
+      await ve.flush(); await ae.flush(); if(err) throw err; ve.close(); ae.close(); mux.finalize();
+      return {blob:new Blob([mux.target.buffer],{type:'video/mp4'}),secs:dur}; }
+    finally{ cleanup(); } }
+  async function camMake(o){ try{ return await camRender(o); }catch(e){ if(e&&e.message!=='unsupported') console.warn('Frame-by-frame Story failed, using live recorder',e); return camRecord(o); } }
   async function camRecord({file,isVid,text,music,ac,onProg,len,logo,mute,fx}){ fx=fx||(isVid?'none':'zoomout');
     const mime=['video/mp4;codecs=avc1','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m));
     if(!mime||!HTMLCanvasElement.prototype.captureStream) throw new Error('unsupported');
@@ -4613,7 +4653,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
 
   window.__camTest=async(dur,fx)=>{ const c=document.createElement('canvas'); c.width=800; c.height=600; const g=c.getContext('2d'); g.fillStyle='#c98a4b'; g.fillRect(0,0,800,600); const file=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
     const sr=22050,n=sr*3,b=new ArrayBuffer(44+n*2),d=new DataView(b); const w=(o,t)=>[...t].forEach((ch,i)=>d.setUint8(o+i,ch.charCodeAt(0))); w(0,'RIFF'); d.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true); d.setUint32(24,sr,true); d.setUint32(28,sr*2,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,'data'); d.setUint32(40,n*2,true); for(let i=0;i<n;i++) d.setInt16(44+i*2,Math.sin(i/sr*2*Math.PI*440)*8000,true);
-    const t0=Date.now(); const out=await camRecord({file,isVid:false,text:'Test',music:dur<0?null:{buf:b,m:{name:'tone'}},len:Math.abs(dur||15),fx}); window.__camLast=out.blob; return {ms:Date.now()-t0,size:out.blob.size,type:out.blob.type,secs:await vidLen(out.blob)}; };
+    const t0=Date.now(); const out=await camMake({file,isVid:false,text:'Test',music:dur<0?null:{buf:b,m:{name:'tone'}},len:Math.abs(dur||15),fx}); window.__camLast=out.blob; return {ms:Date.now()-t0,size:out.blob.size,type:out.blob.type,secs:await vidLen(out.blob)}; };
   window.__camPreview=(text,W=1080,H=1920)=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); const gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,'#c98a4b'); gr.addColorStop(1,'#3b2a1a'); g.fillStyle=gr; g.fillRect(0,0,W,H); camOverlay(g,W,H,text); return c.toDataURL('image/jpeg',0.8); };
   async function evCamUpload(evId,file,text,len){ len=+len||15; S.camFile=file; const isVid=/^video\//.test(file.type); S.camBusy=true; S.camErr=false; S.camMsg='Creating preview…'; render();
     let noText=false, noMusic=false, noLen=false, noMute=false, musicName=null; text=String(text||'').trim(); const musicCat=S.camMusic||''; if(text) await storyFontReady(); let logo=null, noLogo=false; if(S.camLogo){ try{ logo=await camLogoImg(); }catch(x){ noLogo=true; } }
@@ -4623,7 +4663,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         let music=null; if(musicCat){ try{ music=await musicPick(musicCat,S.camSong); }catch(x){} if(!music) noMusic=true; }
         if(music||text||logo||(isVid&&S.camMute)||(isVid&&fx!=='none')||!isVid||(secs&&(secs>len+0.5||secs<len-0.5))){
           try{ S.camMsg=`Creating preview… (${len}-second Story)`; render();
-            const out=await camRecord({file,isVid,text,music,len,logo,fx,mute:isVid&&!!S.camMute,ac:window.__camAC,onProg:(t,d)=>{ if(d) document.querySelectorAll('.cambusy [data-cammsg]').forEach(el=>el.textContent=`Creating preview… ${Math.round(t)} of ${Math.round(d)} seconds`); }});
+            const out=await camMake({file,isVid,text,music,len,logo,fx,mute:isVid&&!!S.camMute,ac:window.__camAC,onProg:(t,d)=>{ if(d) document.querySelectorAll('.cambusy [data-cammsg]').forEach(el=>el.textContent=`Creating preview… ${Math.round(t)} of ${Math.round(d)} seconds`); }});
             if(out.blob.size>50*1024*1024) throw new Error('big'); { const got=await vidLen(out.blob); if(got&&isFinite(got)&&got<out.secs*0.8){ S.camErr=true; S.camBusy=false; S.camMsg=`The preview came out ${Math.round(got)} seconds instead of ${Math.round(out.secs)}. Keep Catch HQ on screen while the preview is being made, then tap Update preview.`; render(); return; } } blob=out.blob; mime='video/mp4'; ext='mp4'; kind='video'; secs=out.secs; if(music){ musicName=`${musicCat}: ${music.m.name}`; window.__sb.rpc('story_music_used',{p_id:music.m.id}); }
           }catch(x){ if(music) noMusic=true; if(isVid&&text) noText=true; if(isVid&&logo) noLogo=true; if(isVid&&S.camMute) noMute=true; if(isVid&&secs>len+0.5) throw new Error(`This phone couldn't shorten the clip to ${len} seconds. Record a shorter clip and try again.`); noLen=!isVid; } } }
       if(kind==='photo'){ blob=await toJpeg(file,text,logo); mime='image/jpeg'; ext='jpg'; }
