@@ -4406,7 +4406,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Text overlay (Rick, Dec 14 2026): type a line before picking the photo/video; it's burned onto the picture in our standard style
   // (white bold text on a navy fade near the bottom, gold "THE FISHERMEN'S CATCH" line under it). Videos get it too where the phone's
   // browser can re-record the clip; if it can't, the video posts without text and we say so.
-  function camPanel(e){ return `<div class="campanel"><label for="camtext-${esc(e.id)}" class="note"><b>Text on the photo/video</b> (optional)</label><input id="camtext-${esc(e.id)}" class="camtext" maxlength="80" placeholder="e.g. Live music right now!" value="${esc(S.camText||'')}"><div class="bagbtns"><button type="button" class="btn" data-evcam="${esc(e.id)}" ${S.camBusy?'disabled':''}>📷 Take or choose photo / video</button><button type="button" class="mini" data-camopen="">Cancel</button></div></div>`; }
+  function camPanel(e){ return `<div class="campanel"><label for="camtext-${esc(e.id)}" class="note"><b>Text on the photo/video</b> (optional)</label><input id="camtext-${esc(e.id)}" class="camtext" maxlength="80" placeholder="e.g. Live music right now!" value="${esc(S.camText||'')}">${musicSelect(e)}<div class="bagbtns"><button type="button" class="btn" data-evcam="${esc(e.id)}" ${S.camBusy?'disabled':''}>📷 Take or choose photo / video</button><button type="button" class="mini" data-camopen="">Cancel</button></div></div>`; }
   function camWrap(g,text,maxW,font){ g.font=font; const words=text.split(/\s+/), lines=[]; let cur=''; words.forEach(w=>{ const t=cur?cur+' '+w:w; if(g.measureText(t).width>maxW&&cur){ lines.push(cur); cur=w; } else cur=t; }); if(cur) lines.push(cur); return lines.slice(0,3); }
   function camOverlay(g,W,H,text){ if(!text) return; const fs=Math.round(Math.min(W,H*0.5625)*0.07), small=Math.round(fs*0.42), font=`800 ${fs}px "Helvetica Neue",Arial,sans-serif`;
     const lines=camWrap(g,text,W*0.86,font), lh=fs*1.15, block=lines.length*lh+small*1.8, base=H*0.86; const top=base-block;
@@ -4428,20 +4428,74 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const type=mime.split(';')[0]; if(type!=='video/mp4') throw new Error('unsupported'); // Stories need MP4; WebM isn't accepted
     return new Blob(parts,{type}); }
 
+  // ===== Story music (Rick, Dec 14 2026) =====
+  // Owners upload licensed tracks (Meta Sound Collection) by type in Settings → Story music. In the camera panel, pick a type:
+  // a photo becomes a 15-second video Story (slow zoom + text + music); a video gets the music mixed in with its own sound turned down.
+  const MUSIC_CATS=['Holiday','Upbeat / fast','Slow / chill','Jazz / lounge','Latin','Rock','Country'];
+  let musicAt=0; async function musicLoad(force){ if(!camCan()||!window.__sb) return; if(!force&&S.music&&Date.now()-musicAt<120000) return; musicAt=Date.now(); const {data}=await window.__sb.from('story_music').select('*').order('category').order('name'); S.music=data||[]; render(); }
+  function musicSelect(e){ if(!S.music){ musicLoad(); return ''; } const cats=MUSIC_CATS.filter(c=>S.music.some(m=>m.category===c)); if(!cats.length) return S.isOwner?'<div class="note">Add music in Settings → Story music to play a song with Stories.</div>':'';
+    return `<label class="note" for="cammusic"><b>Music</b></label><select id="cammusic" class="cammusic" style="width:100%;margin:6px 0 8px;font-size:16px"><option value="">No music</option>${cats.map(c=>`<option value="${esc(c)}"${S.camMusic===c?' selected':''}>${esc(c)} (${S.music.filter(m=>m.category===c).length})</option>`).join('')}</select>`; }
+  function musicTab(){ if(!S.music){ musicLoad(true); return '<section class="card"><div class="note">Loading…</div></section>'; } const M=S.mu||{};
+    const rows=MUSIC_CATS.map(c=>{ const l=S.music.filter(m=>m.category===c); return `<div style="margin:10px 0"><b>${esc(c)}</b> <span class="note">${l.length} track${l.length===1?'':'s'}</span>${l.length?`<ul class="guests" style="margin:4px 0">${l.map(m=>`<li><div class="gtop"><span>${esc(m.name)}</span><span class="bagbtns"><button type="button" class="mini" data-muplay="${esc(m.id)}">${S.muPlaying===m.id?'Stop':'Play'}</button><button type="button" class="mini" data-mudel="${esc(m.id)}">Remove</button></span></div><div class="note">${m.seconds?Math.round(m.seconds)+' sec · ':''}used ${m.used_count||0}×</div></li>`).join('')}</ul>`:''}</div>`; }).join('');
+    return `<section class="card"><h2>Story music</h2><div class="note">Songs the event camera can play with a Story. Only use music you're licensed to post (for example Meta Sound Collection tracks). Only owners see this page; staff with the camera just pick a type.</div>
+      <div class="bagbtns" style="margin:10px 0;flex-wrap:wrap"><select id="mucat" style="font-size:16px">${MUSIC_CATS.map(c=>`<option${M.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select><button type="button" class="btn" data-muadd="1" ${M.busy?'disabled':''}>+ Add songs…</button></div>${M.msg?`<div class="note" role="status" style="color:${M.err?'var(--bad,#c62828)':'var(--good)'}">${esc(M.msg)}</div>`:''}${rows}</section>`; }
+  const audLen=f=>new Promise(r=>{ const a=document.createElement('audio'); a.preload='metadata'; a.onloadedmetadata=()=>{ const d=a.duration; URL.revokeObjectURL(a.src); r(isFinite(d)?d:null); }; a.onerror=()=>r(null); a.src=URL.createObjectURL(f); });
+  async function musicAdd(files,cat){ S.mu={cat,busy:true,msg:`Uploading ${files.length} song${files.length===1?'':'s'}…`}; render(); let ok=0, bad=[];
+    for(const f of files){ try{ if(f.size>25*1024*1024) throw 0; const secs=await audLen(f); if(secs==null) throw 0; const ext=(f.name.match(/\.(mp3|m4a|aac|wav|mp4)$/i)||[,'mp3'])[1].toLowerCase(); const type=f.type&&/^audio\//.test(f.type)?f.type:(ext==='m4a'||ext==='mp4'?'audio/mp4':ext==='wav'?'audio/wav':'audio/mpeg');
+        const path=`${cat.replace(/[^a-z]+/gi,'-').toLowerCase()}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}.${ext}`;
+        const up=await window.__sb.storage.from('storymusic').upload(path,f,{contentType:type}); if(up.error) throw 0;
+        const name=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim().slice(0,80)||'Song';
+        const r=await window.__sb.from('story_music').insert({category:cat,name,path,mime:type,bytes:f.size,seconds:secs,added_by_name:S.meName||''}); if(r.error) throw 0; ok++; }catch(x){ bad.push(f.name); } }
+    S.mu={cat,busy:false,err:!!bad.length,msg:`Added ${ok} song${ok===1?'':'s'} to ${cat}.`+(bad.length?` Couldn't add: ${bad.join(', ')} (audio files up to 25 MB only).`:'')}; await musicLoad(true); }
+  let muAudio=null;
+  document.addEventListener('click',async e=>{ const a=e.target.closest&&e.target.closest('[data-muadd]'); if(a){ const cat=(document.getElementById('mucat')||{}).value||MUSIC_CATS[0]; const inp=document.createElement('input'); inp.type='file'; inp.multiple=true; inp.accept='audio/*,.mp3,.m4a,.wav,.tmp'; inp.onchange=()=>{ const fs=[...(inp.files||[])]; if(fs.length) musicAdd(fs,cat); }; inp.click(); return; }
+    const pl=e.target.closest&&e.target.closest('[data-muplay]'); if(pl){ const id=pl.dataset.muplay; if(muAudio){ muAudio.pause(); muAudio=null; } if(S.muPlaying===id){ S.muPlaying=null; render(); return; } const m=(S.music||[]).find(x=>x.id===id); const u=await window.__sb.storage.from('storymusic').createSignedUrl(m.path,600); if(u.data){ muAudio=new Audio(u.data.signedUrl); muAudio.play(); muAudio.onended=()=>{ S.muPlaying=null; render(); }; S.muPlaying=id; render(); } return; }
+    const d=e.target.closest&&e.target.closest('[data-mudel]'); if(d){ const m=(S.music||[]).find(x=>x.id===d.dataset.mudel); if(!m||!confirm(`Remove "${m.name}" from Story music?`)) return; await window.__sb.storage.from('storymusic').remove([m.path]); await window.__sb.from('story_music').delete().eq('id',m.id); S.mu={msg:`Removed ${m.name}.`}; musicLoad(true); } });
+  document.addEventListener('change',e=>{ if(e.target.id==='cammusic') S.camMusic=e.target.value; if(e.target.id==='mucat') S.mu={...(S.mu||{}),cat:e.target.value}; });
+  async function musicPick(cat){ const l=(S.music||[]).filter(m=>m.category===cat); if(!l.length) return null; l.sort((a,b)=>(a.used_count-b.used_count)||String(a.last_used||'').localeCompare(String(b.last_used||''))); const low=l.filter(m=>m.used_count===l[0].used_count); const m=low[Math.floor(Math.random()*low.length)];
+    const u=await window.__sb.storage.from('storymusic').createSignedUrl(m.path,600); if(!u.data) return null; const buf=await (await fetch(u.data.signedUrl)).arrayBuffer(); return {m,buf}; }
+  // One recorder for everything: draws frames (video or photo with slow zoom) plus the text, mixes the clip's own sound and the music, records MP4.
+  async function camRecord({file,isVid,text,music,ac,onProg}){
+    const mime=['video/mp4;codecs=avc1','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m));
+    if(!mime||!HTMLCanvasElement.prototype.captureStream) throw new Error('unsupported');
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') await ac.resume(); const dst=ac.createMediaStreamDestination();
+    let v=null, img=null, W, H, dur;
+    if(isVid){ v=document.createElement('video'); v.src=URL.createObjectURL(file); v.playsInline=true; await new Promise((r,j)=>{ v.onloadedmetadata=r; v.onerror=()=>j(new Error('read')); }); const k=Math.min(1,1920/Math.max(v.videoWidth,v.videoHeight)); W=Math.round(v.videoWidth*k/2)*2; H=Math.round(v.videoHeight*k/2)*2; dur=v.duration;
+      const src=ac.createMediaElementSource(v), g1=ac.createGain(); g1.gain.value=music?0.35:1; src.connect(g1).connect(dst); }
+    else { img=await new Promise((r,j)=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>j(new Error('read')); i.src=URL.createObjectURL(file); }); W=1080; H=1920; dur=15; }
+    let mus=null; if(music){ const ab=await ac.decodeAudioData(music.buf.slice(0)); mus=ac.createBufferSource(); mus.buffer=ab; mus.loop=true; const g2=ac.createGain(); const t0=ac.currentTime; g2.gain.setValueAtTime(0,t0); g2.gain.linearRampToValueAtTime(0.85,t0+0.8); g2.gain.setValueAtTime(0.85,t0+Math.max(1,dur-1.5)); g2.gain.linearRampToValueAtTime(0,t0+dur); mus.connect(g2).connect(dst); }
+    const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); const st=c.captureStream(30); dst.stream.getAudioTracks().forEach(t=>st.addTrack(t));
+    const rec=new MediaRecorder(st,{mimeType:mime,videoBitsPerSecond:6e6,audioBitsPerSecond:128000}); const parts=[]; rec.ondataavailable=e=>e.data.size&&parts.push(e.data); const done=new Promise(r=>rec.onstop=r);
+    const t0=performance.now(); let raf, fin=false;
+    const drawPhoto=()=>{ const t=(performance.now()-t0)/1000, z=1.12-0.12*Math.min(1,t/dur); g.fillStyle='#0b1a2e'; g.fillRect(0,0,W,H); const k=Math.max(W/img.naturalWidth,H/img.naturalHeight)*z, iw=img.naturalWidth*k, ih=img.naturalHeight*k; g.drawImage(img,(W-iw)/2,(H-ih)/2,iw,ih); };
+    const draw=()=>{ if(isVid) g.drawImage(v,0,0,W,H); else drawPhoto(); camOverlay(g,W,H,text); const t=isVid?v.currentTime:(performance.now()-t0)/1000; onProg&&onProg(t,dur); if(!fin) raf=requestAnimationFrame(draw); };
+    rec.start(500); if(mus) mus.start(); if(isVid){ await v.play(); } draw();
+    await new Promise(r=>{ if(isVid) v.onended=r; else setTimeout(r,dur*1000); }); fin=true; cancelAnimationFrame(raf); if(mus) mus.stop(); rec.stop(); await done; if(v) URL.revokeObjectURL(v.src);
+    return {blob:new Blob(parts,{type:'video/mp4'}),secs:dur}; }
+
+  window.__camTest=async(dur)=>{ const c=document.createElement('canvas'); c.width=800; c.height=600; const g=c.getContext('2d'); g.fillStyle='#c98a4b'; g.fillRect(0,0,800,600); const file=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+    const sr=22050,n=sr*3,b=new ArrayBuffer(44+n*2),d=new DataView(b); const w=(o,t)=>[...t].forEach((ch,i)=>d.setUint8(o+i,ch.charCodeAt(0))); w(0,'RIFF'); d.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); d.setUint32(16,16,true); d.setUint16(20,1,true); d.setUint16(22,1,true); d.setUint32(24,sr,true); d.setUint32(28,sr*2,true); d.setUint16(32,2,true); d.setUint16(34,16,true); w(36,'data'); d.setUint32(40,n*2,true); for(let i=0;i<n;i++) d.setInt16(44+i*2,Math.sin(i/sr*2*Math.PI*440)*8000,true);
+    const t0=Date.now(); const out=await camRecord({file,isVid:false,text:'Test',music:{buf:b,m:{name:'tone'}}}); return {ms:Date.now()-t0,size:out.blob.size,type:out.blob.type}; };
   window.__camPreview=(text,W=1080,H=1920)=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); const gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,'#c98a4b'); gr.addColorStop(1,'#3b2a1a'); g.fillStyle=gr; g.fillRect(0,0,W,H); camOverlay(g,W,H,text); return c.toDataURL('image/jpeg',0.8); };
   async function evCamUpload(ev,file,text){ const isVid=/^video\//.test(file.type); S.camBusy=true; S.camErr=false; S.camMsg=isVid?'Uploading video…':'Uploading photo…'; render();
-    let noText=false; text=String(text||'').trim();
-    try{ let blob=file, mime=file.type, ext, secs=null;
-      if(isVid){ if(!/^video\/(mp4|quicktime)$/.test(file.type)) throw new Error('Please use an MP4 or iPhone (MOV) video.'); secs=await vidLen(file); if(secs&&secs>60) throw new Error(`That video is ${Math.round(secs)} seconds. Stories take up to 60 seconds; trim it and try again.`); if(file.size>50*1024*1024) throw new Error('That video is over 50 MB. Record a shorter clip and try again.'); ext=file.type==='video/mp4'?'mp4':'mov';
-        if(text){ try{ S.camMsg='Adding your text to the video (it plays through once)…'; render(); const b=await vidOverlay(file,text,(t,d)=>{ const el=document.querySelector('[data-cammsg]'); if(el&&d) el.textContent=`Adding your text… ${Math.round(t)} of ${Math.round(d)} seconds`; }); if(b.size>50*1024*1024) throw new Error('big'); blob=b; mime='video/mp4'; ext='mp4'; S.camMsg='Uploading video…'; render(); }catch(x){ noText=true; } } }
-      else { blob=await toJpeg(file,text); mime='image/jpeg'; ext='jpg'; }
+    let noText=false, noMusic=false, musicName=null; text=String(text||'').trim(); const musicCat=S.camMusic||'';
+    try{ let blob=file, mime=file.type, ext, secs=null, kind=isVid?'video':'photo';
+      if(isVid){ if(!/^video\/(mp4|quicktime)$/.test(file.type)) throw new Error('Please use an MP4 or iPhone (MOV) video.'); secs=await vidLen(file); if(secs&&secs>60) throw new Error(`That video is ${Math.round(secs)} seconds. Stories take up to 60 seconds; trim it and try again.`); if(file.size>50*1024*1024) throw new Error('That video is over 50 MB. Record a shorter clip and try again.'); ext=file.type==='video/mp4'?'mp4':'mov'; }
+      if(musicCat||(isVid&&text)){
+        let music=null; if(musicCat){ try{ music=await musicPick(musicCat); }catch(x){} if(!music) noMusic=true; }
+        if(music||(isVid&&text)){
+          try{ S.camMsg=isVid?'Adding your text and music (the clip plays through once)…':'Making a 15-second Story with your music…'; render();
+            const out=await camRecord({file,isVid,text,music,ac:window.__camAC,onProg:(t,d)=>{ const el=document.querySelector('[data-cammsg]'); if(el&&d) el.textContent=`Working… ${Math.round(t)} of ${Math.round(d)} seconds`; }});
+            if(out.blob.size>50*1024*1024) throw new Error('big'); blob=out.blob; mime='video/mp4'; ext='mp4'; kind='video'; secs=out.secs; if(music){ musicName=`${musicCat}: ${music.m.name}`; window.__sb.rpc('story_music_used',{p_id:music.m.id}); }
+          }catch(x){ if(music) noMusic=true; if(isVid&&text) noText=true; } } }
+      if(kind==='photo'){ blob=await toJpeg(file,text); mime='image/jpeg'; ext='jpg'; }
       const path=`${ev.id}/${isoOf(new Date())}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}.${ext}`;
       let bucket=camAuto()?'eventpost':'eventmedia'; let up=await window.__sb.storage.from(bucket).upload(path,blob,{contentType:mime,upsert:false});
       if(up.error&&bucket==='eventpost'){ bucket='eventmedia'; up=await window.__sb.storage.from(bucket).upload(path,blob,{contentType:mime,upsert:false}); }
       if(up.error) throw new Error("Couldn't upload. Check the connection and try again.");
-      const r=await window.__sb.rpc('ev_media_add',{p_event:ev.id,p_bucket:bucket,p_path:path,p_kind:isVid?'video':'photo',p_mime:mime,p_bytes:blob.size,p_seconds:secs,p_text:noText?null:(text||null)});
+      const r=await window.__sb.rpc('ev_media_add',{p_event:ev.id,p_bucket:bucket,p_path:path,p_kind:kind,p_mime:mime,p_bytes:blob.size,p_seconds:secs,p_text:noText?null:(text||null),p_music:musicName});
       if(r.error) throw new Error("Uploaded, but couldn't save it. Try again.");
-      S.camMsg=(r.data&&r.data.status==='approved'?`Got it! It will post to our Stories automatically.`:`Got it! It will post once Rick, Dave or a GM approves it.`)+(noText?" This phone couldn't add the text to the video, so it will post without it.":''); S.camOpen=null; S.camText='';
+      S.camMsg=(r.data&&r.data.status==='approved'?`Got it! It will post to our Stories automatically.`:`Got it! It will post once Rick, Dave or a GM approves it.`)+(noText?" This phone couldn't add the text to the video, so it will post without it.":'')+(noMusic?" The music couldn't be added on this phone, so it will post without music.":''); S.camOpen=null; S.camText=''; S.camMusic='';
     }catch(x){ S.camErr=true; S.camMsg=x.message||"Couldn't upload. Try again."; }
     S.camBusy=false; await evMediaLoad(true); render(); }
   async function evMediaReview(id,ok){ const m=(S.media||[]).find(x=>x.id===id); if(!m) return; S.camBusy=true; S.camErr=false; S.camMsg=''; render();
@@ -4453,7 +4507,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     S.camBusy=false; await evMediaLoad(true); render(); }
   document.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('camtext')) S.camText=e.target.value; });
   document.addEventListener('click',e=>{ const o=e.target.closest&&e.target.closest('[data-camopen]'); if(o){ S.camOpen=o.dataset.camopen||null; S.camMsg=''; render(); if(S.camOpen) setTimeout(()=>{ const t=document.querySelector('.camtext'); t&&t.focus(); },30); return; }
-    const b=e.target.closest&&e.target.closest('[data-evcam]'); if(b){ const ev=(S.events||[]).find(x=>x.id===b.dataset.evcam); if(!ev||S.camBusy) return; const txt=(document.querySelector('.camtext')||{}).value||S.camText||''; const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,video/mp4,video/quicktime'; inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(f) evCamUpload(ev,f,txt); }; inp.click(); return; }
+    const b=e.target.closest&&e.target.closest('[data-evcam]'); if(b){ const ev=(S.events||[]).find(x=>x.id===b.dataset.evcam); if(!ev||S.camBusy) return; const txt=(document.querySelector('.camtext')||{}).value||S.camText||''; S.camMusic=(document.getElementById('cammusic')||{}).value||S.camMusic||''; if(S.camMusic){ try{ window.__camAC=window.__camAC||new (window.AudioContext||window.webkitAudioContext)(); window.__camAC.resume(); }catch(x){} } const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,video/mp4,video/quicktime'; inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(f) evCamUpload(ev,f,txt); }; inp.click(); return; }
     const a=e.target.closest&&e.target.closest('[data-mapprove]'); if(a){ evMediaReview(a.dataset.mapprove,true); return; }
     const k=e.target.closest&&e.target.closest('[data-mskip]'); if(k){ evMediaReview(k.dataset.mskip,false); return; } });
   function events(){
@@ -5261,11 +5315,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment, Notifications and the admin tabs (Refresh data, Team and passwords, App data, Security) owners only (Dec 12 2026).
     const mgr=!S.limited&&(S.isOwner||S.role==='gm');
     const g2=el=>!S.mimic&&gr(el);
-    const ST=[['app','App Settings']].concat(g2('emps')?[['emps','Employees (Toast)']]:[]).concat(mgr||g2('vendors')?[['vendors','Vendors']]:[]).concat(mgr||g2('prices')?[['prices','Price Changes']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
+    const ST=[['app','App Settings']].concat(g2('emps')?[['emps','Employees (Toast)']]:[]).concat(mgr||g2('vendors')?[['vendors','Vendors']]:[]).concat(mgr||g2('prices')?[['prices','Price Changes']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(S.isOwner?[['music','Story music']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
     let st=lsGet('hq.settab','app'); if(!ST.some(x=>x[0]===st)) st='app';
     const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
     if(ST.length>1){ const tabs=foldTabs(ST,st,'data-settab');
-      const body=st==='ent'?`<section class="card"><h2>Entertainment</h2><div class="note">Owners only.</div><div id="bandscard"></div></section>`
+      const body=st==='music'?musicTab():st==='ent'?`<section class="card"><h2>Entertainment</h2><div class="note">Owners only.</div><div id="bandscard"></div></section>`
         :st==='emps'?(()=>{ sbSub(); S.sbA=S.sbA||{tab:'log'}; return `<section class="card"><h2>Employees (Toast)</h2>${S.sbA.msg?`<div class="note" role="status">${esc(S.sbA.msg)}</div>`:''}${sbEmpToast()}</section>`; })()
         :st==='vendors'?`<section class="card"><h2>Vendors</h2>${admVendors()}</section>`
         :st==='prices'?`<section class="card"><h2>Price Changes</h2>${admPrices()}</section>`
