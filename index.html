@@ -4612,7 +4612,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       const mix=await oac.startRendering();
       const mux=new M.Muxer({target:new M.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},audio:{codec:opus?'opus':'aac',numberOfChannels:2,sampleRate:SR},fastStart:'in-memory',firstTimestampBehavior:'offset'});
       let err=null; const ve=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>err=e}); ve.configure(vcfg);
-      const ae=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>err=e}); ae.configure(acfg);
+      const ASC=new Uint8Array([0x11,0x90]); // AAC-LC, 48 kHz, stereo. iPhone Safari reports this wrapped in a full ES descriptor, which made the sound unreadable, so always hand the muxer the plain config
+      const ae=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,(m&&m.decoderConfig&&!opus)?{...m,decoderConfig:{...m.decoderConfig,description:ASC}}:m),error:e=>err=e}); ae.configure(acfg);
       const L=mix.getChannelData(0), R=mix.getChannelData(1);
       for(let i=0;i<n;i+=1024){ const m=Math.min(1024,n-i), buf=new Float32Array(m*2); buf.set(L.subarray(i,i+m),0); buf.set(R.subarray(i,i+m),m); const ad=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:m,numberOfChannels:2,timestamp:Math.round(i/SR*1e6),data:buf}); ae.encode(ad); ad.close(); }
       // 2. Picture: one frame every 1/30 s, each drawn and encoded in turn.
