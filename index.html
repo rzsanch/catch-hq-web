@@ -5169,7 +5169,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${f.msg?`<div class="note" role="${f.err?'alert':'status'}" style="color:${f.err?'var(--bad,#c62828)':'var(--good)'}">${esc(f.msg)}</div>`:''}
       <div class="bagbtns"><button type="button" class="btn go" data-egsave="1" ${f.busy?'disabled':''}>${f.busy?'Saving…':f.id?'Save changes':'Add guest'}</button><button type="button" class="mini" data-egclose="1">Cancel</button></div></section>`; }
   function tbExpOn(iso){ return (S.events||[]).filter(e=>e.date===iso&&isRes(e)); }
-  function tbExpBlock(iso){ const L=tbExpOn(iso); if(!L.length) return ''; const up=iso>=isoOf(new Date());
+  // Attendees with check-in right on Book Reservation (Rick, Dec 15 2026): same guest list card as the Experiences tab
+  function tbExpBlock(iso){ const L=tbExpOn(iso); if(!L.length) return ''; return `<div class="tbexp">${L.map(e=>evCard(e,null)).join('')}</div>`; }
+  function tbExpBlockOld(iso){ const L=tbExpOn(iso); if(!L.length) return ''; const up=iso>=isoOf(new Date());
     return `<div class="tbexp">${L.map(e=>{ const b=evBooked(e); return `<div class="tbexpr"><span>🎟️ <b>${esc(e.name)}</b>${e.time?` · ${esc(e.time)}`:''} · ${b}${e.capacity?' of '+e.capacity:''} booked</span>${up&&tbCan()?`<button type="button" class="mini" data-egnew="${esc(e.id)}">+ Add guest</button>`:''}</div>`; }).join('')}</div>`; }
   document.addEventListener('change',e=>{ if(e.target.id==='egev'||e.target.id==='egparty'){ egRead(); render(); } });
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-egnew],[data-egsave],[data-egclose],[data-egedit],[data-egrm]'); if(!t) return; e.preventDefault(); e.stopPropagation(); const d=t.dataset, sb=window.__sb;
@@ -7665,7 +7667,7 @@ Dave and Rick</div></details></div>
   db.collection('teamsched').onSnapshot(s=>{ S.team=s.docs.map(d=>({id:d.id,...d.data()})); if(S.panel==='team') render(); },()=>{ S.team=[]; });
   db.collection('teamshifts').onSnapshot(s=>{ S.shifts={}; s.docs.forEach(d=>S.shifts[d.id]=d.data()); if(S.panel==='team') render(); },()=>{ S.shifts={}; });
   // Refresh the Reservations tab each minute so event check-in unlocks on time (1½ hours before start).
-  setInterval(()=>{ if((S.panel==='reservations'||(S.panel==='events'&&evTabCur()==='res'))&&!document.querySelector('main input:focus,main textarea:focus,main select:focus')) render(); },60000);
+  setInterval(()=>{ if((S.panel==='reservations'||(S.panel==='events'&&['res','book'].includes(evTabCur())))&&!document.querySelector('main input:focus,main textarea:focus,main select:focus')) render(); },60000);
   if(S.limited&&isEmp()){ // read-only feeds for staff on shift (RLS allows employees to read only these two collections)
     db.collection('events').onSnapshot(s=>{ S.events = s.docs.map(d=>({id:d.id,...d.data()})); evMergeManual(); render(); }, ()=>{});
     db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{});
@@ -7701,8 +7703,8 @@ Dave and Rick</div></details></div>
   db.collection('localevents').onSnapshot(s=>{ S.local={}; s.docs.forEach(d=>S.local[d.id]=d.data()); if(S.panel==='events'&&!document.querySelector('#lzip:focus')) render(); },()=>{});
   db.doc('social/logos').onSnapshot(s=>{ S.social=s.exists?s.data():{}; if(S.panel==='settings'||(S.panel==='events'&&!S.camOpen)) render(); },()=>{});
   db.doc('localzips/list').onSnapshot(s=>{ S.localZips=s.exists?(s.data().zips||[]):[]; if(S.panel==='events'&&!document.querySelector('#lzip:focus')) render(); },()=>{});
-  db.collection('eventcheckins').onSnapshot(s=>{ S.checkins={}; s.docs.forEach(d=>S.checkins[d.id]=d.data()); if(S.panel==='reservations'||(S.panel==='events'&&evTabCur()==='res')) render(); }, ()=>{});
-  if(S.isOwner) db.collection('ownerguestcontacts').onSnapshot(s=>{ S.gcontacts={}; s.docs.forEach(d=>S.gcontacts[d.id]=d.data().guests||{}); if(S.panel==='reservations'||(S.panel==='events'&&evTabCur()==='res')) render(); }, ()=>{});
+  db.collection('eventcheckins').onSnapshot(s=>{ S.checkins={}; s.docs.forEach(d=>S.checkins[d.id]=d.data()); if(S.panel==='reservations'||(S.panel==='events'&&['res','book'].includes(evTabCur()))) render(); }, ()=>{});
+  if(S.isOwner) db.collection('ownerguestcontacts').onSnapshot(s=>{ S.gcontacts={}; s.docs.forEach(d=>S.gcontacts[d.id]=d.data().guests||{}); if(S.panel==='reservations'||(S.panel==='events'&&['res','book'].includes(evTabCur()))) render(); }, ()=>{});
   }
   const subInv=C=>{
   db.collection(C.pfx+'orderreq').onSnapshot(s=>{ C.st.reqs=s.docs.map(d=>d.data()); if(S.panel==='inventory'&&S.invKind===C.key&&C.st.view==='order') render(); },()=>{});
