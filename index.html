@@ -4500,7 +4500,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     }catch(x){ S.camErr=true; S.camMsg=x.message||"Couldn't upload. Try again."; }
     S.camBusy=false; await evMediaLoad(true); render(); }
   function camRebuild(){ if(!S.camPrep||!S.camFile||S.camBusy) return; const ev=(S.events||[]).find(x=>x.id===S.camPrep.evId); if(!ev) return;
-    S.camText=(document.querySelector('.campv .camtext')||{}).value??S.camText; S.camLen=(document.querySelector('.campv #camlen')||{}).value||S.camLen; S.camMusic=(document.querySelector('.campv #cammusic')||{}).value??S.camMusic; S.camSong=(document.querySelector('.campv #camsong')||{}).value??S.camSong;
+    S.camText=(document.querySelector('.campv .camtext')||{}).value??S.camText; S.camLen=(document.querySelector('.campv #camlen')||{}).value||S.camLen; S.camMusic=(document.querySelector('.campv #cammusic')||{}).value??S.camMusic; S.camSong=(document.querySelector('.campv #camsong')||{}).value??S.camSong; if(S.camSong&&!(S.music||[]).some(m=>m.id===S.camSong&&m.category===S.camMusic)) S.camSong='';
     if(!S.camLen){ S.camNeed='Choose a Story length.'; render(); return; } S.camNeed='';
     if(S.camMusic){ try{ window.__camAC=window.__camAC||new (window.AudioContext||window.webkitAudioContext)(); window.__camAC.resume(); }catch(x){} }
     evCamUpload(ev,S.camFile,S.camText,+S.camLen); }
