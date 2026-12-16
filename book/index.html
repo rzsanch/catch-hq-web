@@ -36,6 +36,8 @@ input:focus,select:focus,textarea:focus{outline:3px solid rgba(201,162,74,.45);b
 .err{color:var(--bad);font-weight:600;margin-top:10px}
 .ok{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px 18px;text-align:center}
 .ok h2{font:600 24px/1.25 Georgia,serif;color:var(--navy);margin:6px 0}
+.bno{margin:10px auto;padding:8px 14px;display:inline-block;border:1px dashed var(--gold);border-radius:8px;font-size:13px;color:var(--mute)}.bno b{font-size:20px;letter-spacing:1px;color:var(--navy)}
+.good{color:var(--good);font-weight:600}
 .empty{text-align:center;color:var(--mute);padding:30px 10px}
 footer{text-align:center;color:var(--mute);font-size:14px;padding:10px 16px 30px}
 footer a{color:var(--navy)}
@@ -44,7 +46,7 @@ footer a{color:var(--navy)}
 <body>
 <header><img src="../email/logo.jpg" alt="The Fishermen's Catch logo"><h1>Book an Experience</h1><p>The Fishermen's Catch · Oxnard waterfront</p></header>
 <main id="app" aria-live="polite"><p class="empty">Loading…</p></main>
-<footer>1185 S. Victoria Ave, Oxnard, CA 93035 · <a href="tel:+18059856200">805-985-6200</a><br>Questions or a large group? Give us a call.</footer>
+<footer>1185 S. Victoria Ave, Oxnard, CA 93035 · <a href="tel:+18059856200">805-985-6200</a><br>Questions or a large group? Give us a call.<br><a href="?m=1">Manage a booking</a></footer>
 <script>
 (function(){
 const FN='https://jaaddwcroqcmnqshpthk.supabase.co/functions/v1/exp-book';
@@ -88,8 +90,9 @@ function render(){ let list=S.events; if(ONLY){ const f=list.filter(e=>e.id===ON
 async function load(){ try{ const j=await call({action:'list'}); S.events=j.events||[]; S.live=j.live; S.preview=j.preview; if(ONLY&&S.events.some(e=>e.id===ONLY&&e.left>0)) S.open=ONLY; render(); }catch(err){ app.innerHTML=`<div class="empty">${esc(err.message)}</div>`; } }
 function done(j){ app.innerHTML=`<div class="ok"><div style="font-size:40px">🎉</div><h2>You're booked, ${esc(j.first)}!</h2>
   <p><b>${esc(j.event.name)}</b><br>${esc(j.event.when)}<br>Party of ${j.party}</p>
-  ${j.emailed?'<p>We sent a confirmation to your email.</p>':''}
-  <p class="meta">Need to cancel? Save this link: <a href="?c=${esc(j.token)}">manage my booking</a>, or call 805-985-6200.</p>
+  <p class="bno">Booking number<br><b>${esc(j.booking_no||'')}</b></p>
+  ${j.emailed?'<p>We\'re sending a confirmation to your email.</p>':''}
+  <p class="meta">Need to change your party size or cancel? <a href="?c=${esc(j.token)}">Manage my booking</a> (save this link), or use your booking number and email at <a href="?m=1">Manage a booking</a>.</p>
   <a class="btn" href="https://fishermenscatch.com">Visit fishermenscatch.com</a></div>`; window.scrollTo(0,0); }
 app.addEventListener('click',e=>{ const o=e.target.closest('[data-open]'); if(o){ S.open=o.dataset.open; S.err=''; render(); const f=app.querySelector('form input[name=first]'); f&&f.focus(); return; }
   if(e.target.closest('[data-close]')){ S.open=null; S.err=''; render(); } });
@@ -102,13 +105,38 @@ app.addEventListener('submit',async e=>{ e.preventDefault(); const f=e.target, v
   S.busy=true; S.err=''; render(); restore(vals);
   try{ const j=await call({action:'book',booking:b,website:v('website')}); S.busy=false; done(j); }
   catch(err){ S.busy=false; S.err=err.message; try{ const j=await call({action:'list'}); S.events=j.events||S.events; }catch(_){} render(); restore(vals); } });
-async function manage(){ try{ const j=await call({action:'get',token:CANCEL}); showB(j); }catch(err){ app.innerHTML=`<div class="empty">${esc(err.message)}</div>`; } }
-function showB(j,msg){ const d=new Date(j.event.start); const w=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'America/Los_Angeles'})+' · '+(j.event.time||d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}));
-  app.innerHTML=`<div class="ok"><h2>${j.status==='active'?'Your booking':'Booking cancelled'}</h2><p><b>${esc(j.event.name)}</b><br>${esc(w)}<br>${esc(j.first)} ${esc(j.last)} · party of ${j.party}</p>
-   ${msg?`<p class="err" role="alert">${esc(msg)}</p>`:''}
-   ${j.can_cancel?'<button class="btn" type="button" data-cancel>Cancel my booking</button><p class="meta">To change your party size, call 805-985-6200.</p>':j.status==='active'?'<p class="meta">Need help? Call 805-985-6200.</p>':'<p>We\'re sorry you can\'t make it. Hope to see you soon!</p>'}</div>`; }
-app.addEventListener('click',async e=>{ if(!e.target.closest('[data-cancel]')) return; if(!confirm('Cancel this booking?')) return; e.target.disabled=true; try{ const j=await call({action:'cancel',token:CANCEL}); showB(j); }catch(err){ try{ showB(await call({action:'get',token:CANCEL}),err.message); }catch(_){ app.innerHTML=`<div class="empty">${esc(err.message)}</div>`; } } });
-if(CANCEL) manage(); else load();
+let TOKEN=CANCEL;
+async function manage(){ try{ const j=await call({action:'get',token:TOKEN}); showB(j); }catch(err){ app.innerHTML=`<div class="empty">${esc(err.message)}</div>`; } }
+function lookupForm(msg){ app.innerHTML=`<div class="ok" style="text-align:left"><h2 style="text-align:center">Manage a booking</h2>
+  <p class="meta" style="text-align:center">Enter the booking number from your confirmation email (like FC-12345) and the email you booked with.</p>
+  <form id="lk" novalidate style="border:0;padding-top:4px"><div class="grid">
+   <label><span>Booking number</span><input name="no" autocomplete="off" placeholder="FC-12345" maxlength="12" required></label>
+   <label><span>Email</span><input name="email" type="email" autocomplete="email" required></label></div>
+   ${msg?`<div class="err" role="alert">${esc(msg)}</div>`:''}
+   <button class="btn" type="submit">Find my booking</button></form>
+  <p class="meta" style="text-align:center">Booked by phone without an email? Call us at 805-985-6200.</p></div>`; }
+function showB(j,msg,okmsg){ const d=new Date(j.event.start); const w=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',timeZone:'America/Los_Angeles'})+' · '+(j.event.time||d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}));
+  const cut=j.cutoff?new Date(j.cutoff).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'America/Los_Angeles'})+' at '+new Date(j.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}):'';
+  const max=Math.max(j.party,j.max_party||j.party);
+  const edit=j.can_change?`<form id="chg" novalidate style="text-align:left"><div class="grid">
+    <label><span>Party size</span><select name="party">${Array.from({length:max},(_,i)=>`<option value="${i+1}"${i+1===j.party?' selected':''}>${i+1} ${i?'guests':'guest'}</option>`).join('')}</select></label>
+    <label><span>Special occasion</span><select name="occasion"><option value="">None</option>${OCC.map(o=>`<option${o===j.occasion?' selected':''}>${o}</option>`).join('')}</select></label>
+    <label class="wide"><span>Notes</span><textarea name="notes" rows="2" maxlength="500" placeholder="Seating requests, allergies…">${esc(j.notes||'')}</textarea></label></div>
+    <button class="btn" type="submit">Save changes</button> <button class="btn ghost" type="button" data-cancel>Cancel my booking</button>
+    <p class="meta">You can make changes online until ${esc(cut)}. Need more seats than shown? Call 805-985-6200.</p></form>`
+   : j.can_cancel?'<button class="btn" type="button" data-cancel>Cancel my booking</button><p class="meta">To change your party size, call 805-985-6200.</p>'
+   : j.status==='active'?'<p class="meta">Online changes have closed for this event. Need help? Call 805-985-6200.</p>':'<p>We\'re sorry you can\'t make it. Hope to see you soon!</p>';
+  app.innerHTML=`<div class="ok"><h2>${j.status==='active'?'Your booking':'Booking cancelled'}</h2><p><b>${esc(j.event.name)}</b><br>${esc(w)}<br>${esc(j.first)} ${esc(j.last)} · party of ${j.party}${j.occasion?' · '+esc(j.occasion):''}</p>
+   ${j.booking_no?`<p class="bno">Booking number<br><b>${esc(j.booking_no)}</b></p>`:''}
+   ${okmsg?`<p class="good" role="status">${esc(okmsg)}</p>`:''}${msg?`<p class="err" role="alert">${esc(msg)}</p>`:''}
+   ${edit}</div>`; }
+app.addEventListener('submit',async e=>{ const f=e.target; if(f.id==='lk'){ e.preventDefault(); e.stopImmediatePropagation(); const no=f.elements.no.value.trim(), em=f.elements.email.value.trim();
+   if(!no||!em){ lookupForm('Please enter your booking number and email.'); return; } f.querySelector('button').disabled=true;
+   try{ const j=await call({action:'lookup',booking_no:no,email:em}); TOKEN=j.token; history.replaceState(null,'','?c='+encodeURIComponent(j.token)); showB(j); }catch(err){ lookupForm(err.message); const g=app.querySelector('#lk'); g.elements.no.value=no; g.elements.email.value=em; } return; }
+  if(f.id==='chg'){ e.preventDefault(); e.stopImmediatePropagation(); const b={party:+f.elements.party.value,occasion:f.elements.occasion.value,notes:f.elements.notes.value.trim()}; f.querySelector('button[type=submit]').disabled=true;
+   try{ const j=await call(Object.assign({action:'update',token:TOKEN},b)); showB(j,'','Saved! We\'ll email you the updated details.'); }catch(err){ try{ showB(await call({action:'get',token:TOKEN}),err.message); }catch(_){ app.innerHTML=`<div class="empty">${esc(err.message)}</div>`; } } } },true);
+app.addEventListener('click',async e=>{ if(!e.target.closest('[data-cancel]')) return; if(!confirm('Cancel this booking?')) return; e.target.disabled=true; try{ const j=await call({action:'cancel',token:TOKEN}); showB(j,'','Your booking is cancelled. We\'ll email you a confirmation.'); }catch(err){ try{ showB(await call({action:'get',token:TOKEN}),err.message); }catch(_){ app.innerHTML=`<div class="empty">${esc(err.message)}</div>`; } } });
+if(CANCEL) manage(); else if(Q.has('m')) lookupForm(); else load();
 })();
 </script>
 </body></html>

@@ -5151,7 +5151,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   S.mg=null; S.eg=null;
   const evBooked=e=>{ const g=e.guests||[]; const m=g.filter(x=>x.manual).reduce((a,x)=>a+(+x.party||0),0); return e.booked!=null?(+e.booked||0)+m:g.reduce((a,x)=>a+(+x.party||0),0); };
   function evMergeManual(){ (S.events||[]).forEach(e=>{ if(!Object.prototype.hasOwnProperty.call(e,'_base')) e._base=e.guests; const m=(S.mg||[]).filter(g=>g.event_id===e.id&&g.status==='active');
-    if(m.length) e.guests=(Array.isArray(e._base)?e._base:[]).concat(m.map(g=>({k:'m-'+g.id,mid:g.id,first:g.first,last:g.last,party:g.party,notes:[g.occasion?('🎉 '+g.occasion):'',g.notes||''].filter(Boolean).join(' · '),table:g.table_name||'',source:g.source==='online'?'🌐 Booked online':'Added by '+(g.created_by_name||'staff'),manual:true})));
+    if(m.length) e.guests=(Array.isArray(e._base)?e._base:[]).concat(m.map(g=>({k:'m-'+g.id,mid:g.id,first:g.first,last:g.last,party:g.party,notes:[g.occasion?('🎉 '+g.occasion):'',g.notes||''].filter(Boolean).join(' · '),table:g.table_name||'',source:(g.booking_no?g.booking_no+' · ':'')+(g.source==='online'?'🌐 Booked online':'Added by '+(g.created_by_name||'staff')),bno:g.booking_no||'',manual:true})));
     else e.guests=e._base; }); }
   async function mgLoad(){ if(!window.__sb) return; eoLoad().then(()=>render()); const r=await window.__sb.from('event_manual_guests').select('*').eq('status','active'); if(!r.error){ S.mg=r.data||[]; evMergeManual(); } }
   const resEvents=()=>(S.events||[]).filter(e=>isRes(e)&&e.date>=isoOf(new Date())).sort((a,b)=>(a.date+(a.sort||'')).localeCompare(b.date+(b.sort||'')));
@@ -5207,7 +5207,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const eoLink=id=>OB_URL+(id?'?e='+encodeURIComponent(id):'');
   function eoSetCard(){ if(!eoCan()||!S.eos) return ''; const s=S.eos, on=Object.values(S.eo||{}).filter(o=>o.enabled).length;
     return `<section class="card eoset"><div class="eohd"><b>🌐 Online booking page</b><span class="pill ${s.page_live?'ok':''}">${s.page_live?'Public':'Not public yet'}</span></div>
-      <div class="note">Guests book Experiences without paying online, right from <b>${esc(OB_URL.replace('https://',''))}</b>. ${on} Experience${on===1?'':'s'} turned on below. Confirmation emails: <b>${s.send_emails?'On':'Off'}</b>.${s.page_live?'':' While it\'s not public, only the preview link works.'}</div>
+      <div class="note">Guests book Experiences without paying online, right from <b>${esc(OB_URL.replace('https://',''))}</b>. ${on} Experience${on===1?'':'s'} turned on below. Booking emails (confirmation, changes, cancellation, 2-day and day-of reminders, thank-you / we-missed-you): <b>${s.send_emails?'On':'Off'}</b>. Guests can change or cancel with their booking number at <b>${esc(OB_URL.replace('https://',''))}?m=1</b>.${s.page_live?'':' While it\'s not public, only the preview link works.'}</div>
       ${S.eoMsg&&!S.eoEdit?`<div class="note" role="${S.eoErr?'alert':'status'}" style="color:${S.eoErr?'var(--bad,#c62828)':'var(--good)'}">${esc(S.eoMsg)}</div>`:''}
       <div class="bagbtns"><a class="mini" href="${esc(OB_URL+'?preview='+s.preview_key)}" target="_blank" rel="noopener">Open preview</a>
         <button type="button" class="mini" data-eoset="page_live" data-eoval="${!s.page_live}">${s.page_live?'Take page down':'Make page public'}</button>
