@@ -55,13 +55,38 @@ input:focus,select:focus,textarea:focus,.chip:focus-visible,.btn:focus-visible{o
 footer{text-align:center;color:var(--mute);font-size:17px;line-height:1.5;margin-top:18px}
 footer a,.ok a:not(.btn),.meta a{color:var(--wine)}
 a:hover{color:#5a1520}
+
+/* Website links + Coming Up (Rick, Dec 16 2026) */
+.home{max-width:640px;margin:0 auto 8px;font:600 13px Cinzel,Georgia,serif;letter-spacing:1.5px}.home a{color:var(--wine);text-decoration:none}.home a:hover{text-decoration:underline}
+.links{margin:10px 0 0;font:600 13px Cinzel,Georgia,serif;letter-spacing:1px}.links a{color:var(--wine);text-decoration:none;margin:0 6px;white-space:nowrap}.links a:hover{text-decoration:underline}
+#coming{margin:6px 0 4px}
+#coming h2{margin:0 0 4px;font:700 17px Cinzel,Georgia,serif;letter-spacing:2px;color:var(--wine);text-align:center;text-transform:uppercase}
+#coming .sub{text-align:center;font-style:italic;color:var(--mute);margin:0 0 12px}
+.evs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ev{background:var(--field);border:1px solid #c9b07a;border-radius:4px;overflow:hidden;display:flex;flex-direction:column}
+.ev img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;border-bottom:1px solid #c9b07a;background:#efe3c8}
+.ev .b{padding:10px 10px 12px;display:flex;flex-direction:column;gap:3px;flex:1;text-align:center}
+.ev .n{font:700 14px/1.25 Cinzel,Georgia,serif;color:var(--navy)}
+.ev .w{font-style:italic;color:var(--mute);font-size:16px}
+.ev .d{font-size:15px;line-height:1.35}
+.ev .go{margin-top:auto;display:block;padding:9px 6px;border-radius:4px;background:var(--wine);color:var(--paper);font:700 12px Cinzel,Georgia,serif;letter-spacing:1.5px;text-transform:uppercase;text-decoration:none}
+.ev .go.alt{background:transparent;color:var(--wine);border:1px solid var(--wine)}
+@media (max-width:540px){.evs{grid-template-columns:1fr}.ev{flex-direction:row}.ev img{width:38%;aspect-ratio:auto;border-bottom:0;border-right:1px solid #c9b07a}.ev .b{text-align:left}}
+/* Option: TV 4 slide frame (preview with &look=tv) */
+body.tv{background:#d9b46a}
+body.tv .sheet{border:110px solid transparent;border-image:url(tvframe.jpg?v=1) 190 fill / 110px stretch;outline:0;border-radius:0;padding:0 6px;background:none}
+body.tv .chip,body.tv .ev,body.tv input,body.tv select,body.tv textarea{background:#fff3d6}
+body.tv .banner{background:#fbe2a8}
+@media (max-width:540px){body.tv .sheet{border-width:64px;border-image-width:64px;padding:0}}
 *{font-variant-numeric:lining-nums!important}
 @media (max-width:540px){body{padding:8px}.sheet{padding:24px 14px 18px}.grid{grid-template-columns:1fr}.days .chip{font-size:15px}}
 </style></head>
 <body>
+<p class="home"><a href="https://fishermenscatch.com">&larr; fishermenscatch.com</a></p>
 <div class="sheet"><header><img src="../email/logo-patch.png" alt="The Fishermen's Catch"><p class="kick">On the Oxnard Waterfront</p><h1>Reserve a Table</h1><div class="flour" aria-hidden="true"><i></i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/></svg><i></i></div><img class="hero" src="bar.jpg?v=1" alt="The bar at The Fishermen's Catch, drawn in a vintage sketch style" width="1200" height="734"></header>
 <main id="app" aria-live="polite"><p class="empty">Loading…</p></main>
-<footer>1185 S. Victoria Ave, Oxnard, CA 93035 · <a href="tel:+18059856200">805-985-6200</a><br>Party larger than 8 or a private event? Give us a call.<br><a href="?m=1" data-nav>Manage a reservation</a> · <a href="../book/">Book an event</a></footer></div>
+<section id="coming" hidden></section>
+<footer>1185 S. Victoria Ave, Oxnard, CA 93035 · <a href="tel:+18059856200">805-985-6200</a><br>Party larger than 8 or a private event? Give us a call.<br><a href="?m=1" data-nav>Manage a reservation</a> · <a href="../book/">Book an event</a><br><span class="links"><a href="https://fishermenscatch.com/order">Menu</a>·<a href="https://fishermenscatch.com/upcoming-events">Upcoming Events</a>·<a href="https://fishermenscatch.com/catering-event">Catering &amp; Private Events</a>·<a href="https://fishermenscatch.com/join-captains-club">Captain's Club</a></span></footer></div>
 <script>
 (function(){
 const FN='https://jaaddwcroqcmnqshpthk.supabase.co/functions/v1/reserve';
@@ -132,7 +157,7 @@ function done(j){ app.innerHTML=`<div class="ok"><h2>You're Booked!</h2><div cla
   <p class="bno">Booking number<br><b>${esc(j.booking_no)}</b></p>
   <p>We're emailing your confirmation to ${esc(j.email||'you')}.</p>
   <p class="meta">Need to change or cancel? <a href="?c=${esc(j.token)}">Manage my reservation</a>, or use your booking number and email at <a href="?m=1">Manage a reservation</a>.</p>
-  <a class="btn" href="https://fishermenscatch.com">Visit fishermenscatch.com</a></div>`; window.scrollTo(0,0); }
+  <a class="btn" href="https://fishermenscatch.com/order">See the Menu</a><a class="btn ghost" href="https://fishermenscatch.com">Visit fishermenscatch.com</a></div>`; const c=document.getElementById('coming'); if(c&&!c.hidden){ const h=c.querySelector('.sub'); if(h) h.textContent='While you\'re here, a few nights worth planning another visit for.'; } window.scrollTo(0,0); }
 
 // ----- Manage a reservation -----
 let TOKEN=Q.get('c')||'', M=null, MS={date:null,party:null,time:null,times:null,msg:'',ok:''};
@@ -169,7 +194,16 @@ app.addEventListener('change',e=>{ if(e.target.closest('#chg')&&(e.target.name==
 app.addEventListener('click',async e=>{ const t=e.target.closest('[data-mt]'); if(t){ MS.time=t.dataset.mt; app.querySelectorAll('[data-mt]').forEach(b=>b.setAttribute('aria-pressed',b===t)); return; }
   if(e.target.closest('[data-mcancel]')){ if(!confirm('Cancel this reservation?')) return; try{ M=await call({action:'cancel',token:TOKEN}); MS.ok='Your reservation is cancelled. We\'ll email you a confirmation.'; MS.msg=''; showM(); }catch(err){ MS.msg=err.message; showM(); } } });
 
+
+// Coming Up at the Catch (Rick, Dec 16 2026): next public experiences from Catch HQ's event list
+async function coming(){ try{ const j=await call({action:'upcoming'}); const ev=(j.events||[]).filter(e=>e&&e.name); if(!ev.length) return;
+  const fd=s=>pd(s).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  const el=document.getElementById('coming');
+  el.innerHTML=`<div class="flour" aria-hidden="true"><i></i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/></svg><i></i></div><h2>Coming Up at the Catch</h2><p class="sub">Special nights you may want to book too.</p><div class="evs">${ev.map(e=>`<article class="ev">${e.img?`<img src="${esc(e.img)}" alt="${esc(e.name)}" loading="lazy">`:''}<div class="b"><div class="n">${esc(e.name)}</div><div class="w">${esc(fd(e.date))}${e.time?' · '+esc(e.time):''}</div>${e.price?`<div class="d"><b>${esc(e.price)}</b></div>`:''}${e.detail?`<div class="d">${esc(e.detail)}</div>`:''}<a class="go${e.link?'':' alt'}" href="${esc(e.link||'https://fishermenscatch.com/upcoming-events')}">${esc(e.link?'Reserve Your Seat':'See Details')}</a></div></article>`).join('')}</div>`;
+  el.hidden=false; }catch(_){ } }
+if(Q.get('look')==='tv') document.body.classList.add('tv');
 (async function start(){
+  coming();
   if(TOKEN) return manage();
   if(Q.has('m')) return lookupForm();
   try{ I=await call({action:'info'}); }catch(e){ app.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
