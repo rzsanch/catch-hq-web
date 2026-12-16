@@ -78,7 +78,7 @@ body.tv .sheet{max-width:860px;border:110px solid transparent;border-image:url(t
 body.tv .chip:not([aria-pressed=true]),body.tv .ev,body.tv input,body.tv select,body.tv textarea{background:#fff3d6}
 body.tv .banner{background:#fbe2a8}body.tv header{margin-top:-36px}
 @media (max-width:540px){body.tv .sheet{border-width:64px;border-image-width:64px;padding:0}body.tv header{margin-top:-20px}}
-.chip{border-radius:999px;box-shadow:0 2px 3px rgba(90,52,16,.28),0 4px 10px rgba(90,52,16,.12),inset 0 1px 0 rgba(255,255,255,.7);transition:transform .12s,box-shadow .12s}.chip:hover:not([disabled]){transform:translateY(-1px);box-shadow:0 4px 6px rgba(90,52,16,.3),0 8px 16px rgba(90,52,16,.14),inset 0 1px 0 rgba(255,255,255,.7)}.chip[aria-pressed=true]{box-shadow:0 3px 6px rgba(60,12,20,.4),inset 0 1px 0 rgba(255,255,255,.2)}.chip[disabled]{box-shadow:none}.wk .chip{width:44px;height:44px;padding:0}.days .chip{padding:9px 2px}
+.chip{touch-action:manipulation;-webkit-tap-highlight-color:transparent;border-radius:999px;box-shadow:0 2px 3px rgba(90,52,16,.28),0 4px 10px rgba(90,52,16,.12),inset 0 1px 0 rgba(255,255,255,.7);transition:transform .12s,box-shadow .12s}.chip:hover:not([disabled]){transform:translateY(-1px);box-shadow:0 4px 6px rgba(90,52,16,.3),0 8px 16px rgba(90,52,16,.14),inset 0 1px 0 rgba(255,255,255,.7)}.chip[aria-pressed=true]{box-shadow:0 3px 6px rgba(60,12,20,.4),inset 0 1px 0 rgba(255,255,255,.2)}.chip[disabled]{box-shadow:none}.wk .chip{width:44px;height:44px;padding:0}.days .chip{padding:9px 2px}
 *{font-variant-numeric:lining-nums!important}
 @media (max-width:540px){body{padding:8px}.sheet{padding:24px 14px 18px}.grid{grid-template-columns:1fr}.days .chip{font-size:15px}}
 </style></head>
@@ -140,8 +140,12 @@ function render(){
   restore(keep); }
 function grab(){ const f=app.querySelector('#bk'); if(!f) return null; const v={}; [...f.elements].forEach(x=>{ if(x.name) v[x.name]=x.type==='checkbox'?x.checked:x.value; }); S.vals=v; return v; }
 function restore(){ }
-async function loadDays(){ S.days=null; const a=new Date(S.start), b=new Date(S.start); b.setDate(b.getDate()+13); try{ S.days=(await call({action:'days',party:S.party,from:iso(a),to:iso(b)})).days; }catch(e){ S.days=null; } render(); }
-async function loadTimes(){ S.times=null; S.time=null; render(); try{ S.times=(await call({action:'slots',party:S.party,date:S.date})).times; }catch(e){ S.times=[]; S.err=e.message; } render(); }
+// Faster taps on phones (Rick, Dec 16 2026): show the choice right away, cache answers, and fetch nearby days' times in the background
+const DC={}, TC={}, TP={};
+function getTimes(party,date){ const k=party+'|'+date; if(TC[k]) return Promise.resolve(TC[k]); if(!TP[k]) TP[k]=call({action:'slots',party,date}).then(j=>{ TC[k]=j.times; setTimeout(()=>{ delete TC[k]; },120000); return j.times; }).finally(()=>{ delete TP[k]; }); return TP[k]; }
+function prefetch(){ if(!S.days) return; S.days.slice(0,4).forEach((d,i)=>setTimeout(()=>getTimes(S.party,d).catch(()=>{}),300*i)); }
+async function loadDays(){ const a=new Date(S.start), b=new Date(S.start); b.setDate(b.getDate()+13); const k=S.party+'|'+iso(a); if(DC[k]){ S.days=DC[k]; render(); prefetch(); return; } S.days=null; render(); try{ S.days=DC[k]=(await call({action:'days',party:S.party,from:iso(a),to:iso(b)})).days; setTimeout(()=>{ delete DC[k]; },120000); }catch(e){ S.days=null; } render(); prefetch(); }
+async function loadTimes(){ const want=S.party+'|'+S.date; S.time=null; S.times=TC[want]||null; render(); if(S.times) return; try{ const t=await getTimes(S.party,S.date); if(want===S.party+'|'+S.date){ S.times=t; render(); } }catch(e){ S.times=[]; S.err=e.message; render(); } }
 app.addEventListener('click',e=>{ const p=e.target.closest('[data-party]'); if(p){ S.party=+p.dataset.party; S.err=''; loadDays(); if(S.date) loadTimes(); return; }
   const d=e.target.closest('[data-day]'); if(d){ S.date=d.dataset.day; S.err=''; loadTimes(); return; }
   const w=e.target.closest('[data-wk]'); if(w){ const n=new Date(S.start); n.setDate(n.getDate()+14*(+w.dataset.wk)); if(n<pd(I.today)) return; S.start=n; loadDays(); return; }
