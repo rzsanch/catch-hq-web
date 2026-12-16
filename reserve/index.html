@@ -75,7 +75,7 @@ a:hover{color:#5a1520}
 /* Option: TV 4 slide frame (preview with &look=tv) */
 body.tv{background:#d9b46a}body.tv .home{max-width:860px}
 body.tv .sheet{max-width:860px;border:110px solid transparent;border-image:url(tvframe.jpg?v=1) 190 fill / 110px stretch;outline:0;border-radius:0;padding:0 6px;background:none}
-body.tv .chip,body.tv .ev,body.tv input,body.tv select,body.tv textarea{background:#fff3d6}
+body.tv .chip:not([aria-pressed=true]),body.tv .ev,body.tv input,body.tv select,body.tv textarea{background:#fff3d6}
 body.tv .banner{background:#fbe2a8}
 @media (max-width:540px){body.tv .sheet{border-width:64px;border-image-width:64px;padding:0}}
 *{font-variant-numeric:lining-nums!important}
