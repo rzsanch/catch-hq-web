@@ -9,7 +9,7 @@
 /* Vintage Parchment design (Rick, Dec 16 2026) */
 :root{--navy:#0E2142;--gold:#B8913E;--gold2:#8A6A1F;--wine:#7A1F2B;--paper:#FBF3E1;--field:#fffaf0;--line:#d9c493;--ink:#2b2218;--mute:#5a4a33;--bad:#9b1c1c;--good:#2f6b3a}
 *{box-sizing:border-box}
-body{margin:0;background:#E9DEC6;color:var(--ink);font:500 18px/1.5 'Cormorant Garamond',Georgia,serif;padding:14px}
+body{margin:0;font-variant-numeric:lining-nums;background:#E9DEC6;color:var(--ink);font:500 18px/1.5 'Cormorant Garamond',Georgia,serif;padding:14px}
 .sheet{max-width:640px;margin:0 auto;background:var(--paper);border:2px solid var(--gold);outline:1px solid var(--gold);outline-offset:-8px;border-radius:4px;padding:28px 22px 22px}
 header{text-align:center}
 header img{width:180px;height:auto;display:block;margin:0 auto}
@@ -22,7 +22,7 @@ main{padding:0}
 .card h2{margin:0 0 10px;font:700 17px Cinzel,Georgia,serif;letter-spacing:2px;color:var(--wine);text-align:center;text-transform:uppercase}
 .step{display:none}
 .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.chip{border:1px solid var(--gold);background:var(--paper);color:var(--ink);border-radius:4px;padding:10px 6px;font:600 17px/1.15 'Cormorant Garamond',Georgia,serif;cursor:pointer;min-width:0;text-align:center}
+.chip{font-variant-numeric:lining-nums;border:1px solid var(--gold);background:var(--paper);color:var(--ink);border-radius:4px;padding:10px 6px;font:600 17px/1.15 'Cormorant Garamond',Georgia,serif;cursor:pointer;min-width:0;text-align:center}
 .chip small{display:block;font-style:italic;font-weight:500;color:var(--mute);font-size:13px}
 .chip:hover:not([disabled]){border-color:var(--wine)}
 .chip[aria-pressed=true]{background:var(--wine);color:var(--paper);border-color:var(--wine)}.chip[aria-pressed=true] small{color:#f0dcc0}
@@ -39,7 +39,7 @@ main{padding:0}
 .wide{grid-column:1/-1}
 label span{display:block;font:600 13px Cinzel,Georgia,serif;letter-spacing:1.5px;color:var(--wine);margin-bottom:3px;text-transform:uppercase}
 label small{font:italic 500 15px 'Cormorant Garamond',Georgia,serif;letter-spacing:0;text-transform:none;color:var(--mute)}
-input,select,textarea{width:100%;font:500 18px 'Cormorant Garamond',Georgia,serif;padding:10px;border:1px solid #c9b07a;border-radius:3px;background:var(--field);color:var(--ink)}
+input,select,textarea{width:100%;font-variant-numeric:lining-nums;font:500 18px 'Cormorant Garamond',Georgia,serif;padding:10px;border:1px solid #c9b07a;border-radius:3px;background:var(--field);color:var(--ink)}
 input:focus,select:focus,textarea:focus,.chip:focus-visible,.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .smsok{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--mute);line-height:1.4}.smsok input{width:18px;height:18px;flex:none;margin-top:3px;accent-color:var(--wine)}.smsok span{display:inline;font:500 15px/1.4 'Cormorant Garamond',Georgia,serif;letter-spacing:0;text-transform:none;color:var(--mute);margin:0}.smsok a{color:var(--wine)}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
