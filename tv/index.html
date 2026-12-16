@@ -9,7 +9,7 @@
   html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-family:"Helvetica Neue",Arial,sans-serif;color:#fff}
   .layer{position:absolute;inset:0;opacity:0;transition:opacity .7s ease;display:flex;align-items:center;justify-content:center;background:#000}
   .layer.on{opacity:1}
-  .layer img,.layer video{width:100%;height:100%;object-fit:contain;display:block}
+  .layer img,.layer video,.layer iframe{width:100%;height:100%;object-fit:contain;display:block;border:0}
   #pair,#idle{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 35%,#16365c,#0b1a2e 70%)}
   #pair h1{font-size:3.2vw;margin:0 0 1.5vw;font-weight:700;letter-spacing:.02em}
   #pair .code{font-size:11vw;font-weight:800;letter-spacing:.12em;color:#F4C462;margin:.5vw 0 1.5vw;font-variant-numeric:tabular-nums}
@@ -29,7 +29,7 @@
    Pairs once with a 6-digit code, then plays the screen's playlist on a loop. Everything is decided on the TV in Pacific time
    (item schedules, day/time playlist rules), and media are saved on the device, so it keeps playing if the internet drops. */
 (function(){
-  const VER='1.0.0', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  const VER='1.1.0', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
   const $=id=>document.getElementById(id);
   const ls={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
   const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
@@ -80,7 +80,7 @@
     if(!L.length){ cur=null; $('a').classList.remove('on'); $('b').classList.remove('on'); $('idle').style.display='flex'; $('idlemsg').textContent=feed?`${feed.screen&&feed.screen.name||''} · nothing scheduled right now`:'Loading…'; timer=setTimeout(next,15000); return; }
     $('idle').style.display='none';
     idx=(idx+1)%L.length; const it=L[idx]; cur=it;
-    const src=await media(it.url); const back=front==='a'?'b':'a', el=$(back);
+    const src=it.kind==='web'?it.url:await media(it.url); const back=front==='a'?'b':'a', el=$(back);
     el.querySelectorAll('video').forEach(v=>v.pause()); el.innerHTML='';
     let shown=false; const show=()=>{ if(shown) return; shown=true; $(back).classList.add('on'); $(front).classList.remove('on'); const old=$(front); setTimeout(()=>{ old.querySelectorAll('video').forEach(v=>v.pause()); },800); front=back; };
     if(it.kind==='video'){
@@ -90,12 +90,16 @@
       v.onplaying=()=>{ show(); clearTimeout(timer); const d=isFinite(v.duration)&&v.duration>0?v.duration:+it.duration||30; timer=setTimeout(done,(d+2)*1000); };
       v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); });
       timer=setTimeout(()=>{ show(); timer=setTimeout(done,10000); },6000); // video won't start: show what we have, move on shortly
+    } else if(it.kind==='web'){
+      // live page (e.g. menu board with Toast prices): it saves its own data, so it still shows offline once loaded
+      const f=document.createElement('iframe'); f.src=src; f.setAttribute('scrolling','no'); f.onload=()=>setTimeout(show,600); el.appendChild(f);
+      setTimeout(show,5000); timer=setTimeout(next,Math.max(5,+it.duration||300)*1000);
     } else {
       const img=new Image(); img.alt=''; img.onload=show; img.onerror=show; img.src=src; el.appendChild(img);
       setTimeout(show,4000); timer=setTimeout(next,Math.max(1,+it.duration||10)*1000);
     }
     // warm the cache for what's coming up
-    const nx=L[(idx+1)%L.length]; if(nx) media(nx.url);
+    const nx=L[(idx+1)%L.length]; if(nx&&nx.kind!=='web') media(nx.url);
   }
 
   // ---------- feed ----------
@@ -107,7 +111,7 @@
       online=true; $('dot').style.display='none';
       const s=JSON.stringify([f.default,f.rules,f.playlists,f.screen]);
       if(s!==sig){ sig=s; feed=f; ls.set('sig.feed',JSON.stringify(f));
-        const keep=new Set(); Object.values(f.playlists||{}).forEach(l=>l.forEach(i=>keep.add(i.url))); prune(keep);
+        const keep=new Set(); Object.values(f.playlists||{}).forEach(l=>l.forEach(i=>{ if(i.kind!=='web') keep.add(i.url); })); prune(keep);
         for(const u of keep) media(u); // download everything once so it plays offline
         if(!first){ idx=-1; next(); } }
     }catch(e){ online=false; $('dot').style.display='block'; }
