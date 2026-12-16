@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reserve a Table – The Fishermen's Catch</title>
+<meta name="description" content="Reserve a table at The Fishermen's Catch on the Oxnard waterfront.">
+<meta name="robots" content="noindex">
+<style>
+:root{--navy:#0E2142;--gold:#C9A24A;--cream:#FFF6E4;--paper:#fffaf1;--line:#e3d6bd;--ink:#1d2433;--mute:#5b6577;--bad:#b42318;--good:#1e7b4a}
+*{box-sizing:border-box}
+body{margin:0;background:#f4efe6;color:var(--ink);font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+header{background:var(--navy);color:var(--cream);text-align:center;padding:16px 16px 18px;border-bottom:4px solid var(--gold)}
+header img{width:190px;height:auto;display:block;margin:0 auto 8px}
+header h1{margin:0;font:600 26px/1.2 Georgia,'Times New Roman',serif;letter-spacing:.3px}
+header p{margin:6px 0 0;color:#d9cfb8;font-size:15px}
+main{max-width:720px;margin:0 auto;padding:18px 14px 50px}
+.banner{background:#fff4d6;border:1px solid #e8cf86;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px;box-shadow:0 1px 3px rgba(14,33,66,.06)}
+.card h2{margin:0 0 10px;font:600 20px/1.25 Georgia,serif;color:var(--navy)}
+.step{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--navy);color:var(--cream);font:600 14px/1 sans-serif;margin-right:8px;vertical-align:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid #c9bfa9;background:#fff;color:var(--ink);border-radius:10px;padding:10px 12px;font:600 15px/1.2 inherit;cursor:pointer;min-width:64px;text-align:center}
+.chip small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.chip[aria-pressed=true]{background:var(--navy);color:var(--cream);border-color:var(--navy)}.chip[aria-pressed=true] small{color:#d9cfb8}
+.chip[disabled]{opacity:.4;cursor:default}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.days .chip{min-width:0;padding:8px 4px}
+.grp{margin:10px 0 4px;font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#8A6A1F}
+.btn{display:inline-block;border:0;border-radius:10px;background:var(--navy);color:var(--cream);font-family:inherit;font-weight:600;font-size:17px;line-height:1;padding:14px 20px;cursor:pointer;margin-top:12px;text-decoration:none}
+.btn:hover{background:#18305c}.btn[disabled]{opacity:.55;cursor:default}
+.btn.ghost{background:transparent;color:var(--navy);border:1px solid var(--navy)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wide{grid-column:1/-1}
+label span{display:block;font-size:14px;font-weight:600;color:var(--navy);margin-bottom:4px}
+label small{font-weight:400;color:var(--mute)}
+input,select,textarea{width:100%;font-family:inherit;font-size:16px;padding:11px 12px;border:1px solid #c9bfa9;border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus,.chip:focus-visible,.btn:focus-visible{outline:3px solid rgba(201,162,74,.55);outline-offset:1px}
+.smsok{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mute);line-height:1.45}.smsok input{width:18px;height:18px;flex:none;margin-top:3px}.smsok span{display:inline;font-weight:400;color:var(--mute);font-size:14px;margin:0}.smsok a{color:var(--navy)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.err{color:var(--bad);font-weight:600;margin-top:10px}
+.good{color:var(--good);font-weight:600}
+.meta{color:var(--mute);font-size:14px}
+.ok{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px 18px;text-align:center}
+.ok h2{font:600 24px/1.25 Georgia,serif;color:var(--navy);margin:6px 0}
+.bno{margin:10px auto;padding:8px 14px;display:inline-block;border:1px dashed var(--gold);border-radius:8px;font-size:13px;color:var(--mute)}.bno b{font-size:20px;letter-spacing:1px;color:var(--navy)}
+.sum{background:#fff;border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:10px;padding:12px 14px;margin:6px 0 12px}
+.empty{text-align:center;color:var(--mute);padding:20px 10px}
+footer{text-align:center;color:var(--mute);font-size:14px;padding:10px 16px 30px}
+footer a{color:var(--navy)}
+@media (max-width:540px){.grid{grid-template-columns:1fr}.days .chip{font-size:13px}}
+</style></head>
+<body>
+<header><img src="../email/logo-patch.png" alt="The Fishermen's Catch"><h1>Reserve a Table</h1><p>Oxnard waterfront · Channel Islands Harbor</p></header>
+<main id="app" aria-live="polite"><p class="empty">Loading…</p></main>
+<footer>1185 S. Victoria Ave, Oxnard, CA 93035 · <a href="tel:+18059856200">805-985-6200</a><br>Party larger than 8 or a private event? Give us a call.<br><a href="?m=1" data-nav>Manage a reservation</a> · <a href="../book/">Book an event</a></footer>
+<script>
+(function(){
+const FN='https://jaaddwcroqcmnqshpthk.supabase.co/functions/v1/reserve';
+const Q=new URLSearchParams(location.search), PREVIEW=Q.get('preview')||'';
+const OCC=['Birthday','Anniversary','Date Night','Engagement','Graduation','Business Dinner','Holiday Celebration','Retirement','First Visit','Other'];
+const app=document.getElementById('app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const t12=t=>{ const [h,m]=t.split(':').map(Number); return `${(h%12)||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const pd=s=>{ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const longDay=s=>pd(s).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+async function call(body){ const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({preview:PREVIEW||undefined},body))}); const j=await r.json().catch(()=>({error:'Something went wrong. Please call us at 805-985-6200.'})); if(!r.ok||j.error) throw new Error(j.error||'Something went wrong.'); return j; }
+let I=null, S={party:2,date:null,time:null,times:null,days:null,start:null,err:'',busy:false,vals:null};
+
+function partyChips(sel,max,attr){ let h=''; for(let i=1;i<=max;i++) h+=`<button type="button" class="chip" ${attr}="${i}" aria-pressed="${i===sel}">${i}</button>`; return h; }
+function dayChips(){ const start=S.start, out=[]; for(let i=0;i<14;i++){ const d=new Date(start); d.setDate(d.getDate()+i); const k=iso(d); const has=!S.days||S.days.includes(k);
+   out.push(`<button type="button" class="chip" data-day="${k}" aria-pressed="${S.date===k}" ${has?'':'disabled'} aria-label="${esc(longDay(k))}${has?'':' (full or closed)'}"><small>${d.toLocaleDateString('en-US',{weekday:'short'})}</small>${d.getDate()}<small>${d.toLocaleDateString('en-US',{month:'short'})}</small></button>`); }
+  return out.join(''); }
+function timeChips(){ if(!S.date) return ''; if(S.times===null) return '<p class="meta">Finding open times…</p>';
+  if(!S.times.length) return `<p class="meta">No online times left for a party of ${S.party} on ${esc(longDay(S.date))}. Try another day or call us at 805-985-6200.</p>`;
+  const g={Lunch:[],Afternoon:[],Evening:[]}; S.times.forEach(t=>{ const h=+t.slice(0,2); (h<15?g.Lunch:h<17?g.Afternoon:g.Evening).push(t); });
+  return Object.entries(g).filter(([,v])=>v.length).map(([k,v])=>`<div class="grp">${k}</div><div class="chips">${v.map(t=>`<button type="button" class="chip" data-time="${t}" aria-pressed="${S.time===t}">${t12(t)}</button>`).join('')}</div>`).join(''); }
+function form(){ if(!S.time) return ''; const v=S.vals||{};
+  return `<section class="card"><h2><span class="step">3</span>Your details</h2>
+   <div class="sum"><b>Table for ${S.party}</b> · ${esc(longDay(S.date))} at <b>${t12(S.time)}</b></div>
+   <form id="bk" novalidate><div class="grid">
+    <label class="wide"><span>Name *</span><input name="name" autocomplete="name" maxlength="80" required value="${esc(v.name||'')}"></label>
+    <label><span>Phone *</span><input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(805) 555-1234" required value="${esc(v.phone||'')}"></label>
+    <label><span>Email *</span><input name="email" type="email" autocomplete="email" required value="${esc(v.email||'')}"></label>
+    <label><span>Special occasion <small>(optional)</small></span><select name="occasion"><option value="">None</option>${OCC.map(o=>`<option${v.occasion===o?' selected':''}>${o}</option>`).join('')}</select></label>
+    <label class="wide"><span>Notes <small>(optional)</small></span><textarea name="notes" rows="2" maxlength="500" placeholder="High chair, allergies, seating request…">${esc(v.notes||'')}</textarea></label>
+    <label class="wide smsok"><input type="checkbox" name="sms_ok" value="1"${v.sms_ok?' checked':''}> <span>Text me about this reservation (confirmation, a reminder and any changes) from The Fishermen's Catch. Up to 4 messages per reservation. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Consent is not required to book. See our <a href="../privacy.html#guests" target="_blank" rel="noopener">Privacy Policy</a> and <a href="../guest-sms.html" target="_blank" rel="noopener">Terms</a>.</span></label>
+    <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+   </div>
+   ${S.err?`<div class="err" role="alert">${esc(S.err)}</div>`:''}
+   <button class="btn" type="submit" ${S.busy?'disabled':''}>${S.busy?'Reserving…':'Reserve my table'}</button>
+   <p class="meta">We'll email your confirmation with a booking number you can use to change or cancel online.</p></form></section>`; }
+function render(){
+  if(!I.ok){ app.innerHTML=`<div class="empty"><p><b>Online reservations are coming soon.</b></p><p>Call us at <a href="tel:+18059856200">805-985-6200</a> to reserve a table.</p></div>`; return; }
+  const keep=grab();
+  app.innerHTML=(I.live?'':'<div class="banner"><b>Preview.</b> This page isn\'t public yet. Reservations made here are real and show up in Catch HQ.</div>')+
+   (I.note?`<div class="banner">${esc(I.note)}</div>`:'')+
+   `<section class="card"><h2><span class="step">1</span>How many guests?</h2><div class="chips">${partyChips(S.party,I.max_party,'data-party')}</div><p class="meta" style="margin:8px 0 0">More than ${I.max_party}? Call us at 805-985-6200.</p></section>
+   <section class="card"><h2><span class="step">2</span>Pick a day and time</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><button type="button" class="chip" data-wk="-1" ${S.start<=pd(I.today)?'disabled':''} aria-label="Earlier dates">‹</button><b>${S.start.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</b><button type="button" class="chip" data-wk="1" aria-label="Later dates">›</button></div>
+    <div class="days">${dayChips()}</div>
+    <label style="display:block;margin-top:10px"><span class="meta">Or choose a date</span><input type="date" id="dpick" min="${I.today}" max="${iso(new Date(pd(I.today).getTime()+I.days_ahead*864e5))}" value="${S.date||''}"></label>
+    ${S.date?`<div style="margin-top:10px"><b>${esc(longDay(S.date))}</b>${timeChips()}</div>`:''}
+   </section>${form()}`;
+  restore(keep); }
+function grab(){ const f=app.querySelector('#bk'); if(!f) return null; const v={}; [...f.elements].forEach(x=>{ if(x.name) v[x.name]=x.type==='checkbox'?x.checked:x.value; }); S.vals=v; return v; }
+function restore(){ }
+async function loadDays(){ S.days=null; const a=new Date(S.start), b=new Date(S.start); b.setDate(b.getDate()+13); try{ S.days=(await call({action:'days',party:S.party,from:iso(a),to:iso(b)})).days; }catch(e){ S.days=null; } render(); }
+async function loadTimes(){ S.times=null; S.time=null; render(); try{ S.times=(await call({action:'slots',party:S.party,date:S.date})).times; }catch(e){ S.times=[]; S.err=e.message; } render(); }
+app.addEventListener('click',e=>{ const p=e.target.closest('[data-party]'); if(p){ S.party=+p.dataset.party; S.err=''; loadDays(); if(S.date) loadTimes(); return; }
+  const d=e.target.closest('[data-day]'); if(d){ S.date=d.dataset.day; S.err=''; loadTimes(); return; }
+  const w=e.target.closest('[data-wk]'); if(w){ const n=new Date(S.start); n.setDate(n.getDate()+14*(+w.dataset.wk)); if(n<pd(I.today)) return; S.start=n; loadDays(); return; }
+  const t=e.target.closest('[data-time]'); if(t){ grab(); S.time=t.dataset.time; S.err=''; render(); const f=app.querySelector('#bk input[name=name]'); if(f) f.scrollIntoView({behavior:'smooth',block:'center'}); } });
+app.addEventListener('change',e=>{ if(e.target.id==='dpick'&&e.target.value){ S.date=e.target.value; const d=pd(S.date); if(d<S.start||d>new Date(S.start.getTime()+13*864e5)){ S.start=d; loadDays(); } loadTimes(); } });
+app.addEventListener('submit',async e=>{ if(e.target.id!=='bk') return; e.preventDefault(); const v=grab();
+  let msg=''; if(!v.name.trim()) msg='Please enter your name.'; else if(v.phone.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'').length!==10) msg='Please enter a 10-digit phone number.'; else if(!/^\S+@\S+\.\S+$/.test(v.email.trim())) msg='Please enter a valid email so we can send your confirmation.';
+  if(msg){ S.err=msg; render(); return; }
+  S.busy=true; S.err=''; render();
+  try{ const j=await call({action:'book',website:v.website,booking:{date:S.date,time:S.time,party:S.party,name:v.name,phone:v.phone,email:v.email,occasion:v.occasion,notes:v.notes,sms_ok:!!v.sms_ok}}); S.busy=false; done(j); }
+  catch(err){ S.busy=false; S.err=err.message; if(/taken|available/i.test(err.message)){ S.time=null; try{ S.times=(await call({action:'slots',party:S.party,date:S.date})).times; }catch(_){} } render(); } });
+function done(j){ app.innerHTML=`<div class="ok"><div style="font-size:40px">🎉</div><h2>You're booked!</h2>
+  <p><b>Table for ${j.party}</b><br>${esc(longDay(j.date))} at ${t12(j.time)}</p>
+  <p class="bno">Booking number<br><b>${esc(j.booking_no)}</b></p>
+  <p>We're emailing your confirmation to ${esc(j.email||'you')}.</p>
+  <p class="meta">Need to change or cancel? <a href="?c=${esc(j.token)}">Manage my reservation</a>, or use your booking number and email at <a href="?m=1">Manage a reservation</a>.</p>
+  <a class="btn" href="https://fishermenscatch.com">Visit fishermenscatch.com</a></div>`; window.scrollTo(0,0); }
+
+// ----- Manage a reservation -----
+let TOKEN=Q.get('c')||'', M=null, MS={date:null,party:null,time:null,times:null,msg:'',ok:''};
+function lookupForm(msg){ app.innerHTML=`<div class="ok" style="text-align:left"><h2 style="text-align:center">Manage a reservation</h2>
+  <p class="meta" style="text-align:center">Enter the booking number from your confirmation email (like FC-12345) and the email you booked with.</p>
+  <form id="lk" novalidate><div class="grid"><label><span>Booking number</span><input name="no" autocomplete="off" placeholder="FC-12345" maxlength="12"></label><label><span>Email</span><input name="email" type="email" autocomplete="email"></label></div>
+  ${msg?`<div class="err" role="alert">${esc(msg)}</div>`:''}<button class="btn" type="submit">Find my reservation</button></form>
+  <p class="meta" style="text-align:center">Booked by phone? Call us at 805-985-6200.</p></div>`; }
+function showM(){ const j=M; const st=j.status;
+  const head=`<h2>${st==='cancelled'?'Reservation cancelled':'Your reservation'}</h2><p><b>${esc(j.name)}</b> · table for ${j.party}<br>${esc(longDay(j.date))} at ${t12(j.time)}${j.occasion?' · '+esc(j.occasion):''}</p><p class="bno">Booking number<br><b>${esc(j.booking_no)}</b></p>`;
+  let body='';
+  if(j.can_change){ const d=MS.date||j.date, pty=MS.party||j.party;
+    body=`<form id="chg" novalidate style="text-align:left"><div class="grid">
+      <label><span>Party size</span><select name="party">${Array.from({length:j.max_party},(_,i)=>`<option value="${i+1}"${i+1===pty?' selected':''}>${i+1} ${i?'guests':'guest'}</option>`).join('')}</select></label>
+      <label><span>Date</span><input type="date" name="date" value="${d}" min="${I?I.today:''}"></label>
+      <div class="wide"><span class="meta">Time</span><div class="chips" style="margin-top:4px">${MS.times===null?'<span class="meta">Finding open times…</span>':(MS.times||[]).length?MS.times.map(t=>`<button type="button" class="chip" data-mt="${t}" aria-pressed="${(MS.time||j.time)===t}">${t12(t)}</button>`).join(''):'<span class="meta">No online times that day for this party size. Try another day or call us.</span>'}</div></div>
+      <label><span>Special occasion</span><select name="occasion"><option value="">None</option>${OCC.map(o=>`<option${o===j.occasion?' selected':''}>${o}</option>`).join('')}</select></label>
+      <label class="wide"><span>Notes</span><textarea name="notes" rows="2" maxlength="500">${esc(j.notes||'')}</textarea></label></div>
+      <button class="btn" type="submit">Save changes</button> <button class="btn ghost" type="button" data-mcancel>Cancel my reservation</button>
+      <p class="meta">You can change or cancel online until ${new Date(j.cutoff).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'})}. After that, call 805-985-6200.</p></form>`; }
+  else if(st==='booked') body='<p class="meta">Online changes have closed for this reservation. Need help? Call 805-985-6200.</p>';
+  else if(st==='cancelled') body='<p>We\'re sorry you can\'t make it. Hope to see you soon!</p><a class="btn" href="./'+(PREVIEW?'?preview='+encodeURIComponent(PREVIEW):'')+'">Make a new reservation</a>';
+  app.innerHTML=`<div class="ok">${head}${MS.ok?`<p class="good" role="status">${esc(MS.ok)}</p>`:''}${MS.msg?`<p class="err" role="alert">${esc(MS.msg)}</p>`:''}${body}</div>`; }
+async function mSlots(){ const f=app.querySelector('#chg'); const d=f?f.elements.date.value:M.date, pty=f?+f.elements.party.value:M.party; MS.date=d; MS.party=pty; MS.times=null; showM();
+  try{ MS.times=(await call({action:'update',token:TOKEN,date:d,party:pty,slots_only:true})).times; if(d===M.date&&pty===M.party&&!MS.times.includes(M.time)) MS.times=[M.time].concat(MS.times).sort(); }catch(e){ MS.times=[]; MS.msg=e.message; } showM(); }
+async function manage(){ try{ I=await call({action:'info'}).catch(()=>null); M=await call({action:'get',token:TOKEN}); MS={date:null,party:null,time:null,times:null,msg:'',ok:''}; showM(); if(M.can_change) mSlots(); }catch(e){ app.innerHTML=`<div class="empty">${esc(e.message)}</div>`; } }
+app.addEventListener('submit',async e=>{ const f=e.target;
+  if(f.id==='lk'){ e.preventDefault(); const no=f.elements.no.value.trim(), em=f.elements.email.value.trim(); if(!no||!em) return lookupForm('Please enter your booking number and email.');
+    try{ const j=await call({action:'lookup',booking_no:no,email:em}); TOKEN=j.token; history.replaceState(null,'','?c='+encodeURIComponent(TOKEN)+(PREVIEW?'&preview='+encodeURIComponent(PREVIEW):'')); manage(); }catch(err){ lookupForm(err.message); } }
+  if(f.id==='chg'){ e.preventDefault(); const body={action:'update',token:TOKEN,party:+f.elements.party.value,date:f.elements.date.value,time:MS.time||M.time,occasion:f.elements.occasion.value,notes:f.elements.notes.value.trim()};
+    f.querySelector('button[type=submit]').disabled=true;
+    try{ M=await call(body); MS={date:null,party:null,time:null,times:MS.times,msg:'',ok:'Saved! We\'ll email you the updated details.'}; showM(); mSlots(); }catch(err){ MS.msg=err.message; MS.ok=''; showM(); } } });
+app.addEventListener('change',e=>{ if(e.target.closest('#chg')&&(e.target.name==='date'||e.target.name==='party')){ MS.time=null; mSlots(); } });
+app.addEventListener('click',async e=>{ const t=e.target.closest('[data-mt]'); if(t){ MS.time=t.dataset.mt; app.querySelectorAll('[data-mt]').forEach(b=>b.setAttribute('aria-pressed',b===t)); return; }
+  if(e.target.closest('[data-mcancel]')){ if(!confirm('Cancel this reservation?')) return; try{ M=await call({action:'cancel',token:TOKEN}); MS.ok='Your reservation is cancelled. We\'ll email you a confirmation.'; MS.msg=''; showM(); }catch(err){ MS.msg=err.message; showM(); } } });
+
+(async function start(){
+  if(TOKEN) return manage();
+  if(Q.has('m')) return lookupForm();
+  try{ I=await call({action:'info'}); }catch(e){ app.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
+  S.start=pd(I.today); if(!I.ok) return render(); render(); loadDays();
+})();
+})();
+</script>
+</body></html>
