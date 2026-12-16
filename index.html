@@ -5068,6 +5068,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     (L.areas||[]).forEach(a=>{ if(f.area&&f.area!==a.name) return;
       (a.tables||[]).forEach(t=>{ if(p&&t.max>=p&&t.min<=p&&!busy.has(t.n)) out.push({key:t.n,label:`${t.n} · seats ${t.min===t.max?t.max:t.min+'–'+t.max}`,tables:[t.n],area:a.name,max:t.max}); });
       (a.combos||[]).forEach(c=>{ if(p&&c.max>=p&&c.min<=p&&c.tables.every(n=>!busy.has(n))) out.push({key:c.n,label:`${c.n} (joined) · seats ${c.min}–${c.max}`,tables:c.tables,area:a.name,max:c.max}); }); });
+    // large groups (Rick, Dec 15 2026: parties up to 75): too big for any table or combo → offer a whole area, or the whole restaurant
+    if(p&&!out.length){ const all=[];
+      (L.areas||[]).forEach(a=>{ if(a.eventOnly||/pairing/i.test(a.name)) return; const ts=(a.tables||[]).map(t=>t.n), cap=(a.tables||[]).reduce((n,t)=>n+(+t.max||0),0); all.push(...(a.tables||[]));
+        if(f.area&&f.area!==a.name) return; if(ts.length&&cap>=p&&ts.every(n=>!busy.has(n))) out.push({key:'area:'+a.name,label:`whole area · ${ts.length} tables · seats up to ${cap}`,tables:ts,area:a.name,max:cap}); });
+      const cap=all.reduce((n,t)=>n+(+t.max||0),0), ts=all.map(t=>t.n);
+      if(!f.area&&!out.length&&ts.length&&cap>=p&&ts.every(n=>!busy.has(n))) out.push({key:'all',label:`all tables · seats up to ${cap}`,tables:ts,area:'Whole restaurant',max:cap}); }
     return out.sort((x,y)=>x.max-y.max); }
   function tbSlots(){ const L=S.tb.layout||{}, o=tbMin(L.open||'08:00'), c=tbMin(L.close||'22:00'), st=L.slot||15, out=[]; for(let m=o;m<=c-45;m+=st) out.push(tbHM(m)); return out; }
   function tbNew(date){ const now=new Date(); let t=Math.ceil((now.getHours()*60+now.getMinutes())/15)*15; const d=date||isoOf(now); if(d!==isoOf(now)||t<tbMin('11:00')) t=tbMin('17:00'); if(t>tbMin('21:00')) t=tbMin('17:00');
@@ -5077,7 +5083,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function tbForm(){ const f=S.tb.form, L=S.tb.layout||{}; if(!f) return ''; const opts=tbOptions(f), dur=tbTurn(+f.party||1);
     if(f.table&&f.table!=='auto'&&!opts.some(o=>o.key===f.table)) f.table='auto';
     const sel=(id,cur,list,blank)=>`<select id="${id}" style="width:100%;font-size:16px">${blank!=null?`<option value="">${esc(blank)}</option>`:''}${list.map(([v,l])=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
-    const maxP=Math.max(L.maxParty||8,10);
+    const maxP=75;
     return `<section class="card tbform"><h2>${f.id?'Change reservation':'New reservation'}</h2>
       <div class="tbgrid">
         <label><span class="note"><b>Date</b> *</span><input id="tbdate" type="date" value="${esc(f.date)}" min="${isoOf(new Date())}" style="width:100%;font-size:16px"></label>
