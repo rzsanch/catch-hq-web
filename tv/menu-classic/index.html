@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<!-- BACKUP: previous TV menu design (until Dec 16 2026). Live boards are at /tv/menu/. -->
+<title>Catch HQ menu board</title>
+<!-- Live TV menu boards (Rick, Dec 16 2026): same layout as the old OptiSigns menu images, but every price comes from Toast
+     (menu_board_feed, refreshed by the nightly Toast pull). Prices are saved on the TV so the board still shows if the internet drops.
+     ?b=tv1 | tv2 | tv3 -->
+<style>
+@font-face{font-family:Bebas;src:url(fonts/bebas-neue-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Oswald;font-weight:400;src:url(fonts/oswald-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Oswald;font-weight:500;src:url(fonts/oswald-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Oswald;font-weight:600;src:url(fonts/oswald-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Oswald;font-weight:700;src:url(fonts/oswald-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Poppins;font-weight:500;src:url(fonts/poppins-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Poppins;font-weight:600;src:url(fonts/poppins-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Poppins;font-weight:700;src:url(fonts/poppins-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Poppins;font-weight:800;src:url(fonts/poppins-latin-800-normal.woff2) format('woff2')}
+:root{--bg:#f5efe6;--navy:#3d5372;--red:#8b1a1a;--gold:#9c8a1c;--gray:#6e6c69;--dark:#4a4a48;--foot:#3b5271;--beer:#2f6ea6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--bg);transform-origin:0 0;color:var(--dark);font-family:Poppins,Arial,sans-serif;font-weight:600;overflow:hidden}
+.box{position:absolute;border:3px solid var(--navy)}
+.rbox{position:absolute;border:3px solid var(--red)}
+.h-navy{font-family:Oswald;font-weight:500;color:var(--navy);text-align:center;letter-spacing:.06em;line-height:1}
+.gold{font-family:Bebas,Oswald;color:var(--gold);letter-spacing:.02em;line-height:1}
+.p{color:var(--red);font-family:Poppins;font-weight:700;white-space:nowrap}
+.desc{color:var(--gray);font-weight:600;line-height:1.3}
+.row{display:flex;justify-content:space-between;align-items:baseline}
+.stripes{position:absolute;height:28px}
+.stripes i{display:block;height:4px;margin:0 0 4px;border-radius:2px}
+.foot{position:absolute;left:0;right:0;bottom:0;height:62px;background:var(--foot);color:#fff;font-family:Poppins;font-weight:600;font-size:18px;white-space:nowrap;padding-right:110px;display:flex;align-items:center;padding:0 22px;letter-spacing:.01em}
+.foot img{position:absolute;right:30px;top:5px;height:52px}
+.stale{position:absolute;right:8px;top:6px;width:10px;height:10px;border-radius:50%;background:#c62828;opacity:.6;display:none}
+/* TV3 */
+.beer{position:absolute;text-align:center}
+.beer img{display:block;margin:0 auto}
+.beer .nm{font-family:Poppins;font-weight:700;color:var(--beer);font-size:40px;line-height:1.1;margin-top:2px;white-space:nowrap}
+.beer .bp{position:absolute;font-family:Poppins;font-weight:700;color:var(--beer);font-size:48px}
+</style></head>
+<body><div id="stage"></div>
+<script>
+(function(){
+const SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+const B=(new URLSearchParams(location.search).get('b')||'tv1').toLowerCase();
+const st=document.getElementById('stage');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let P={}; try{ P=JSON.parse(ls.get('menu.prices')||'{}'); }catch(e){}
+// $14 · $8.50 ; d2 → always 2 decimals ($14.00) ; bare → no $ sign
+const fmt=(v,mode)=>{ if(v==null||v==='') return ''; v=+v; const s=mode==='d2'?v.toFixed(2):(Math.round(v)===v?String(v):v.toFixed(2)); return mode==='bare'?s:'$'+s; };
+const P$=(k,m)=>`<span class="p" data-p="${k}"${m?` data-m="${m}"`:''}>${fmt(P[k],m)}</span>`;
+const foot=`<div class="foot">CONSUMING RAW OR UNDERCOOKED MEAT, POULTRY, SEAFOOD, SHELLFISH, OR EGGS MAY INCREASE YOUR RISK OF FOODBORNE ILLNESS. EXPECIALLY IF YOU HAVE CERTAIN MEDICAL CONDITIONS.<img src="../../brand/logo-approved.webp" alt=""></div>`;
+const stripes=(x,y,w,c1,c2)=>`<div class="stripes" style="left:${x}px;top:${y}px;width:${w}px"><i style="background:${c1}"></i><i style="background:${c2||c1}"></i><i style="background:${c1}"></i><i style="background:${c2||c1}"></i></div>`;
+const fishSvg='<svg width="40" height="26" viewBox="0 0 40 26" style="vertical-align:-4px;margin-right:12px"><path d="M2 13c6-9 18-11 27-4l8-6-3 10 3 10-8-6c-9 7-21 5-27-4z" fill="#3d5372"/><circle cx="10" cy="11" r="2" fill="#f5efe6"/></svg>';
+
+const boards={
+tv1:()=>`
+ <div class="box" style="left:6px;top:6px;width:486px;height:256px;padding:6px 22px">
+  <div class="h-navy" style="font-size:44px">STARTERS</div>
+  ${[['COCONUT SHRIMP','s_coconut'],['FRIED CALAMARI (Half/Full)',null],['POPCORN SHRIMP','s_popcorn'],['CEVICHE &amp; CHIPS','s_ceviche'],['HOUSE OYSTERS (4)','s_oysters'],['SHRIMP COCKTAIL','s_cocktail']].map(([n,k])=>
+    `<div class="row" style="font-family:Poppins;font-weight:700;font-size:23px;color:var(--gray);line-height:1.3"><span>${n}</span>${k?P$(k):`<span class="p">${P$('s_calamari_half')}/${fmt(P.s_calamari_full).slice(1)}</span>`}</div>`).join('')}
+ </div>
+ <div class="box" style="left:6px;top:272px;width:486px;height:742px;padding:6px 22px">
+  <div class="h-navy" style="font-size:48px;margin-bottom:8px">SALADS</div>
+  ${[['BERRY DELIGHT SALAD','sal_berry_s','sal_berry_r','Mixed greens, fresh strawberries, feta cheese, blueberries, candied walnuts, tossed in a raspberry vinaigrette'],
+     ['CAESAR SALAD','sal_caesar_s','sal_caesar_r','Romaine lettuce, shaved parmasan, garlic croutons tossed in our caesar dressing'],
+     ['HOUSE SALAD','sal_house_s','sal_house_r','Mixed greens, shredded carrots, tomato, cucumbers, tossed in a choice of dressing']].map(([n,a,b,d])=>
+    `<div style="margin:6px 0 16px"><div class="row"><span class="gold" style="font-size:40px">${n}</span><span class="p" style="font-size:34px">${fmt(P[a])} | ${fmt(P[b])}</span></div><div class="desc" style="font-size:24px">${d}</div></div>`).join('')}
+  <div class="gold" style="font-size:40px;margin-top:22px">ADD A PROTEIN</div>
+  <div style="font-size:23px;color:var(--gray);line-height:1.45">
+   <div class="row"><span>Chicken, Catfish or Tilapia</span>${P$('prot_1')}</div>
+   <div class="row"><span>Mahi Mahi, Shrimp or Salmon</span>${P$('prot_2')}</div>
+   <div class="row"><span>Seabass, Ahi Tuna or Halibut</span><span class="p">*MP</span></div></div>
+ </div>
+ <div class="box" style="left:498px;top:6px;width:1416px;height:1008px"></div>
+ ${stripes(556,62,230,'#8b1a1a')}${stripes(1622,62,230,'#8b1a1a')}
+ <div class="h-navy" style="position:absolute;left:820px;top:22px;width:760px;font-size:100px;letter-spacing:.16em;display:flex;justify-content:center;align-items:center;gap:26px">FISH<img src="img/anchor.png" style="height:92px">CHIPS</div>
+ <div class="rbox" style="left:506px;top:164px;width:1400px;height:366px">
+  <div style="text-align:center;font-family:Oswald;font-weight:500;color:var(--dark);font-size:34px;letter-spacing:.12em;margin-top:6px">TRADITIONAL BEER BATTER OR PANKO</div>
+  <div style="position:absolute;left:10px;top:60px;width:680px">
+   <div style="display:grid;grid-template-columns:300px 1fr 1fr 1fr;align-items:baseline;font-size:30px;row-gap:6px">
+    <span class="gold" style="font-size:44px">FISH / PIECES</span><span class="h-navy" style="font-size:40px">2</span><span class="h-navy" style="font-size:40px">3</span><span class="h-navy" style="font-size:40px">4</span>
+    ${[['Alaskan Cod ...','fc_cod'],['Catfish ...','fc_cat'],['Tilapia ...','fc_til']].map(([n,k])=>`<span style="color:var(--gray);font-weight:700">${n}</span><span style="text-align:center">${P$(k+'_2')}</span><span style="text-align:center">${P$(k+'_3')}</span><span style="text-align:center">${P$(k+'_4')}</span>`).join('')}
+    <span style="color:var(--gray);font-weight:700;grid-column:1/3;white-space:nowrap">Seabass/Halibut ... <span class="p">*MP</span></span><span></span><span></span>
+    <span style="color:var(--gray);font-weight:700">Shrimp (6) ...</span><span style="text-align:center">${P$('fc_shrimp6')}</span><span></span><span></span>
+   </div>
+  </div>
+  <div style="position:absolute;left:688px;top:60px;width:3px;height:290px;background:var(--navy)"></div>
+  <div style="position:absolute;left:705px;top:50px;width:690px">
+   <div class="gold" style="font-size:54px;text-align:center;letter-spacing:.12em">COMBOS</div>
+   <div style="display:grid;grid-template-columns:auto auto 1fr;column-gap:16px;row-gap:4px;font-size:25.5px;font-weight:700;align-items:baseline;margin-top:2px;white-space:nowrap">
+    ${[['Mermaid','combo_mermaid','2 Cod, <b>2</b> Shrimp'],['First Mate','combo_firstmate','1 Cod, <b>2</b> Shrimp <span style="color:var(--red)">+ Calamari</span>'],['Pirates','combo_pirates','3 Cod, <b>3</b> Shrimp'],['Captains','combo_captains','2 Cod, <b>3</b> Shrimp <span style="color:var(--red)">+ Calamari</span>']].map(([n,k,d])=>
+      `<span style="color:var(--gray)">${n}</span>${P$(k)}<span style="color:var(--dark)">${d}</span>`).join('')}
+    <span style="color:var(--gray);grid-column:1/3;white-space:nowrap">Family Value Pack ${P$('combo_family')}</span><span style="color:var(--dark)">8 Cod, <span style="color:var(--red)">double fries</span></span>
+   </div>
+  </div>
+ </div>
+ ${stripes(640,566,200,'#9aa0a8','#c3c7cc')}${stripes(1564,566,200,'#9aa0a8','#c3c7cc')}
+ <div class="h-navy" style="position:absolute;left:840px;top:548px;width:724px;font-size:72px;letter-spacing:.14em;white-space:nowrap">FROM THE GRILL</div>
+ <div class="rbox" style="left:506px;top:646px;width:1400px;height:358px">
+  <div style="text-align:center;font-size:25px;color:var(--gray);font-weight:700;margin-top:6px">All plates come with 2 Sides and grilled choice of regular seasoning or blackened</div>
+  <div style="position:absolute;left:10px;top:44px;width:590px;display:grid;grid-template-columns:150px 100px 150px 100px;column-gap:14px;row-gap:0;font-family:Oswald;font-weight:600;letter-spacing:.08em;font-size:31px;line-height:1.32;color:var(--gray);align-items:baseline">
+   <span>Chicken</span>${P$('gr_chicken')}<span>Shrimp</span>${P$('gr_shrimp')}
+   <span>Tilapia</span>${P$('gr_tilapia')}<span>Mahi</span>${P$('gr_mahi')}
+   <span>Catfish</span>${P$('gr_catfish')}<span>Salmon</span>${P$('gr_salmon')}
+   <span style="white-space:nowrap">Red Snap.</span>${P$('gr_snapper')}<span></span><span></span>
+  </div>
+  <div style="position:absolute;left:10px;top:232px;width:590px;text-align:center">
+   <div style="color:var(--red);font-weight:700;font-size:28px">${fishSvg}Wild Caught Options (MP)</div>
+   <div style="color:var(--gray);font-weight:700;font-size:27px;line-height:1.25">Ahi Tuna, Halibut, Seabass,<br>Lobster Tail, Main Lobster, Swordfish</div>
+  </div>
+  <div style="position:absolute;left:607px;top:44px;width:3px;height:300px;background:var(--navy)"></div>
+  <div class="rbox" style="left:622px;top:46px;width:550px;height:190px;border-width:2px;padding:2px 8px">
+   <div class="gold" style="font-size:30px;letter-spacing:.08em">SIDE CHOICES</div>
+   <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr;font-size:23px;color:var(--gray);font-weight:700;line-height:1.3">
+    <span>Garlic Bread</span><span>Black Beans</span><span>French Fries</span><span>White Rice</span><span>Brown Rice</span><span>Waffle Fries</span><span>Grilled Veggies</span><span>Onion Rings</span><span>Black Beans</span><span>Coleslaw</span><span>House Salad</span><span></span><span style="grid-column:1/3">Corn On The Cob</span>
+   </div>
+  </div>
+  <div style="position:absolute;left:1180px;top:46px;width:206px">
+   <div class="gold" style="font-size:30px;letter-spacing:.08em">PREMIUM SIDES</div>
+   <div style="font-size:21px;color:var(--gray);font-weight:700;line-height:1.38">Caesar Salad<br>Rice Pilaf<br>Brocolli<br>Cajun Corn<br><span style="white-space:nowrap">Sweet Potato Fries</span></div>
+  </div>
+  <div style="position:absolute;left:622px;top:246px;width:770px;text-align:center">
+   <div style="color:var(--red);font-weight:700;font-size:32px">Make It A Bowl!</div>
+   <div style="color:var(--gray);font-weight:700;font-size:23px;line-height:1.3">Grilled protein choice served on a bed of rice and grilled veggies. Try it with a drizzle of teriyaki sauce on top!</div>
+  </div>
+ </div>
+ ${foot}`,
+
+tv2:()=>`
+ <div class="box" style="left:6px;top:6px;width:590px;height:258px;padding:6px 40px">
+  <div class="h-navy" style="font-size:46px;letter-spacing:.14em">CLAM CHOWDER</div>
+  <div class="h-navy" style="font-size:21px;letter-spacing:.42em;margin:0 0 2px">NEW ENGLAND STYLE</div>
+  ${[['CUP ...','ch_cup'],['BOWL ...','ch_bowl'],['BREAD BOWL ...','ch_bread'],['LARGE 32OZ TO-GO ...','ch_large']].map(([n,k])=>`<div class="row" style="font-family:Oswald;font-weight:500;letter-spacing:.16em;font-size:28px;color:var(--gray);line-height:1.28"><span>${n}</span>${P$(k)}</div>`).join('')}
+ </div>
+ <div class="box" style="left:6px;top:280px;width:590px;height:734px;padding:14px 22px">
+  <div class="h-navy" style="font-size:46px;letter-spacing:.04em;margin:4px 0 14px">FLATBREADS</div>
+  ${[['CHEESE','fb_cheese','Traditional cheese and marinara sauce'],['MARGARITA','fb_margarita','Basil and buffalo cheese with marinara sauce'],['BBQ CHICKEN','fb_bbq','Zesty BBQ chicken with red onions'],['MEAT LOVERS','fb_meat','Pepperoni and sausage with marinara sauce'],['VEGGIE TUSCAN PESTO','fb_veggie','Red peppers, mushrooms, onions with pesto sauce']].map(([n,k,d])=>
+    `<div style="margin-bottom:16px"><div class="row"><span class="gold" style="font-size:37px">${n}</span><span class="p" data-p="${k}" style="font-family:Bebas;font-size:44px;font-weight:400">${fmt(P[k])}</span></div><div class="desc" style="font-size:22px;max-width:430px">${d}</div></div>`).join('')}
+ </div>
+ <div class="box" style="left:603px;top:12px;width:1312px;height:1008px"></div>
+ ${stripes(720,88,190,'#8b1a1a')}${stripes(1640,88,190,'#8b1a1a')}
+ <div class="h-navy" style="position:absolute;left:930px;top:44px;width:700px;font-size:112px;letter-spacing:.44em;padding-left:.44em;white-space:nowrap">TACOS</div>
+ <div class="rbox" style="left:612px;top:184px;width:1294px;height:258px">
+  <div style="text-align:center;font-family:Poppins;font-weight:500;color:var(--gray);font-size:27px;margin-top:8px">Choice of corn or flour tortilla</div>
+  <div style="position:absolute;left:14px;top:56px;width:720px">
+   <div style="font-family:Oswald;font-weight:600;letter-spacing:.1em;color:var(--gold);font-size:36px">TRADITIONAL GRILLED TACOS SINGLE <span class="p" data-p="taco_single" style="font-family:Oswald;font-weight:600">${fmt(P.taco_single)}</span></div>
+   <div style="font-size:24px;color:var(--gray);font-weight:700;line-height:1.35">Mahi Mahi, Shrimp, Salmon or Fried Alaskan Cod</div>
+   <div style="font-size:24px;color:var(--gray);font-weight:500">Cabbage, jalapeno aioli, cheese and pico de gallo</div>
+  </div>
+  <div style="position:absolute;left:762px;top:56px;width:520px">
+   <div style="font-family:Oswald;font-weight:600;letter-spacing:.1em;color:var(--gold);font-size:36px">SALMON PESTO (2) &nbsp; <span class="p" data-p="taco_salmon" style="font-family:Oswald;font-weight:600">${fmt(P.taco_salmon)}</span></div>
+   <div style="font-size:24px;color:var(--gray);font-weight:700;line-height:1.35">Grilled with arugula, pesto aioli and pickled onions</div>
+  </div>
+  <div style="position:absolute;left:0;right:0;top:196px;text-align:center;font-family:Oswald;font-weight:500;letter-spacing:.14em;font-size:34px;color:var(--gray)">ADD AVOCADO <span class="p" data-p="taco_avocado" style="font-family:Oswald;font-weight:600">${fmt(P.taco_avocado)}</span></div>
+ </div>
+ ${stripes(700,532,170,'#9aa0a8','#c3c7cc')}${stripes(1656,532,170,'#9aa0a8','#c3c7cc')}
+ <div class="h-navy" style="position:absolute;left:880px;top:516px;width:770px;font-size:54px;letter-spacing:.18em;white-space:nowrap">SANDWICHES &amp; MORE</div>
+ <div class="rbox" style="left:612px;top:600px;width:1294px;height:402px;font-size:32px">
+  <div style="position:absolute;left:14px;top:8px;width:640px">
+   <div class="gold" style="font-family:Oswald;font-weight:600;font-size:36px;letter-spacing:.1em">GRILLED OR FRIED SANDWICHES</div>
+   <div style="font-size:23px;color:var(--gray);font-weight:700;line-height:1.35">Served with Lettuce, Tomato, tartar sauce on a toasted bread roll with a side of fries or waffle fries</div>
+   <div style="font-family:Oswald;font-weight:500;letter-spacing:.08em;font-size:28px;color:var(--gray);margin-top:6px;line-height:1.3">
+    <div class="row"><span>Chicken, Catfish or Tilapia</span>${P$('sw_1')}</div>
+    <div class="row"><span>Shrimp, Mahi Mahi, Red Snapper or<br>Salmon</span>${P$('sw_2')}</div></div>
+   <div style="font-size:22px;color:var(--gray);font-weight:700;margin-left:56px"><span style="color:var(--red)">Market Price:</span> Lobster Roll, Halibut, Seabass,</div>
+   <div class="row" style="margin-top:10px"><span class="gold" style="font-family:Oswald;font-weight:600;font-size:36px;letter-spacing:.1em">CHEESE QUESADILLA</span>${P$('quesadilla')}</div>
+   <div style="font-size:23px;color:var(--gray);font-weight:700">Add chicken or shrimp ${P$('quesadilla_add')}</div>
+  </div>
+  <div style="position:absolute;left:690px;top:8px;width:590px">
+   <div class="row"><span class="gold" style="font-family:Oswald;font-weight:600;font-size:36px;letter-spacing:.1em">FISHERMEN'S BURRITO</span>${P$('burrito')}</div>
+   <div style="font-size:23px;color:var(--gray);font-weight:700;line-height:1.3">MAHI MAHI, SHRIMP, OR SALMON</div>
+   <div style="font-size:21px;color:var(--gray);font-weight:700;line-height:1.3">Stuffed with jalapeno aioli, rice, cheese, pico de gallo sauce, sour cream and black beans</div>
+   <div class="row" style="margin-top:12px"><span class="gold" style="font-family:Oswald;font-weight:600;font-size:36px;letter-spacing:.1em">CAPTAIN'S CHEESE BURGER</span>${P$('burger')}</div>
+   <div style="font-size:21px;color:var(--gray);font-weight:700;line-height:1.3">Cheese, Lettuce, tomato, onions on a toasted brioche bun served with fries</div>
+   <div class="row" style="margin-top:16px"><span class="gold" style="font-family:Oswald;font-weight:600;font-size:36px;letter-spacing:.1em">CHICKEN STRIPS (3)</span>${P$('strips')}</div>
+  </div>
+ </div>
+ ${foot}`,
+
+logo:()=>`<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#1d3a5f,#0b1a2e 72%);display:flex;align-items:center;justify-content:center"><img src="../../brand/logo-approved.webp" alt="The Fishermen's Catch" style="width:980px"></div>`,
+tv3:()=>`
+ <div style="position:absolute;left:836px;top:0;width:5px;height:1080px;background:#111"></div>
+ <div style="position:absolute;left:20px;top:10px;width:800px">
+  <div class="h-navy" style="font-size:62px;letter-spacing:.1em">SODAS, TEA &amp; WATER</div>
+  <div style="display:grid;grid-template-columns:290px 110px 250px 100px;column-gap:10px;font-family:Poppins;font-weight:700;font-size:26px;color:var(--gray);margin-top:18px;line-height:1.45;align-items:baseline">
+   <span style="white-space:nowrap">ARIZONA GREEN TEA</span>${P$('nb_az_green','d2')}<span>DASANI</span>${P$('nb_dasani','d2')}
+   <span>ARIZONA MANGO</span>${P$('nb_az_mango','d2')}<span>TOPO CHICO</span>${P$('nb_topo','d2')}
+   <span>REDBULL</span>${P$('nb_redbull','d2')}<span style="white-space:nowrap">Fountain Drinks</span>${P$('nb_fountain','d2')}
+  </div>
+  <div class="h-navy" style="font-family:Oswald;font-weight:600;font-size:66px;letter-spacing:.05em;margin-top:44px;text-align:left;white-space:nowrap">REFRESHING COCKTAILS</div>
+  <div class="row" style="font-family:Poppins;font-weight:700;font-size:29px;color:var(--gray);margin:6px 0 0 26px;width:740px"><span>SANGRIA (RED OR WHITE)</span>${P$('ck_sangria','d2')}</div>
+  <div class="row" style="font-family:Poppins;font-weight:700;font-size:29px;color:var(--gray);margin:30px 0 0 26px;width:740px"><span>FISHERMEN'S MARGARITA</span>${P$('mg_fishermen','d2')}</div>
+  <div style="margin:26px 0 0 26px;width:740px;background:var(--navy);color:#fff;border-radius:10px;padding:14px 18px;text-align:center;box-shadow:inset 0 0 0 3px #c9a84c">
+   <div style="font-family:Oswald;font-weight:600;font-size:44px;letter-spacing:.12em;line-height:1.05;color:#f4c462">HAPPY HOUR DAILY</div>
+   <div style="font-family:Oswald;font-weight:500;font-size:34px;letter-spacing:.1em;line-height:1.2">EVERY DAY · 3–6 PM</div>
+   <div style="font-family:Poppins;font-weight:600;font-size:22px;letter-spacing:.04em;margin-top:2px;color:#e8edf4">Great food · Great drinks · Great prices</div>
+  </div>
+  <div class="h-navy" style="font-family:Oswald;font-weight:600;font-size:64px;letter-spacing:.07em;margin-top:52px;text-align:left;padding-left:40px;white-space:nowrap">PREMIUM HOUSE WINE</div>
+  <div style="display:grid;grid-template-columns:540px 70px 30px 100px;font-family:Poppins;font-weight:700;font-size:28px;color:var(--gray);margin-top:20px;line-height:1.7;align-items:baseline">
+   <span></span><span style="color:var(--dark)">Glass</span><span style="text-align:center">|</span><span style="color:var(--dark)">Bottle</span>
+   ${[['WENTE SAUVIGNON BLANC','w_sb'],['WENTE CHARDONNAY','w_ch'],['WENTE PINOT NOIR','w_pn'],['WENTE CABERNET SAUVIGNON','w_cab']].map(([n,k])=>`<span>${n}</span><span style="text-align:center">${P$(k+'_g','bare')}</span><span style="text-align:center;color:var(--dark)">|</span><span style="text-align:center">${P$(k+'_b','bare')}</span>`).join('')}
+  </div>
+ </div>
+ <div style="position:absolute;left:880px;top:6px;width:1020px;text-align:center;font-family:Oswald;font-weight:600;color:#7a1020;font-size:62px;letter-spacing:.6em;padding-left:.6em;white-space:nowrap">DRAFT BEER</div>
+ ${[['vc-lager','db_vclager','Mexican Lager',890,128,196],['modelo','db_modelo','Modelo Especial',1240,124,204],['coors','db_coors','Coors Light',1600,124,204],
+    ['vc-hazy','db_vchazy','Arctic Hazy IPA',890,430,196],['ultra','db_ultra','Michelob Ultra',1240,426,204],['pacifico','db_pacifico','Pacifico',1592,420,222],
+    ['bluemoon','db_bluemoon','Blue Moon',1060,720,230],['negra','db_negra','Modelo Negra',1410,744,270]].map(([img,k,n,x,y,w])=>
+   `<div class="beer" style="left:${x-40}px;top:${y}px;width:${w+80}px"><img src="img/${img}.png" style="width:${w}px"><div class="nm">${n}</div><span class="bp p" data-p="${k}" style="color:var(--beer);right:${img==='bluemoon'?20:img==='negra'?-26:-10}px;top:${img==='negra'?-46:-24}px">${fmt(P[k])}</span></div>`).join('')}
+ <div style="position:absolute;left:880px;top:986px;width:1040px;text-align:center;font-family:Poppins;font-weight:800;color:#7a1020;font-size:40px;letter-spacing:.04em">Make any beer into a Michelada for ${P$('db_michelada')}</div>
+`};
+
+function fit(){ const s=Math.min(innerWidth/1920,innerHeight/1080); st.style.transform=`scale(${s})`; st.style.left=((innerWidth-1920*s)/2)+'px'; st.style.top=((innerHeight-1080*s)/2)+'px'; }
+function paint(){ st.innerHTML=(boards[B]||boards.tv1)()+'<div class="stale" id="stale"></div>'; }
+function update(){ document.querySelectorAll('[data-p]').forEach(el=>{ const t=fmt(P[el.dataset.p],el.dataset.m); if(el.textContent!==t) el.textContent=t; }); }
+async function pull(){
+  try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
+    const r=await fetch(SB+'/rest/v1/rpc/menu_board_feed',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:'{}',signal:ac.signal}); clearTimeout(t);
+    if(!r.ok) throw 0; const j=await r.json(); if(j&&j.prices&&Object.keys(j.prices).length){ P=j.prices; ls.set('menu.prices',JSON.stringify(P)); update(); }
+    const s=document.getElementById('stale'); if(s) s.style.display='none';
+  }catch(e){ const s=document.getElementById('stale'); if(s) s.style.display='block'; }
+}
+window.__menu={get prices(){return P}, board:B};
+addEventListener('resize',fit); fit(); paint(); pull(); setInterval(pull,10*60*1000);
+})();
+</script></body></html>
