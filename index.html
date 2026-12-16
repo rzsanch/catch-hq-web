@@ -5103,13 +5103,79 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function tbCard(b){ const [st,cl]=TB_ST[b.status]||[b.status,'pill']; const ed=tbCan(); const off=['cancelled','no-show'].includes(b.status);
     const btn=(s,l)=>`<button type="button" class="mini" data-tbst="${b.id}|${s}">${l}</button>`;
     return `<li class="tbrow${off?' off':''}"><div class="tbt"><b>${tb12(b.start_time)}</b><span class="note">${b.duration_min} min</span></div>
-      <div class="tbm"><div><b>${esc(b.name)}</b> · party of ${b.party} <span class="${cl}">${st}</span>${b.occasion?` <span class="pill">🎉 ${esc(b.occasion)}</span>`:''}</div>
+      <div class="tbm"><div><b>${esc(b.name)}</b> · party of ${b.party} <span class="${cl}">${st}</span>${b.source==='online'?' <span class="pill">🌐 Online</span>':''}${b.booking_no?` <span class="note">${esc(b.booking_no)}</span>`:''}${b.occasion?` <span class="pill">🎉 ${esc(b.occasion)}</span>`:''}</div>
       <div class="note">${b.tables&&b.tables.length?`${esc(b.area||'')} · Table ${esc(b.tables.join(' + '))}`:`${esc(b.area||'Any area')} · table not assigned`} · <a href="tel:${esc(String(b.phone).replace(/[^\d+]/g,''))}">${esc(b.phone)}</a>${b.email?` · ${esc(b.email)}`:''}</div>
       ${b.notes?`<div class="note">📝 ${esc(b.notes)}</div>`:''}<div class="note" style="opacity:.75">Booked by ${esc(b.created_by_name||'—')}${b.updated_by_name?` · updated by ${esc(b.updated_by_name)}`:''}</div>
       ${ed?`<div class="bagbtns" style="margin-top:4px;flex-wrap:wrap">${b.status==='booked'?btn('seated','Seated'):''}${b.status==='seated'?btn('completed','Done'):''}${!off?`<button type="button" class="mini" data-tbedit="${b.id}">Change</button>`+btn('no-show','No-show')+btn('cancelled','Cancel'):btn('booked','Restore')}</div>`:''}</div></li>`; }
   function tbDayList(iso){ const L=tbOn(iso); const live=L.filter(b=>!['cancelled','no-show'].includes(b.status)); const guests=live.reduce((s,b)=>s+b.party,0);
     return `<section class="daygroup"><div class="dhead">${longDay(iso)} · ${live.length} reservation${live.length===1?'':'s'}, ${guests} guests${tbCan()?` <button type="button" class="mini" data-tbnew="${iso}" style="margin-left:8px">+ Book</button>`:''}</div>${tbExpBlock(iso)}${L.length?`<ul class="tblist">${L.map(tbCard).join('')}</ul>`:'<div class="note" style="padding:6px 2px">No table reservations.</div>'}</section>`; }
   function tbChip(b){ return `<button type="button" class="tbchip${['cancelled','no-show'].includes(b.status)?' off':''}" data-tbday="${b.booking_date}">${tb12(b.start_time).replace(':00','')} ${esc(b.name.split(' ')[0])} (${b.party})</button>`; }
+  // ===== Online table reservations (Rick, Dec 16 2026): guests book at hq.fishermenscatch.com/reserve. Owners/GMs set blocked times
+  // (default 8 AM–3 PM every day), open up or close specific dates, and turn the page and emails on. Table is assigned automatically. =====
+  const RB_URL='https://hq.fishermenscatch.com/reserve/';
+  const RB_DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  async function rbLoad(){ if(!window.__sb||!eoCan()||S.rbLoading) return; S.rbLoading=true; const r=await window.__sb.from('rb_settings').select('*').eq('id',1).maybeSingle(); S.rbLoading=false; if(!r.error&&r.data){ S.rb=r.data; render(); } }
+  const rbDays=d=>{ const a=(d||[0,1,2,3,4,5,6]).map(Number).sort(); return a.length===7?'Every day':a.join(',')==='1,2,3,4,5'?'Mon–Fri':a.join(',')==='0,6'?'Sat & Sun':a.map(x=>RB_DAYS[x]).join(', '); };
+  function rbSetCard(){ if(!eoCan()) return ''; if(!S.rb){ setTimeout(rbLoad,0); return ''; } const s=S.rb, E=S.rbEdit, today=isoOf(new Date());
+    const exs=Object.entries(s.exceptions||{}).filter(([d])=>d>=today).sort();
+    const exTxt=([d,x])=>`${esc(new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))}: ${x.closed?'closed online':x.open?'open all day (blocks lifted)':(x.blocks||[]).map(b=>'blocked '+tb12(b.from)+'–'+tb12(b.to)).join(', ')}${x.note?` · ${esc(x.note)}`:''}`;
+    const summary=`<div class="note"><b>Blocked every week:</b> ${(s.blocks||[]).length?(s.blocks||[]).map(b=>`${rbDays(b.days)} ${tb12(b.from)}–${tb12(b.to)}`).join('; '):'nothing'} · <b>Party size:</b> up to ${s.max_party} · <b>Book at least</b> ${Math.round(s.lead_min/60*10)/10} hours ahead · up to ${s.days_ahead} days out · max ${s.per_slot} online bookings per time</div>
+      ${exs.length?`<div class="note"><b>Date changes:</b> ${exs.map(exTxt).join(' · ')}</div>`:''}`;
+    let edit='';
+    if(E){ const tsel=(id,v)=>{ let o=''; for(let m=8*60;m<=22*60;m+=15) o+=`<option value="${tbHM(m)}"${tbHM(m)===v?' selected':''}>${tb12(m)}</option>`; return `<select id="${id}" style="font-size:16px">${o}</select>`; };
+      edit=`<div class="card" style="margin-top:8px;background:#fff"><h3 style="margin:0 0 6px">Blocked times (every week)</h3>
+        ${E.blocks.map((b,i)=>`<div class="bagbtns" style="align-items:center;flex-wrap:wrap;margin:4px 0">${RB_DAYS.map((n,k)=>`<label class="eochk" style="margin:0 4px 0 0"><input type="checkbox" data-rbday="${i}|${k}" ${b.days.includes(k)?'checked':''}> ${n}</label>`).join('')} from ${tsel('rbf'+i,b.from)} to ${tsel('rbt'+i,b.to)} <button type="button" class="mini" data-rbdelblk="${i}">Remove</button></div>`).join('')||'<div class="note">No weekly blocks. Guests can book any open time.</div>'}
+        <button type="button" class="mini" data-rbaddblk="1">+ Add a blocked time</button>
+        <h3 style="margin:12px 0 6px">Date changes (special events, holidays)</h3>
+        ${E.ex.map((x,i)=>`<div class="bagbtns" style="align-items:center;flex-wrap:wrap;margin:4px 0"><input type="date" id="rbxd${i}" value="${esc(x.date)}" min="${today}" style="font-size:16px">
+          <select id="rbxk${i}" style="font-size:16px"><option value="open"${x.kind==='open'?' selected':''}>Open all day (lift weekly blocks)</option><option value="closed"${x.kind==='closed'?' selected':''}>Closed to online booking</option><option value="block"${x.kind==='block'?' selected':''}>Block only these hours</option></select>
+          ${x.kind==='block'?`from ${tsel('rbxf'+i,x.from||'17:00')} to ${tsel('rbxt'+i,x.to||'22:00')}`:''}
+          <input id="rbxn${i}" value="${esc(x.note||'')}" placeholder="Note (e.g. Wine dinner)" maxlength="60" style="font-size:16px;max-width:200px">
+          <button type="button" class="mini" data-rbdelex="${i}">Remove</button></div>`).join('')||'<div class="note">No date changes.</div>'}
+        <button type="button" class="mini" data-rbaddex="1">+ Add a date</button>
+        <h3 style="margin:12px 0 6px">Limits</h3>
+        <div class="tbgrid"><label><span class="note"><b>Largest party online</b></span><input id="rbmax" type="number" min="1" max="20" value="${E.max_party}" style="font-size:16px"></label>
+          <label><span class="note"><b>Book at least</b> <small>(hours ahead)</small></span><input id="rblead" type="number" min="0" max="48" step="0.5" value="${E.lead_h}" style="font-size:16px"></label>
+          <label><span class="note"><b>Book up to</b> <small>(days out)</small></span><input id="rbahead" type="number" min="1" max="365" value="${E.days_ahead}" style="font-size:16px"></label>
+          <label><span class="note"><b>Online bookings per time</b> <small>(pacing)</small></span><input id="rbslot" type="number" min="1" max="30" value="${E.per_slot}" style="font-size:16px"></label>
+          <label class="tbwide"><span class="note"><b>Note at the top of the page</b> <small>(optional)</small></span><input id="rbnote" value="${esc(E.note||'')}" maxlength="200" placeholder="e.g. Patio seating is weather permitting" style="font-size:16px"></label></div>
+        <div class="bagbtns"><button type="button" class="btn go" data-rbsave="1" ${E.busy?'disabled':''}>${E.busy?'Saving…':'Save'}</button><button type="button" class="mini" data-rbclose="1">Cancel</button></div></div>`; }
+    return `<section class="card eoset"><div class="eohd"><b>🌐 Online table reservations</b><span class="pill ${s.page_live?'ok':''}">${s.page_live?'Public':'Not public yet'}</span></div>
+      <div class="note">Guests reserve at <b>${esc(RB_URL.replace('https://',''))}</b> and get a table assigned automatically (you can move it with Change). Emails (confirmation, changes, cancellation, reminders, thank-you): <b>${s.send_emails?'On':'Off'}</b>.${s.page_live?'':' While it isn\'t public, only the preview link works.'}</div>
+      ${summary}
+      ${S.rbMsg?`<div class="note" role="${S.rbErr?'alert':'status'}" style="color:${S.rbErr?'var(--bad,#c62828)':'var(--good)'}">${esc(S.rbMsg)}</div>`:''}
+      <div class="bagbtns" style="flex-wrap:wrap"><a class="mini" href="${esc(RB_URL+'?preview='+s.preview_key)}" target="_blank" rel="noopener">Open preview</a>
+        ${E?'':'<button type="button" class="mini" data-rbedit="1">Blocked times &amp; settings</button>'}
+        <button type="button" class="mini" data-rbset="page_live" data-rbval="${!s.page_live}">${s.page_live?'Take page down':'Make page public'}</button>
+        <button type="button" class="mini" data-rbset="send_emails" data-rbval="${!s.send_emails}">${s.send_emails?'Turn emails off':'Turn emails on'}</button>
+        ${s.page_live?`<button type="button" class="mini" data-rbcopy="1">Copy page link</button>`:''}</div>${edit}</section>`; }
+  function rbRead(){ const E=S.rbEdit; if(!E) return; const g=id=>document.getElementById(id);
+    E.blocks.forEach((b,i)=>{ if(g('rbf'+i)) b.from=g('rbf'+i).value; if(g('rbt'+i)) b.to=g('rbt'+i).value; b.days=RB_DAYS.map((_,k)=>k).filter(k=>{ const c=document.querySelector(`[data-rbday="${i}|${k}"]`); return c?c.checked:b.days.includes(k); }); });
+    E.ex.forEach((x,i)=>{ if(g('rbxd'+i)) x.date=g('rbxd'+i).value; if(g('rbxk'+i)) x.kind=g('rbxk'+i).value; if(g('rbxf'+i)) x.from=g('rbxf'+i).value; if(g('rbxt'+i)) x.to=g('rbxt'+i).value; if(g('rbxn'+i)) x.note=g('rbxn'+i).value; });
+    [['max_party','rbmax'],['lead_h','rblead'],['days_ahead','rbahead'],['per_slot','rbslot'],['note','rbnote']].forEach(([k,id])=>{ if(g(id)) E[k]=g(id).value; }); }
+  document.addEventListener('change',e=>{ if(S.rbEdit&&e.target.id&&/^rbxk\d+$/.test(e.target.id)){ rbRead(); render(); } });
+  document.addEventListener('click',async ev=>{ const t=ev.target.closest&&ev.target.closest('[data-rbedit],[data-rbclose],[data-rbsave],[data-rbset],[data-rbcopy],[data-rbaddblk],[data-rbdelblk],[data-rbaddex],[data-rbdelex]'); if(!t) return; ev.preventDefault(); const d=t.dataset, sb=window.__sb, s=S.rb;
+    if('rbedit' in d){ S.rbMsg=''; S.rbEdit={blocks:JSON.parse(JSON.stringify(s.blocks||[])).map(b=>({days:(b.days||[0,1,2,3,4,5,6]).map(Number),from:b.from,to:b.to})),
+      ex:Object.entries(s.exceptions||{}).filter(([k])=>k>=isoOf(new Date())).sort().map(([date,x])=>({date,kind:x.closed?'closed':x.open?'open':'block',from:x.blocks&&x.blocks[0]?x.blocks[0].from:'17:00',to:x.blocks&&x.blocks[0]?x.blocks[0].to:'22:00',note:x.note||''})),
+      max_party:s.max_party,lead_h:Math.round(s.lead_min/60*10)/10,days_ahead:s.days_ahead,per_slot:s.per_slot,note:s.note||''}; render(); return; }
+    if('rbclose' in d){ S.rbEdit=null; render(); return; }
+    if('rbaddblk' in d){ rbRead(); S.rbEdit.blocks.push({days:[0,1,2,3,4,5,6],from:'08:00',to:'15:00'}); render(); return; }
+    if('rbdelblk' in d){ rbRead(); S.rbEdit.blocks.splice(+d.rbdelblk,1); render(); return; }
+    if('rbaddex' in d){ rbRead(); S.rbEdit.ex.push({date:isoOf(new Date()),kind:'open',from:'17:00',to:'22:00',note:''}); render(); return; }
+    if('rbdelex' in d){ rbRead(); S.rbEdit.ex.splice(+d.rbdelex,1); render(); return; }
+    if('rbcopy' in d){ try{ await navigator.clipboard.writeText(RB_URL); S.rbMsg='Link copied: '+RB_URL; }catch(x){ S.rbMsg='Link: '+RB_URL; } S.rbErr=false; render(); return; }
+    if('rbset' in d){ const v=d.rbval==='true', k=d.rbset;
+      const q=k==='page_live'?(v?'Make the table reservation page public? Anyone with the link (or from the website) can then reserve a table online.':'Take the reservation page down? Existing reservations stay.'):(v?'Turn on reservation emails? Guests who reserve (online or added here with an email) get a confirmation, change and cancellation emails, reminders and a thank-you after their visit.':'Turn off reservation emails?');
+      if(!confirm(q)) return; const r=await sb.rpc('rb_settings_save',{p:{[k]:v}}); S.rbErr=!!r.error; S.rbMsg=r.error?(r.error.message||"Couldn't save."):(k==='page_live'?(v?'The reservation page is public.':'The reservation page is down.'):(v?'Reservation emails are on.':'Reservation emails are off.')); if(!r.error) S.rb=r.data; render(); return; }
+    if('rbsave' in d){ rbRead(); const E=S.rbEdit; S.rbErr=true;
+      for(const b of E.blocks){ if(!b.days.length){ S.rbMsg='Pick at least one day for each blocked time (or remove it).'; render(); return; } if(b.from>=b.to){ S.rbMsg='Each blocked time needs an end after its start.'; render(); return; } }
+      const ex={}; for(const x of E.ex){ if(!x.date) continue; if(x.kind==='block'&&x.from>=x.to){ S.rbMsg='Date blocks need an end after the start.'; render(); return; }
+        ex[x.date]=Object.assign(x.kind==='open'?{open:true}:x.kind==='closed'?{closed:true}:{blocks:[{from:x.from,to:x.to}]}, x.note?{note:x.note.trim()}:{}); }
+      Object.entries(s.exceptions||{}).forEach(([k,v])=>{ if(k<isoOf(new Date())&&!(k in ex)) ex[k]=v; });
+      E.busy=true; render();
+      const r=await sb.rpc('rb_settings_save',{p:{blocks:E.blocks,exceptions:ex,max_party:+E.max_party||8,lead_min:Math.round((+E.lead_h||0)*60),days_ahead:+E.days_ahead||60,per_slot:+E.per_slot||4,note:E.note}}); E.busy=false;
+      if(r.error){ S.rbMsg=r.error.message||"Couldn't save."; render(); return; }
+      S.rb=r.data; S.rbEdit=null; S.rbErr=false; S.rbMsg='Saved. The reservation page uses these right away.'; render(); return; } });
   function tbView(){ if(!S.tb.list||!S.tb.layout){ tbLoad(true); return `<div><h1>Book</h1><div class="sub">Loading…</div></div>`; } setTimeout(()=>tbLoad(),0);
     const V=S.tb.view, today=isoOf(new Date());
     const views=`<div class="seg evviews" role="group" aria-label="Reservations view">${[['list','List'],['week','Week'],['month','Month']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" aria-pressed="${V===k}" data-tbview="${k}">${l}</button>`).join('')}</div>`;
@@ -5126,7 +5192,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     else { const m=S.tb.mo||(today.slice(0,7)); S.tb.mo=m; const first=new Date(m+'-01T12:00'), start=monOf(first); const cells=Array.from({length:42},(_,i)=>{ const d=new Date(start); d.setDate(d.getDate()+i); return isoOf(d); });
       body=`<div class="bagbtns" style="margin:0 0 8px;align-items:center"><button type="button" class="mini" data-tbmo="-1">‹ Prev</button><b>${esc(first.toLocaleDateString('en-US',{month:'long',year:'numeric'}))}</b><button type="button" class="mini" data-tbmo="1">Next ›</button><button type="button" class="mini" data-tbmo="0">This month</button></div>
         <div class="tbmonth">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="tbmh">${d}</div>`).join('')}${cells.map(d=>{ const live=tbOn(d).filter(b=>!['cancelled','no-show'].includes(b.status)); return `<button type="button" class="tbmd${d.slice(0,7)!==m?' other':''}${d===today?' today':''}" data-tbday="${d}"><span>${+d.slice(8)}</span>${tbExpOn(d).map(e=>`<em>🎟️ ${esc(e.name.length>18?e.name.slice(0,17)+'…':e.name)}</em>`).join('')}${live.length?`<b>${live.length} res</b><i>${live.reduce((s,b)=>s+b.party,0)} guests</i>`:''}</button>`; }).join('')}</div>`; }
-    return head+add+body; }
+    return head+rbSetCard()+add+body; }
   document.addEventListener('change',e=>{ if(!e.target.closest||!e.target.closest('.tbform')) return; if(['tbdate','tbtime','tbparty','tbarea'].includes(e.target.id)){ tbRead(); render(); } });
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-tbview],[data-tbnew],[data-tbedit],[data-tbst],[data-tbsave],[data-tbclose],[data-tbwk],[data-tbmo],[data-tbday]'); if(!t) return; const d=t.dataset, T=S.tb, sb=window.__sb;
     if('tbview' in d){ T.view=d.tbview; lsSet('hq.tbview',d.tbview); if(d.tbview!=='list') T.day=null; render(); return; }
