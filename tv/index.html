@@ -29,12 +29,12 @@
    Pairs once with a 6-digit code, then plays the screen's playlist on a loop. Everything is decided on the TV in Pacific time
    (item schedules, day/time playlist rules), and media are saved on the device, so it keeps playing if the internet drops. */
 (function(){
-  const VER='1.1.0', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  const VER='1.1.1', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
   const $=id=>document.getElementById(id);
   const ls={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
   const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
     try{ const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:ac.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(t); } };
-  const info=()=>({ver:VER,ua:navigator.userAgent.slice(0,160),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
+  const info=()=>({cache:cacheOK,mem:Object.keys(urls).length,ver:VER,ua:navigator.userAgent.slice(0,160),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
   let token=ls.get('sig.token'), feed=null, cur=null, idx=-1, timer=null, front='a', online=true;
   try{ feed=JSON.parse(ls.get('sig.feed')||'null'); }catch(e){}
 
@@ -54,9 +54,16 @@
 
   // ---------- media cache (plays from the device, survives internet drops) ----------
   const CACHE='sig-media-v1'; const urls={};
-  async function media(u){ if(urls[u]) return urls[u];
-    try{ const c=await caches.open(CACHE); let r=await c.match(u); if(!r){ const f=await fetch(u,{mode:'cors'}); if(!f.ok) throw 0; await c.put(u,f.clone()); r=f; } const b=await r.blob(); urls[u]=URL.createObjectURL(b); return urls[u]; }
-    catch(e){ return u; } }
+  // Keep every slide/video on the device (Dec 16 2026: Fire Sticks were re-downloading the whole loop each time, ~5 GB/day).
+  // 1) device cache (survives restarts) 2) if the cache isn't available, keep it in memory 3) never download the same file twice at once.
+  const pend={}; let cacheOK=null;
+  async function media(u){ if(urls[u]) return urls[u]; if(pend[u]) return pend[u];
+    pend[u]=(async()=>{
+      try{ const c=await caches.open(CACHE); let r=await c.match(u); if(!r){ const f=await fetch(u,{mode:'cors'}); if(!f.ok) throw 0; await c.put(u,f.clone()); r=f; } const b=await r.blob(); cacheOK=true; urls[u]=URL.createObjectURL(b); return urls[u]; }
+      catch(e){ cacheOK=false; }
+      try{ const f=await fetch(u,{mode:'cors'}); if(f.ok){ const b=await f.blob(); urls[u]=URL.createObjectURL(b); return urls[u]; } }catch(e){}
+      return u; })();
+    try{ return await pend[u]; } finally{ delete pend[u]; } }
   async function prune(keep){ try{ const c=await caches.open(CACHE); for(const req of await c.keys()){ if(!keep.has(req.url)){ await c.delete(req); if(urls[req.url]){ URL.revokeObjectURL(urls[req.url]); delete urls[req.url]; } } } }catch(e){} }
 
   // ---------- schedules (Pacific time) ----------
