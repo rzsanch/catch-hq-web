@@ -211,7 +211,7 @@ tv3:()=>`
 
 // Fit the 1920x1080 board to the area the TV actually shows (Dec 16 2026: some TV browsers report a bigger window than they display,
 // which showed only the top-left of the board). Uses the visible viewport, re-checks every few seconds, and reports sizes to Catch HQ.
-function vp(){ const v=window.visualViewport, d=document.documentElement; const w=v?v.width:(d.clientWidth||innerWidth), h=v?v.height:(d.clientHeight||innerHeight); let W=w||innerWidth, H=h||innerHeight; if(screen.width>0&&screen.height>0&&screen.width<W&&screen.height<H){ W=screen.width; H=screen.height; } return {w:W,h:H,x:v?v.offsetLeft:0,y:v?v.offsetTop:0}; }
+function vp(){ const d=document.documentElement; const W=Math.max(innerWidth||0,d.clientWidth||0)||1920, H=Math.max(innerHeight||0,d.clientHeight||0)||1080; return {w:W,h:H,x:0,y:0}; }
 let lastFit='';
 function fit(){ const p=vp(), s=Math.min(p.w/1920,p.h/1080), k=[p.w,p.h,p.x,p.y].join(','); if(k===lastFit) return; lastFit=k; st.style.transform=`scale(${s})`; st.style.left=(p.x+(p.w-1920*s)/2)+'px'; st.style.top=(p.y+(p.h-1080*s)/2)+'px'; }
 function ping(){ try{ const v=window.visualViewport, d=document.documentElement; fetch(SB+'/rest/v1/rpc/tv_ping',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify({p_board:(new URLSearchParams(location.search).get('b')||'tv1')+(location.pathname.indexOf('classic')>-1?'-classic':''),p:{iw:innerWidth,ih:innerHeight,cw:d.clientWidth,ch:d.clientHeight,vw:v&&v.width,vh:v&&v.height,vs:v&&v.scale,sw:screen.width,sh:screen.height,dpr:devicePixelRatio,fit:lastFit,ua:navigator.userAgent.slice(0,160)}})}).catch(()=>{}); }catch(e){} }
