@@ -4946,11 +4946,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const tmEmp=()=>isEmp();
   const shHid=()=>!tmEmp()&&S.tmShifts===false;
   const isInst=()=>!!(window.__hqMe&&window.__hqMe.instore); // shared in-store login: Team Schedule shows everyone (Rick, Dec 17 2026)
-  const shOn=iso=>{ const l=shAll(iso); if(isInst()) return l; if(tmEmp()) return S.tmMine===false?l:l.filter(x=>shMine(x)); return S.tmWho? l.filter(x=>x.name===S.tmWho) : l; };
+  const shOn=iso=>{ const l=shAll(iso); if(isInst()) return S.tmWho? l.filter(x=>x.name===S.tmWho) : l; if(tmEmp()) return S.tmMine===false?l:l.filter(x=>shMine(x)); return S.tmWho? l.filter(x=>x.name===S.tmWho) : l; };
   const shPeople=()=>{ const m=new Map(); Object.values(S.shifts||{}).forEach(d=>((d&&d.shifts)||[]).forEach(x=>{ if(x&&x.name&&!m.has(x.name)) m.set(x.name,x.dept||''); })); if(S.tmWho&&!m.has(S.tmWho)) m.set(S.tmWho,''); return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0])); };
   const shWhoSel=()=>{ if(shHid()) return ''; const P=shPeople(); if(!P.length) return '';
     return `<label class="tmwho"><select data-tmwho aria-label="Show shifts for">${[['','Everyone']].concat(P.map(([n])=>[n,n])).map(([v,l])=>`<option value="${esc(v)}"${S.tmWho===v?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`; };
-  const shToggle=()=>tmEmp()&&!isInst()?`<span class="seg tmmine" role="group" aria-label="Whose shifts"><button type="button" class="${S.tmMine!==false?'on':''}" aria-pressed="${S.tmMine!==false}" data-tmmine="1">My shifts</button><button type="button" class="${S.tmMine===false?'on':''}" aria-pressed="${S.tmMine===false}" data-tmmine="0">Everyone</button></span>`
+  const shToggle=()=>isInst()?shWhoSel():tmEmp()?`<span class="seg tmmine" role="group" aria-label="Whose shifts"><button type="button" class="${S.tmMine!==false?'on':''}" aria-pressed="${S.tmMine!==false}" data-tmmine="1">My shifts</button><button type="button" class="${S.tmMine===false?'on':''}" aria-pressed="${S.tmMine===false}" data-tmmine="0">Everyone</button></span>`
     :`<button type="button" class="mini${shHid()?'':' on'}" data-tmshifts="1" aria-pressed="${!shHid()}">${shHid()?'Show shifts':'Hide shifts'}</button>`+shWhoSel();
   const shortName=n=>{ const p=String(n||'').trim().split(/\s+/); return p.length>1?`${p[0]} ${p[p.length-1][0]}.`:(p[0]||''); };
   const shTime=x=>evTimeText(x.start,x.end);
