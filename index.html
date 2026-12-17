@@ -5491,7 +5491,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     G.busy=false; bad.length?sigErr(`Added ${ok}. Couldn't add: ${bad.join(', ')} (JPG, PNG, GIF, MP4, MOV or WebM only, up to 200 MB).`):sigOk(`Added ${ok} file${ok===1?'':'s'}.`); await sigLoad(true); render(); }
   async function sigRenum(plId,ids){ const sb=window.__sb; await Promise.all(ids.map((id,k)=>sb.from('signage_items').update({pos:k}).eq('id',id))); }
   async function sigTouch(plId){ if(plId) await window.__sb.from('signage_playlists').update({updated_at:new Date().toISOString()}).eq('id',plId); }
-  document.addEventListener('click',async e=>{ if(S.panel!=='screens') return; const t=e.target.closest&&e.target.closest('[data-sigtab],[data-sigpair],[data-sigaddrule],[data-sigruledel],[data-sigunpair],[data-signewscreen],[data-signewpl],[data-sigrenpl],[data-sigdelpl],[data-sigpick],[data-sigadd],[data-sigmove],[data-sigedit],[data-sigtoggle],[data-sigrm],[data-sigfolder],[data-sigupload],[data-sigren],[data-sigmv],[data-sigdel]'); if(!t) return;
+  document.addEventListener('click',async e=>{ if(!sigHere()) return; const t=e.target.closest&&e.target.closest('[data-sigtab],[data-sigpair],[data-sigaddrule],[data-sigruledel],[data-sigunpair],[data-signewscreen],[data-signewpl],[data-sigrenpl],[data-sigdelpl],[data-sigpick],[data-sigadd],[data-sigmove],[data-sigedit],[data-sigtoggle],[data-sigrm],[data-sigfolder],[data-sigupload],[data-sigren],[data-sigmv],[data-sigdel]'); if(!t) return;
     const G=S.sig, sb=window.__sb, d=t.dataset; G.msg='';
     if('sigtab' in d){ G.tab=d.sigtab; render(); return; }
     if('sigpair' in d){ G.pair=d.sigpair||null; render(); setTimeout(()=>{ const i=document.querySelector('[data-sigpairform] input'); i&&i.focus(); },30); return; }
@@ -5514,12 +5514,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if('sigmv' in d){ return sigDo(()=>sb.from('signage_assets').update({folder:d.f}).eq('id',d.sigmv),`Moved to ${d.f}.`); }
     if('sigdel' in d){ const a=G.assets.find(x=>x.id===d.sigdel); if(!confirm(`Delete "${a.name}" for good? This can't be undone.`)) return; return sigDo(async()=>{ await sb.storage.from('signage').remove([a.path]); return sb.from('signage_assets').delete().eq('id',a.id); },'Deleted.'); }
   });
-  document.addEventListener('change',e=>{ if(S.panel!=='screens') return; const t=e.target, d=t.dataset||{}, sb=window.__sb, G=S.sig;
+  document.addEventListener('change',e=>{ if(!sigHere()) return; const t=e.target, d=t.dataset||{}, sb=window.__sb, G=S.sig;
     if('sigscpl' in d) sigDo(()=>sb.from('signage_screens').update({playlist_id:t.value||null,updated_at:new Date().toISOString()}).eq('id',d.sigscpl),'Screen updated.');
     if('sigmute' in d) sigDo(()=>sb.from('signage_screens').update({mute:!t.checked,updated_at:new Date().toISOString()}).eq('id',d.sigmute),t.checked?'Video sound on.':'Videos play muted.');
     if('sigplsel' in d){ G.pl=t.value; G.picking=false; G.edit=null; render(); }
     if('sigdur' in d){ const v=Math.max(1,Math.min(3600,Math.round(+t.value||10))); sigDo(async()=>{ const r=await sb.from('signage_items').update({duration:v}).eq('id',d.sigdur); await sigTouch(G.pl); return r; },`Shows for ${v} seconds.`); } });
-  document.addEventListener('submit',e=>{ if(S.panel!=='screens') return; const f=e.target, sb=window.__sb, G=S.sig;
+  document.addEventListener('submit',e=>{ if(!sigHere()) return; const f=e.target, sb=window.__sb, G=S.sig;
     if(f.dataset.sigpairform){ e.preventDefault(); const code=f.querySelector('[name=code]').value.trim(); G.busy=true; render(); sigDo(async()=>{ const r=await sb.rpc('signage_pair_claim',{p_code:code,p_screen:f.dataset.sigpairform}); G.busy=false; if(!r.error) G.pair=null; return r; },'Connected! The TV starts playing in a few seconds.'); }
     if(f.dataset.sigruleform){ e.preventDefault(); const s=sigReadSched(f); G.addRule=null; sigDo(()=>sb.from('signage_rules').insert({screen_id:f.dataset.sigruleform,playlist_id:f.querySelector('[name=pl]').value,...s,priority:G.rules.length}),'Schedule change added.'); }
     if(f.dataset.sigitemform){ e.preventDefault(); const s=sigReadSched(f); G.edit=null; sigDo(async()=>{ const r=await sb.from('signage_items').update(s).eq('id',f.dataset.sigitemform); await sigTouch(G.pl); return r; },'Schedule saved.'); } });
