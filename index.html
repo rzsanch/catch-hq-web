@@ -6131,8 +6131,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       if(error){ const o=m.querySelector('#ntfedmsg'); o.style.color='var(--bad,#c62828)'; o.textContent=/too long/.test(error.message)?'The text is too long (280 characters max).':"Couldn't save."; return; }
       ntfEdit(key,d,data,t.dataset.ntfresettpl?'Back to the original wording.':'Saved. The next one uses this wording.'); return; }
     if(t.dataset.ntftest){ const key=t.dataset.ntftest, W=ntfWho(key);
-      const row=(v,label,extra,dis)=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" ${dis?'disabled':'checked'} data-ntfto="${esc(v)}"> <span>${label}${extra?` <span class="note">${extra}</span>`:''}</span></label>`;
-      ntfPop(`<h2>Test: ${esc(W.d.title)}</h2><div class="note">Pick who gets the test. It's marked TEST and goes only to the people ticked.</div>
+      const row=(v,label,extra,dis)=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" ${dis?'disabled':''} data-ntfto="${esc(v)}"> <span>${label}${extra?` <span class="note">${extra}</span>`:''}</span></label>`;
+      ntfPop(`<h2>Test: ${esc(W.d.title)}</h2><div class="note">Tick who should get the test. It's marked TEST and goes only to the people you tick.</div>
         <div class="note" style="margin-top:10px"><b>Email</b></div>${W.em.length?W.em.map(x=>row('e:'+x,esc(x))).join(''):'<div class="note">No one on the email list.</div>'}
         <div class="note" style="margin-top:10px"><b>Text</b></div>${W.ph.length?W.ph.map(p=>{ const sbx=W.subs[p]||{}, act=sbx.status==='active'; return row('p:'+p,(sbx.name?esc(sbx.name)+' · ':'')+esc(ntfPh(p)),act?'':'(can\'t text until they reply YES)',!act); }).join(''):'<div class="note">Texts are off for this one, or no numbers yet.</div>'}
         <div class="bagbtns" style="margin-top:12px"><button type="button" class="btn go" data-ntfsendtest="${esc(key)}">Send test</button><button type="button" class="mini" data-ntfpopclose="1">Cancel</button></div><div class="note" id="ntftestmsg" role="status"></div>`); return; }
