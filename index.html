@@ -4360,7 +4360,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.evPop){ S.evPop=null; evPopPaint(); } });
   // Rick, Dec 17 2026: events with a Toast reservation link get a "Preview Reservation" button that opens the guest booking page.
   const evLink=e=>{ const u=String(e.ticketUrl||e.bookUrl||''); return /^https:\/\/(tables\.toasttab\.com|toast\.app|www\.toasttab\.com)\//i.test(u)?u:''; };
-  const evPrev=(e,full)=>{ const u=evLink(e); return u?`<a class="mini evprev" data-evprev href="${esc(u)}" target="_blank" rel="noopener" style="display:${full?'flex':'inline-flex'};align-items:center;justify-content:center;box-sizing:border-box;${full?'width:100%;':'margin-top:6px;'}min-height:32px;padding:6px 10px;white-space:nowrap;text-decoration:none">Preview Reservation</a>`:''; };
+  const evPrev=(e,full)=>{ const u=evLink(e); return u?`<a class="mini evprev" data-evprev href="${esc(u)}" target="_blank" rel="noopener" style="display:${full?'flex':'inline-flex'};align-items:center;justify-content:center;box-sizing:border-box;${full?'width:100%;':'margin-top:6px;'}min-height:32px;padding:5px 6px;${full?'white-space:normal;text-align:center;line-height:1.15;min-width:84px;':'white-space:nowrap;'}text-decoration:none">Preview Reservation</a>`:''; };
   window.addEventListener('click',ev=>{ if(ev.target.closest&&ev.target.closest('[data-evprev]')) ev.stopPropagation(); },true);
   function evCard(e,artHtml){
     const isRes = Array.isArray(e.guests) || e.booked!=null;
