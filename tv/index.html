@@ -122,6 +122,8 @@
       const f=await rpc('signage_feed',{p_token:token,p_info:info()});
       if(f&&f.error==='unpaired'){ token=null; ls.set('sig.token',null); ls.set('sig.feed',null); feed=null; pairLoop(); return; }
       online=true; $('dot').style.display='none';
+      // New player published (feed says which version the TVs should run): reload to pick it up, at most once every 15 minutes (Dec 17 2026).
+      if(f.ver&&f.ver!==VER){ const last=+(ls.get('sig.verReload')||0); if(Date.now()-last>15*60e3){ ls.set('sig.verReload',String(Date.now())); setTimeout(()=>location.reload(),Math.random()*30000); } }
       const s=JSON.stringify([f.default,f.rules,f.playlists,f.screen]);
       if(s!==sig){ sig=s; feed=f; ls.set('sig.feed',JSON.stringify(f));
         const keep=new Set(); Object.values(f.playlists||{}).forEach(l=>l.forEach(i=>{ if(i.kind!=='web') keep.add(i.url); })); prune(keep);
