@@ -43,6 +43,10 @@ BOARDS.logoh='<style>@font-face{font-family:"Great Vibes";font-display:block;src
  +'</div>';
 // Slides this board shows, for the Catch HQ preview pictures (Rick, Dec 17 2026): each entry is extra URL text that shows one slide.
 window.__frames=function(){ const hol=holiday(); return (B==='logo'&&hol&&HOLART==='both')?['art=harbor','art=bar']:['']; };
+// Tell the TV player when the board is fully drawn (fonts and pictures loaded) so it only switches over then, no blank flash (Dec 17 2026).
+(function(){ const done=()=>{ try{ parent.postMessage({tvReady:1},'*'); }catch(e){} };
+  const imgs=()=>Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>{ i.onload=i.onerror=r; })));
+  window.addEventListener('load',()=>{ (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>imgs()).then(()=>requestAnimationFrame(()=>requestAnimationFrame(done))); }); })();
 function holiday(){ if(H==='1') return true; if(H==='0') return false; const d=new Date(); return d.getMonth()===11 || (d.getMonth()===0 && d.getDate()===1); }
 let shown='';
 function paint(){ const hol=holiday(), id=B==='logo'?('logo'+(hol?'h':'')):(BOARDS[B]?B:'tv1')+(hol?'h':''); const d=new Date();

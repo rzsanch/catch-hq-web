@@ -29,12 +29,13 @@
    Pairs once with a 6-digit code, then plays the screen's playlist on a loop. Everything is decided on the TV in Pacific time
    (item schedules, day/time playlist rules), and media are saved on the device, so it keeps playing if the internet drops. */
 (function(){
-  const VER='1.1.1', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  const VER='1.1.2', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
   const $=id=>document.getElementById(id);
   const ls={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
   const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
     try{ const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:ac.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(t); } };
-  const info=()=>({cache:cacheOK,mem:Object.keys(urls).length,ver:VER,ua:navigator.userAgent.slice(0,160),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
+  let swaps=0; const BOOT=Math.round(performance.timeOrigin||Date.now());
+  const info=()=>({boot:BOOT,swaps,cache:cacheOK,mem:Object.keys(urls).length,ver:VER,ua:navigator.userAgent.slice(0,160),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
   let token=ls.get('sig.token'), feed=null, cur=null, idx=-1, timer=null, front='a', online=true;
   try{ feed=JSON.parse(ls.get('sig.feed')||'null'); }catch(e){}
 
@@ -87,9 +88,12 @@
     if(!L.length){ cur=null; $('a').classList.remove('on'); $('b').classList.remove('on'); $('idle').style.display='flex'; $('idlemsg').textContent=feed?`${feed.screen&&feed.screen.name||''} · nothing scheduled right now`:'Loading…'; timer=setTimeout(next,15000); return; }
     $('idle').style.display='none';
     idx=(idx+1)%L.length; const it=L[idx]; cur=it;
+    // Same live page already on screen (e.g. a menu board that is the only item): leave it up. The page refreshes its own prices,
+    // so reloading it every few minutes only made the TV blink (Rick, Dec 17 2026: "menus randomly turning on and off").
+    if(it.kind==='web'){ const fr=$(front)&&$(front).querySelector('iframe'); if(fr&&fr.getAttribute('src')===it.url&&$(front).classList.contains('on')){ timer=setTimeout(next,Math.max(5,+it.duration||300)*1000); return; } }
     const src=it.kind==='web'?it.url:await media(it.url); const back=front==='a'?'b':'a', el=$(back);
     el.querySelectorAll('video').forEach(v=>v.pause()); el.innerHTML='';
-    let shown=false; const show=()=>{ if(shown) return; shown=true; $(back).classList.add('on'); $(front).classList.remove('on'); const old=$(front); setTimeout(()=>{ old.querySelectorAll('video').forEach(v=>v.pause()); },800); front=back; };
+    let shown=false; const show=()=>{ if(shown) return; shown=true; swaps++; $(back).classList.add('on'); $(front).classList.remove('on'); const old=$(front); setTimeout(()=>{ old.querySelectorAll('video').forEach(v=>v.pause()); },800); setTimeout(()=>{ if(!old.classList.contains('on')) old.innerHTML=''; },2000); /* free the old page right away: two live pages at once can run a Fire Stick out of memory (Dec 17 2026) */ front=back; };
     if(it.kind==='video'){
       const v=document.createElement('video'); v.src=src; v.muted=!(feed.screen&&feed.screen.mute===false); v.playsInline=true; v.autoplay=true; v.preload='auto'; el.appendChild(v);
       const done=()=>{ clearTimeout(timer); next(); };
@@ -99,8 +103,10 @@
       timer=setTimeout(()=>{ show(); timer=setTimeout(done,10000); },6000); // video won't start: show what we have, move on shortly
     } else if(it.kind==='web'){
       // live page (e.g. menu board with Toast prices): it saves its own data, so it still shows offline once loaded
-      const f=document.createElement('iframe'); f.src=src; f.setAttribute('scrolling','no'); f.onload=()=>setTimeout(show,600); el.appendChild(f);
-      setTimeout(show,5000); timer=setTimeout(next,Math.max(5,+it.duration||300)*1000);
+      const f=document.createElement('iframe'); f.src=src; f.setAttribute('scrolling','no'); el.appendChild(f);
+      const onMsg=ev=>{ if(ev.source===f.contentWindow&&ev.data&&ev.data.tvReady){ window.removeEventListener('message',onMsg); setTimeout(show,300); } }; window.addEventListener('message',onMsg);
+      f.onload=()=>setTimeout(show,/\/tv\/menu\//.test(src)?6000:800); /* menu boards tell us when they're drawn; others: shortly after load */
+      setTimeout(()=>{ window.removeEventListener('message',onMsg); show(); },9000); timer=setTimeout(next,Math.max(5,+it.duration||300)*1000);
     } else {
       const img=new Image(); img.alt=''; img.onload=show; img.onerror=show; img.src=src; el.appendChild(img);
       setTimeout(show,4000); timer=setTimeout(next,Math.max(1,+it.duration||10)*1000);
