@@ -4345,7 +4345,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('[data-evpopclose]'); const pop=document.getElementById('evpop');
     if(c||(pop&&e.target===pop)){ e.preventDefault(); S.evPop=null; evPopPaint(); return; }
     if(pop&&e.target.closest('#evpop')){ if(e.target.closest('summary')) e.preventDefault(); if(e.target.closest('[data-egnew],[data-egedit]')){ S.evPop=null; evPopPaint(); } return; }
-    const sm=e.target.closest&&e.target.closest('details[data-evpop] > summary'); if(sm){ e.preventDefault(); S.evPop=sm.parentElement.dataset.evpop; evPopPaint(); } }, true);
+    const sm=e.target.closest&&e.target.closest('details[data-evpop] > summary'); if(sm){ e.preventDefault(); e.stopPropagation(); /* don't also open the picture (Rick, Dec 17 2026) */ S.evPop=sm.parentElement.dataset.evpop; evPopPaint(); } }, true);
   window.evPopPaint=evPopPaint;
   document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('.audbar a[href^="#"],.dashbar a[href^="#"]'); if(!a) return; e.preventDefault(); e.stopPropagation(); const h=a.getAttribute('href'); if(location.hash===h) route(); else location.hash=h; }, true);
   // Audit sub-tabs (Drawers | Tips) shown on top of those two pages; added as the page is drawn so it never flickers
@@ -5283,6 +5283,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return out.map(x=>`${String(Math.floor(x/60)).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`); }
   function egNew(evId){ S.eg={id:null,event:evId||'',first:'',last:'',party:2,time:'',phone:'',email:'',occasion:'',table:'',notes:'',msg:'',err:false,busy:false}; }
   function egRead(){ const f=S.eg; if(!f) return; [['event','egev'],['first','egfirst'],['last','eglast'],['party','egparty'],['time','egtime'],['phone','egphone'],['email','egemail'],['occasion','egocc'],['table','egtable'],['notes','egnotes']].forEach(([k,id])=>{ const el=document.getElementById(id); if(el) f[k]=k==='party'?+el.value:el.value; }); }
+  // Add / change guest opens as a pop-up over the page (Rick, Dec 17 2026); tapping outside or Cancel closes it.
+  const egPopWrap=h=>`<div class="egpop" data-egback="1" style="position:fixed;inset:0;z-index:8999;background:rgba(10,20,35,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 10px 24px"><div style="width:100%;max-width:640px;box-shadow:0 10px 40px rgba(0,0,0,.35);border-radius:14px">${h}</div></div>`;
+  document.addEventListener('click',e=>{ if(e.target.matches&&e.target.matches('[data-egback]')){ e.preventDefault(); S.eg=null; S.orFrom=null; render(); } });
   function egForm(){ const f=S.eg; if(!f) return ''; if(!f._k) f._k='k'+Math.random().toString(36).slice(2); const evs=resEvents(); const ev=(S.events||[]).find(e=>e.id===f.event);
     const booked=ev?evBooked(ev):0, cap=ev&&+ev.capacity||0, over=cap&&booked+(+f.party||0)>cap&&!f.id;
     const inp=(id,v,ph,type)=>`<input id="${id}" ${type?`type="${type}"`:''} value="${esc(v)}" ${ph?`placeholder="${esc(ph)}"`:''} autocomplete="off" style="width:100%;font-size:16px">`;
@@ -5379,7 +5382,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const bar=pillbar(['Upcoming','Past'],'data-res',isPast?1:0);
     const guests=list.reduce((a,e)=>a+evBooked(e),0);
     const art=e=>e.img?`<button type="button" class="thumb" data-img="${esc(e.full||e.img)}" aria-label="View ${esc(e.name)} artwork"><img src="${esc(e.img)}" alt="${esc(e.name)} artwork" loading="lazy"></button>`:`<button type="button" class="thumb" data-evcard="${esc(JSON.stringify({n:e.name||'',d:e.date||'',t:e.time||'',x:e.detail||'',c:e.category||''}))}" aria-label="View ${esc(e.name)} details"><img src="${LOGO}" alt="The Fishermen's Catch logo" loading="lazy"></button>`;
-    const addG=!isPast&&tbCan()?(S.eg?egForm():`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-egnew="">+ Add a guest to an Experience</button></div>`)+(S.tb.msg&&!S.eg?`<div class="card note" role="status" style="color:var(--good)">${esc(S.tb.msg)}</div>`:''):'';
+    const addG=!isPast&&tbCan()?(S.eg?egPopWrap(egForm()):`<div class="bagbtns" style="margin:4px 0 8px"><button type="button" class="btn" data-egnew="">+ Add a guest to an Experience</button></div>`)+(S.tb.msg&&!S.eg?`<div class="card note" role="status" style="color:var(--good)">${esc(S.tb.msg)}</div>`:''):'';
     return `<div><h1>Reservations</h1><div class="sub">${isPast?'Past experiences':'Ticketed &amp; reserved experiences'} · ${guests} guests booked · tap Guest list to see who's coming</div></div>${bar}${isPast?'':eoSetCard()}${addG}`
       + (list.length? list.map(e=>`<section class="daygroup"><div class="dhead">${longDay(e.date)}</div>${evCard(e,art(e))}</section>`).join('') : `<div class="card note">${isPast?'Past reservation events will collect here.':'No events are taking reservations.'}</div>`)
       + otherRes(isPast)
