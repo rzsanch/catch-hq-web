@@ -5606,7 +5606,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const lsGet=(k,d)=>{ try{ return localStorage.getItem(k)||d; }catch(x){ return d; } };
   const lsSet=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(x){} };
   const foldTabs=(list,cur,attr)=>`<div class="sbfold" role="tablist">${list.map(([k,l])=>`<button type="button" role="tab" aria-selected="${cur===k}" class="sbftab${cur===k?' on':''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
-  const ADMT=[['refresh','Refresh data'],['team','Team and passwords'],['data','App data'],['security','Security'],['onboard','Onboarding']]; /* Onboarding for new customers/locations (Rick, Dec 17 2026) */
+  const ADMT=[['refresh','Refresh data'],['team','Team and passwords'],['data','App data'],['security','Security'],['promo','Posts & Promos'],['onboard','Onboarding']]; /* Posts & Promos with Review (Rick, Dec 17 2026) */ /* Onboarding for new customers/locations (Rick, Dec 17 2026) */
   // Admin → Vendors and Price Changes (Rick, Dec 11 2026). Data from owner-only RPCs; Price Changes uses the same comparison as the price-change emails.
   S.adm=S.adm||{inv:null,pc:null,days:90,vend:'',dir:'all',grp:(()=>{ try{ return localStorage.getItem('hq.pcgrp')||'vendor'; }catch(x){ return 'vendor'; } })(),open:null,err:'',loading:false};
   // ===== Vendor Management → Invoice Management (Rick, Dec 15 2026): snap an invoice with the phone camera; the invoice-photo reader
@@ -5995,7 +5995,75 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.dataset.obsec){ if(O.dirty) obSave(true); O.sec=t.dataset.obsec; render(); const c=document.querySelector('.obsecs'); if(c) c.scrollIntoView({block:'nearest'}); return; }
     if(t.dataset.obadd){ const [s,k]=t.dataset.obadd.split('.'); const D=O.draft; D[s]=D[s]||{}; const a=Array.isArray(D[s][k])&&D[s][k].length?D[s][k]:[{}]; a.push({}); D[s][k]=a; obDirty(); render(); return; }
     if(t.dataset.obdel){ const [p,i]=t.dataset.obdel.split('|'); const [s,k]=p.split('.'); const D=O.draft; const a=Array.isArray((D[s]||{})[k])?D[s][k]:[]; a.splice(+i,1); D[s]=D[s]||{}; D[s][k]=a; obDirty(); render(); return; } });
-  function admBody(t){ if(t==='onboard') return obTab(); return {refresh:'<section class="card"><h2>Refresh data</h2><div id="refreshcard"></div></section>',
+  // ---- Posts & Promos (Rick, Dec 17 2026): Admin tab with every scheduled post, story, reel and email as a thumbnail (Scheduled),
+  // plus a Review tab where new items wait for an owner's Approve / Send back. Data: promo_items (owners only), kept in sync from
+  // Metricool and Toast Marketing by Claude's scheduled sync.
+  S.pp=S.pp||{items:null,busy:false,err:'',tab:'sched',kind:'all',range:'14',open:null,note:{},at:0};
+  async function ppLoad(force){ const P=S.pp; if(P.busy||(!force&&P.items&&Date.now()-P.at<120000)) return; P.busy=true;
+    try{ const from=new Date(Date.now()-30*864e5).toISOString(); const r=await window.__sb.from('promo_items').select('*').gte('scheduled_at',from).order('scheduled_at',{ascending:true}).limit(1000);
+      if(r.error) throw r.error; P.items=r.data||[]; P.err=''; P.at=Date.now(); }catch(e){ P.err='Could not load posts: '+(e.message||e); P.items=P.items||[]; }
+    P.busy=false; render(); }
+  const ppVid=u=>/\.(mp4|mov|m4v|webm)(\?|#|$)/i.test(u||'');
+  const ppImg=u=>{ const m=String(u||'').match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/); return m?`https://lh3.googleusercontent.com/d/${m[1]}=w600`:u; };
+  function ppThumb(it,big){ const u=(it.media||[])[0]; const cls=big?'ppbig':'ppth';
+    if(!u) return `<div class="${cls} ppnone">${it.kind==='Email'?'✉':'No media'}</div>`;
+    if(ppVid(u)) return `<video class="${cls}" src="${esc(u)}#t=1" preload="metadata" muted playsinline ${big?'controls':''}></video>`;
+    return `<img class="${cls}" src="${esc(ppImg(u))}" alt="" loading="lazy">`; }
+  const PPST={scheduled:'Scheduled',published:'Posted',error:'Error',review:'Needs review',approved:'Approved',changes:'Changes asked',removed:'Removed'};
+  const ppTime=d=>new Date(d).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'});
+  const ppDay=d=>new Date(d).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'America/Los_Angeles'});
+  const ppDayKey=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+  function ppCard(it){ const cap=it.caption||it.title||(it.kind==='Story'?'Story (no caption)':'');
+    return `<button type="button" class="ppcard st-${it.status}" data-ppopen="${esc(it.id)}">${ppThumb(it)}<div class="ppmeta"><div class="pprow"><b>${ppTime(it.scheduled_at)}</b><span class="ppk k-${esc(it.kind.replace(/\s/g,''))}">${esc(it.kind)}</span></div>
+      <div class="ppcap">${esc(cap)}</div><div class="pprow"><span class="ppch">${esc(it.channel||'')}</span>${it.status!=='scheduled'?`<span class="ppst st-${it.status}">${PPST[it.status]||it.status}</span>`:''}</div></div></button>`; }
+  function ppPop(){ const P=S.pp; const it=(P.items||[]).find(x=>x.id===P.open); if(!it) return '';
+    const rv=['review','approved','changes'].includes(it.status);
+    return `<div class="pppop" role="dialog" aria-modal="true" aria-label="Post details" data-ppclose><div class="pppanel"><button type="button" class="ppx" data-ppclose aria-label="Close">✕</button>
+      <div class="ppgrid2">${ppThumb(it,true)}<div><div class="pprow" style="flex-wrap:wrap"><b>${ppDay(it.scheduled_at)} · ${ppTime(it.scheduled_at)}</b><span class="ppk k-${esc(it.kind.replace(/\s/g,''))}">${esc(it.kind)}</span><span class="ppst st-${it.status}">${PPST[it.status]||it.status}</span></div>
+      <div class="note" style="margin:4px 0">${esc(it.channel||'')}</div>${it.title&&it.kind==='Email'?`<div><b>Subject:</b> ${esc(it.title)}</div>`:''}
+      <div class="ppfull">${esc(it.caption||'(no caption)')}</div>
+      ${(it.media||[]).length>1?`<div class="note">${it.media.length} media files</div>`:''}
+      ${it.review_note?`<div class="note"><b>Note:</b> ${esc(it.review_note)}${it.reviewed_by?` — ${esc(it.reviewed_by)}`:''}</div>`:''}
+      ${rv?`<label class="oblab" for="ppnote">Note for Claude (what to change)</label><textarea id="ppnote" rows="3" data-ppnote="${esc(it.id)}">${esc(P.note[it.id]??'')}</textarea>
+        <div class="pprow" style="gap:8px;margin-top:8px">${it.status!=='approved'?`<button type="button" class="btn" data-ppact="approve" data-ppid="${esc(it.id)}">✓ Approve</button>`:''}${it.status!=='changes'?`<button type="button" class="btn ghost" data-ppact="changes" data-ppid="${esc(it.id)}">Send back with note</button>`:''}${it.status!=='review'?`<button type="button" class="btn ghost" data-ppact="undo" data-ppid="${esc(it.id)}">Undo</button>`:''}</div>`:''}
+      </div></div></div></div>`; }
+  function promoTab(){ const P=S.pp; if(!P.items){ ppLoad(); return '<section class="card"><h2>Posts & Promos</h2><div class="note">Loading…</div></section>'; } if(Date.now()-P.at>120000) ppLoad();
+    const css=`<style>.ppbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}.ppbar select{font:inherit;min-height:36px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.ppday{margin:14px 0 6px;font-size:1rem;color:var(--teal,#0f4c5c);border-bottom:2px solid var(--line);padding-bottom:3px}.ppgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.ppcard{display:flex;flex-direction:column;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:0;overflow:hidden;cursor:pointer}.ppcard:hover{border-color:var(--teal,#0f4c5c)}.ppcard.st-published{opacity:.7}.ppcard.st-error{border-color:#c0392b}.ppcard.st-review{border:2px solid #f0c040}.ppth{width:100%;aspect-ratio:4/5;object-fit:cover;background:#111;display:block}.ppnone{display:flex;align-items:center;justify-content:center;color:var(--muted);background:var(--zebra);font-size:1.6rem}.ppmeta{padding:7px 8px;display:grid;gap:4px}.pprow{display:flex;align-items:center;gap:6px;justify-content:space-between}.ppk{font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:1px 7px;border-radius:999px;background:var(--zebra)}.ppk.k-Story{background:#efe6fb;color:#4b2a7b}.ppk.k-Reel{background:#fde8e6;color:#b3261e}.ppk.k-Feedpost{background:#e3eef9;color:#0f4c5c}.ppk.k-Email{background:#fff1dc;color:#8a4b0b}.ppcap{font-size:.78rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:1.3em}.ppch{font-size:.68rem;color:var(--muted)}.ppst{font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--zebra)}.ppst.st-published{background:#e3f4ea;color:#1e7a44}.ppst.st-error,.ppst.st-removed{background:#fde3e0;color:#c0392b}.ppst.st-review{background:#fff3cd;color:#6b4e00}.ppst.st-approved{background:#e3f4ea;color:#1e7a44}.ppst.st-changes{background:#fde8e6;color:#b3261e}.pppop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}.pppanel{position:relative;background:var(--surface);color:var(--ink);border-radius:12px;max-width:900px;width:100%;max-height:92vh;overflow:auto;padding:16px}.ppx{position:absolute;top:8px;right:8px;font:inherit;width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}.ppgrid2{display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:16px}@media (max-width:640px){.ppgrid2{grid-template-columns:1fr}}.ppbig{width:100%;max-height:70vh;object-fit:contain;background:#111;border-radius:8px;aspect-ratio:auto}.ppbig.ppnone{aspect-ratio:4/5}.ppfull{white-space:pre-wrap;font-size:.9rem;line-height:1.4;margin:8px 0;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px}#ppnote{font:inherit;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.ppcount{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.85rem;color:var(--muted)}</style>`;
+    const all=P.items, rv=all.filter(x=>['review','changes','approved'].includes(x.status)), need=all.filter(x=>x.status==='review').length;
+    const tabs=pillbar(['Scheduled',`Review${need?` (${need})`:''}`],'data-pptab',P.tab==='review'?1:0);
+    const msg=P.err?`<div class="note" role="alert">${esc(P.err)}</div>`:'';
+    const sync=all.reduce((m,x)=>x.synced_at>m?x.synced_at:m,''); const syncTxt=sync?`Last synced ${new Date(sync).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`:'';
+    let list, body;
+    if(P.tab==='review'){
+      list=rv.filter(x=>P.kind==='all'||x.kind===P.kind);
+      body=`<div class="note">New posts, stories, reels and emails Claude makes for you land here first. Tap one to see it full size, then <b>Approve</b> it or <b>Send back</b> with a note. Approved items get scheduled on the next sync.</div>`
+        +(list.length?['review','changes','approved'].map(s=>{ const g=list.filter(x=>x.status===s); return g.length?`<h3 class="ppday">${{review:'Waiting for review',changes:'Sent back for changes',approved:'Approved — will be scheduled'}[s]} (${g.length})</h3><div class="ppgrid">${g.map(ppCard).join('')}</div>`:''; }).join(''):'<div class="note">Nothing waiting for review.</div>');
+    } else {
+      const now=Date.now(), days=+P.range; const lo=days<0?now+days*864e5:now-6*3600e3, hi=days<0?now:now+days*864e5;
+      list=all.filter(x=>!['review','changes','removed'].includes(x.status)).filter(x=>{ const t=new Date(x.scheduled_at).getTime(); return t>=lo&&t<=hi; }).filter(x=>P.kind==='all'||x.kind===P.kind);
+      if(days<0) list=list.slice().reverse();
+      const cnt=k=>list.filter(x=>x.kind===k).length;
+      const byDay={}; list.forEach(x=>{ const k=ppDayKey(x.scheduled_at); (byDay[k]=byDay[k]||[]).push(x); });
+      body=`<div class="ppcount"><span><b>${cnt('Feed post')}</b> feed posts</span><span><b>${cnt('Story')}</b> stories</span><span><b>${cnt('Reel')}</b> reels</span><span><b>${cnt('Email')}</b> emails</span>${all.some(x=>x.status==='error')?`<span style="color:#c0392b"><b>${all.filter(x=>x.status==='error').length}</b> with errors</span>`:''}</div>`
+        +(list.length?Object.keys(byDay).map(k=>`<h3 class="ppday">${ppDay(byDay[k][0].scheduled_at)} <span class="note" style="font-size:.8rem">· ${byDay[k].length}</span></h3><div class="ppgrid">${byDay[k].map(ppCard).join('')}</div>`).join(''):'<div class="note">Nothing scheduled in this range.</div>');
+    }
+    const kinds=[['all','Everything'],['Feed post','Feed posts'],['Story','Stories'],['Reel','Reels'],['Email','Emails']];
+    const bar=`<div class="ppbar"><select data-ppkind aria-label="Show">${kinds.map(([k,l])=>`<option value="${k}" ${P.kind===k?'selected':''}>${l}</option>`).join('')}</select>${P.tab==='review'?'':`<select data-pprange aria-label="When">${[['7','Next 7 days'],['14','Next 14 days'],['30','Next 30 days'],['60','Next 60 days'],['-7','Last 7 days'],['-30','Last 30 days']].map(([k,l])=>`<option value="${k}" ${P.range===k?'selected':''}>${l}</option>`).join('')}</select>`}<button type="button" class="btn ghost" data-ppreload>↻ Refresh</button><span class="note" style="margin:0">${syncTxt}</span></div>`;
+    return css+`<section class="card"><h2>Posts &amp; Promos</h2>${tabs}${bar}${msg}${body}</section>`+ppPop(); }
+  document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.matches) return; if(t.matches('[data-ppkind]')){ S.pp.kind=t.value; render(); } if(t.matches('[data-pprange]')){ S.pp.range=t.value; render(); } });
+  document.addEventListener('input',e=>{ const t=e.target; if(t&&t.matches&&t.matches('[data-ppnote]')) S.pp.note[t.dataset.ppnote]=t.value; });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.pp&&S.pp.open){ S.pp.open=null; render(); } });
+  document.addEventListener('click',async e=>{ const P=S.pp; if(!P) return; const t=e.target.closest&&e.target.closest('[data-pptab],[data-ppopen],[data-ppclose],[data-ppact],[data-ppreload]'); if(!t) return;
+    if(t.dataset.pptab!==undefined){ P.tab=t.dataset.pptab==='1'?'review':'sched'; render(); return; }
+    if(t.dataset.ppopen){ P.open=t.dataset.ppopen; render(); return; }
+    if(t.dataset.ppclose!==undefined){ if(t.classList.contains('pppop')&&e.target!==t) return; P.open=null; render(); return; }
+    if(t.dataset.ppreload!==undefined){ P.at=0; ppLoad(true); return; }
+    if(t.dataset.ppact){ const id=t.dataset.ppid, a=t.dataset.ppact, note=(P.note[id]||'').trim(); if(a==='changes'&&!note){ alertMsg('Add a note so Claude knows what to change.'); return; }
+      t.disabled=true; const r=await window.__sb.rpc('owner_promo_review',{p_id:id,p_action:a,p_note:note||null}); t.disabled=false;
+      if(r.error){ P.err=r.error.message; render(); return; } const it=P.items.find(x=>x.id===id); if(it){ it.status=a==='approve'?'approved':a==='changes'?'changes':'review'; it.review_note=a==='undo'?null:(note||null); }
+      if(a!=='undo') P.open=null; render(); } });
+  function alertMsg(m){ S.pp.err=m; render(); }
+  function admBody(t){ if(t==='onboard') return obTab(); if(t==='promo') return promoTab(); return {refresh:'<section class="card"><h2>Refresh data</h2><div id="refreshcard"></div></section>',
       team:'<section class="card"><h2>Team and passwords</h2><div id="teamcard"></div></section>',
       data:'<section class="card"><h2>App data</h2><div id="datacard"></div></section>',
 
