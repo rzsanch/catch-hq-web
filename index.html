@@ -4344,6 +4344,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(pop&&e.target.closest('#evpop')){ if(e.target.closest('summary')) e.preventDefault(); if(e.target.closest('[data-egnew],[data-egedit]')){ S.evPop=null; evPopPaint(); } return; }
     const sm=e.target.closest&&e.target.closest('details[data-evpop] > summary'); if(sm){ e.preventDefault(); S.evPop=sm.parentElement.dataset.evpop; evPopPaint(); } }, true);
   window.evPopPaint=evPopPaint;
+  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-emptab]'); if(!b) return; const ET=['info','clock'].filter(k=>k==='clock'?gr('clockins'):!S.mimic&&gr('emps')); const k=ET[+b.dataset.emptab]; if(k){ lsSet('hq.emptab',k); render(); } });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.evPop){ S.evPop=null; evPopPaint(); } });
   function evCard(e,artHtml){
     const isRes = Array.isArray(e.guests) || e.booked!=null;
@@ -5530,7 +5531,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Owners/GMs whose login is linked to their Toast employee record also get My Availability (Rick, Dec 16 2026)
   S.linkedEmp=false; (function chkLinked(n){ if(!window.__sb||!S.role){ if(n<60) setTimeout(()=>chkLinked(n+1),1000); return; } if(isEmp()) return;
     window.__sb.rpc('my_toast_guid').then(({data})=>{ if(data){ S.linkedEmp=true; try{ applyTabs(); }catch(e){} } }).catch(()=>{}); })(0);
-  function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=(a.dataset.p==='reservations')||(a.dataset.p==='events'?(h.includes('events')&&h.includes('reservations')&&!camCan()):h.includes(a.dataset.p))||(a.dataset.p==='costs'&&!gr('costs'))||(a.dataset.p==='sched'&&!canSched())||(a.dataset.p==='me'&&!isEmp()&&!S.linkedEmp)||(a.dataset.p==='screens'&&!sigCan())); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
+  function applyTabs(){ const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=(a.dataset.p==='reservations')||(a.dataset.p==='events'?(h.includes('events')&&h.includes('reservations')&&!camCan()):h.includes(a.dataset.p))||(a.dataset.p==='costs'&&!gr('costs'))||(a.dataset.p==='clockins')||(a.dataset.p==='sched'&&!canSched())||(a.dataset.p==='me'&&!isEmp()&&!S.linkedEmp)||(a.dataset.p==='screens'&&!sigCan())); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
   const ACCENTS=[['teal','Harbor teal','#0f4c5c'],['navy','Navy','#1f3a68'],['ocean','Ocean blue','#0b6e99'],['burgundy','Burgundy','#7a1f35'],['forest','Forest green','#2f5d3a'],['slate','Slate','#3d4752'],['purple','Deep purple','#4b2a7b'],['pink','Pink','#d63f86'],['yellow','Yellow','#e3b400']];
   const getLook=()=>{ if(S.look) return S.look; try{ return JSON.parse(localStorage.getItem('hq.look')||'{}'); }catch(e){ return {}; } };
   function applyLook(){ const L=getLook(), r=document.documentElement; if(L.theme==='light'||L.theme==='dark') r.setAttribute('data-theme',L.theme); else if(S.lookTouched) r.removeAttribute('data-theme'); r.setAttribute('data-accent',L.accent||'teal'); }
@@ -5674,14 +5675,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['promos','Specials','Sidebar',true,'Weekly specials and promos'],
     ['events','Events: Entertainment','Sidebar',false,'Events → Entertainment: the events calendar, bands and guest lists (what they can change is under Events actions)'],
     ['reservations','Events: Experiences & Bookings','Sidebar',false,'Events → Experiences (ticketed events, guest lists, wine club RSVPs) and Book Reservation (table bookings)'],
-    ['clockins','Clock-ins','Sidebar',false,'Early clock-ins and punches'],
+    ['clockins','Clock-ins','Settings',false,'Early clock-ins and punches (Settings → Employees → Clock-Ins)'],
     ['inventory','Inventory','Sidebar',false,'See bar and food inventory (what they can change is set under Inventory actions)'],
     ['team','My Schedule','Sidebar',false,'The posted team schedule'],
     ['sched','Build Schedule','Sidebar',false,'See the Build Schedule tab (what they can do there is set under Scheduling actions)'],
     ['costs','Owners','Settings',true,'Food and bar cost, invoices, owner reports'],
     ['club',"Captain's Club",'Sidebar',false,"Look up Captain's Club guests and rewards"],
     ['screens','Screens','Sidebar',false,'TV screens, playlists and slides (changing them is under Screens actions)'],
-    ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers'],
+    ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers (Settings → Employees → Employee Info)'],
     ['vendors','Vendor Management','Settings',true,'Vendor list, profiles and invoices'],
     ['act_inv_photo','Invoice photos','Vendor actions',true,'Take photos of vendor invoices so they get entered (Vendor Management → Invoice Management)'],
     ['prices','Price Changes','Settings',false,'Vendor price changes'],
@@ -6048,12 +6049,16 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment, Notifications and the admin tabs (Refresh data, Team and passwords, App data, Security) owners only (Dec 12 2026).
     const mgr=!S.limited&&(S.isOwner||S.role==='gm');
     const g2=el=>!S.mimic&&gr(el);
-    const ST=[['app','App Settings']].concat(g2('emps')?[['emps','Employees (Toast)']]:[]).concat(mgr||g2('vendors')||can('act_inv_photo')?[['vendors','Vendor Management']]:[]).concat(mgr||g2('prices')?[['prices','Price Changes']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('social')?[['music','Social Media Settings']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
+    const ST=[['app','App Settings']].concat(g2('emps')||gr('clockins')?[['emps','Employees']]:[]).concat(mgr||g2('vendors')||can('act_inv_photo')?[['vendors','Vendor Management']]:[]).concat(mgr||g2('prices')?[['prices','Price Changes']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('social')?[['music','Social Media Settings']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
     let st=lsGet('hq.settab','app'); if(!ST.some(x=>x[0]===st)) st='app';
     const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
     if(ST.length>1){ const tabs=foldTabs(ST,st,'data-settab');
       const body=st==='music'?socialTab():st==='ent'?`<section class="card"><h2>Entertainment</h2><div class="note">Owners only.</div><div id="bandscard"></div></section>`
-        :st==='emps'?(()=>{ sbSub(); S.sbA=S.sbA||{tab:'log'}; return `<section class="card"><h2>Employees (Toast)</h2>${S.sbA.msg?`<div class="note" role="status">${esc(S.sbA.msg)}</div>`:''}${sbEmpToast()}</section>`; })()
+        :st==='emps'?(()=>{ /* Employees: Employee Info + Clock-Ins sub-tabs; Clock-ins moved here from the sidebar (Rick, Dec 17 2026) */
+          const ET=[].concat(g2('emps')?[['info','Employee Info']]:[]).concat(gr('clockins')?[['clock','Clock-Ins']]:[]); let et=lsGet('hq.emptab',ET[0][0]); if(!ET.some(x=>x[0]===et)) et=ET[0][0];
+          const sub=ET.length>1?pillbar(ET.map(x=>x[1]),'data-emptab',ET.findIndex(x=>x[0]===et)):'';
+          if(et==='clock') return sub+`<div class="empclock">${clockins().replace(/<h1>[^<]*<\/h1>/,'<h2>Clock-Ins</h2>')}</div>`;
+          sbSub(); S.sbA=S.sbA||{tab:'log'}; return sub+`<section class="card"><h2>Employee Info</h2>${S.sbA.msg?`<div class="note" role="status">${esc(S.sbA.msg)}</div>`:''}${sbEmpToast()}</section>`; })()
         :st==='vendors'?vendorMgmt()
         :st==='prices'?`<section class="card"><h2>Price Changes</h2>${admPrices()}</section>`
         :st==='notify'?`<section class="card"><h2>Email Notifications</h2>${ntfTab()}</section>`
@@ -7520,7 +7525,7 @@ Dave and Rick</div></details></div>
   document.addEventListener('focusin',e=>{ if(e.target.matches&&e.target.matches('.tcell')){ window.__tcBusy=true; clearTimeout(window.__tcT); } });
   document.addEventListener('focusout',e=>{ if(e.target.matches&&e.target.matches('.tcell')&&!(e.relatedTarget&&e.relatedTarget.matches&&e.relatedTarget.matches('.tcell'))){ clearTimeout(window.__tcT); window.__tcT=setTimeout(()=>{ window.__tcBusy=false; if(S.panel==='inventory') render(); },400); } });
   const hdr=document.querySelector('header'); const setHH=()=>document.documentElement.style.setProperty('--hh', hdr.offsetHeight+'px'); setHH(); try{ new ResizeObserver(setHH).observe(hdr); }catch(e){ window.addEventListener('resize',setHH); }
-  function route(){ if(/^#staff\/[0-9a-f-]{36}$/i.test(location.hash)){ staffVerify(location.hash.slice(7)); return; } let h=location.hash.slice(1); if(h.startsWith('msgs/')){ S.msgChan=decodeURIComponent(h.slice(5)); h='msgs'; } else if(h==='msgs') S.msgChan=null; const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if(pnl==='reservations'){ lsSet('hq.evtab','res'); pnl='events'; h='events'; try{ history.replaceState(null,'','#events'); }catch(x){} } if((pnl==='admin'&&!S.isOwner)||(pnl==='costs'&&!gr('costs'))) pnl='glance'; if(pnl==='costs'){ lsSet('hq.settab','owners'); pnl='settings'; try{ history.replaceState(null,'','#settings'); }catch(x){} } if(pnl==='admin'){ let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(x=>x[0]===t)) t='refresh'; lsSet('hq.settab',t); pnl='settings'; try{ history.replaceState(null,'','#settings'); }catch(x){} } if(pnl==='sched'&&!canSched()) pnl='glance'; if(pnl==='me'&&!isEmp()&&!S.linkedEmp) pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&(pnl==='events'?(hid.includes('events')&&hid.includes('reservations')&&!camCan()):hid.includes(pnl))) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
+  function route(){ if(/^#staff\/[0-9a-f-]{36}$/i.test(location.hash)){ staffVerify(location.hash.slice(7)); return; } let h=location.hash.slice(1); if(h.startsWith('msgs/')){ S.msgChan=decodeURIComponent(h.slice(5)); h='msgs'; } else if(h==='msgs') S.msgChan=null; const hid=getHidden(); let pnl = PANELS.includes(h)?h:'glance'; if(pnl==='reservations'){ lsSet('hq.evtab','res'); pnl='events'; h='events'; try{ history.replaceState(null,'','#events'); }catch(x){} } if((pnl==='admin'&&!S.isOwner)||(pnl==='costs'&&!gr('costs'))) pnl='glance'; if(pnl==='costs'){ lsSet('hq.settab','owners'); pnl='settings'; try{ history.replaceState(null,'','#settings'); }catch(x){} } if(pnl==='clockins'){ lsSet('hq.settab','emps'); lsSet('hq.emptab','clock'); pnl='settings'; try{ history.replaceState(null,'','#settings'); }catch(x){} } if(pnl==='admin'){ let t=lsGet('hq.admtab','refresh'); if(!ADMT.some(x=>x[0]===t)) t='refresh'; lsSet('hq.settab',t); pnl='settings'; try{ history.replaceState(null,'','#settings'); }catch(x){} } if(pnl==='sched'&&!canSched()) pnl='glance'; if(pnl==='me'&&!isEmp()&&!S.linkedEmp) pnl='glance'; if(pnl!=='settings'&&pnl!=='admin'&&(pnl==='events'?(hid.includes('events')&&hid.includes('reservations')&&!camCan()):hid.includes(pnl))) pnl=(S.limited?limitedTabs():Object.keys(TABNAMES)).find(k=>!hid.includes(k))||'settings'; S.panel=pnl; if(pnl!==h&&h&&PANELS.includes(h)){ S.reqHash=h; try{ history.replaceState(null,'','#'+pnl); }catch(x){} } render(); }
   applyTabs();
   window.addEventListener('hashchange', route);
   (()=>{ const mainEl=document.getElementById('main'); let z=1, z0=1; try{ z=+localStorage.getItem('hq.zoom')||1; }catch(e){}
