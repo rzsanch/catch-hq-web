@@ -3627,7 +3627,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     <a href="#msgs" data-p="msgs"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.1A8 8 0 1 1 21 12z"/></svg>Messages<span class="navbadge" id="msgbadge" hidden></span></a>
     <a href="#book" data-p="book"><svg viewBox="0 0 24 24"><path d="M4 4h9a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H4z"/><path d="M20 4h-3M20 4v13"/></svg>Handbook</a>
     <a href="#glance" data-p="glance"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Glance</a>
-    <a href="#audit" data-p="audit"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 12.5l2.2 2.2 4.8-4.8"/></svg>Audit</a>
+    <a href="#audit" data-p="audit"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 12.5l2.2 2.2 4.8-4.8"/></svg>Daily Audit</a>
     <a href="#drawers" data-p="drawers"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Drawers</a>
     <a href="#tipouts" data-p="tipouts"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2 2.7 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.3-5-3.2"/></svg>Tips</a>
     <a href="#discounts" data-p="discounts"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>Discounts</a>
@@ -5512,7 +5512,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(f.dataset.sigpairform){ e.preventDefault(); const code=f.querySelector('[name=code]').value.trim(); G.busy=true; render(); sigDo(async()=>{ const r=await sb.rpc('signage_pair_claim',{p_code:code,p_screen:f.dataset.sigpairform}); G.busy=false; if(!r.error) G.pair=null; return r; },'Connected! The TV starts playing in a few seconds.'); }
     if(f.dataset.sigruleform){ e.preventDefault(); const s=sigReadSched(f); G.addRule=null; sigDo(()=>sb.from('signage_rules').insert({screen_id:f.dataset.sigruleform,playlist_id:f.querySelector('[name=pl]').value,...s,priority:G.rules.length}),'Schedule change added.'); }
     if(f.dataset.sigitemform){ e.preventDefault(); const s=sigReadSched(f); G.edit=null; sigDo(async()=>{ const r=await sb.from('signage_items').update(s).eq('id',f.dataset.sigitemform); await sigTouch(G.pl); return r; },'Schedule saved.'); } });
-  const TABNAMES={msgs:'Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club",screens:'Screens'};
+  const TABNAMES={audit:'Daily Audit',msgs:'Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club",screens:'Screens'};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
   // Roles & access (Rick, Dec 12 2026): extra parts of the app granted to a role in Settings → Security.
   const isEmp=()=>S.role==='employee'||(S.extra||[]).includes('employee');
