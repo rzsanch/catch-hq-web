@@ -4354,7 +4354,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       const L=[['drawers','Drawers'],['tipouts','Tips'],['discounts','Discounts']].filter(x=>!hd.includes(x[0])); if(L.length<2) return;
       const d=document.createElement('div'); d.className='sbfold audbar'; d.setAttribute('role','tablist'); d.style.marginBottom='10px';
       d.innerHTML=L.map(([k,l])=>`<a href="#${k}" role="tab" aria-selected="${S.panel===k}" class="sbftab${S.panel===k?' on':''}" style="text-decoration:none">${l}</a>`).join(''); m.prepend(d); };
-    new MutationObserver(put).observe(m,{childList:true}); put(); })();
+    new MutationObserver(()=>{ try{ put(); }catch(_){} }).observe(m,{childList:true}); setTimeout(()=>{ try{ put(); }catch(_){} },0); })();
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-emptab]'); if(!b) return; const ET=['info','clock','hb'].filter(k=>k==='clock'?gr('clockins'):k==='hb'?!S.limited&&(S.isOwner||S.role==='gm'):!S.mimic&&gr('emps')); const k=ET[+b.dataset.emptab]; if(k){ lsSet('hq.emptab',k); render(); } });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.evPop){ S.evPop=null; evPopPaint(); } });
   function evCard(e,artHtml){
@@ -6856,7 +6856,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       const L=[['dash','Overview'],['team','My Schedule']].concat(dashMe()?[['me','My Availability']]:[]).concat([['book','Handbook']]);
       const d=document.createElement('div'); d.className='sbfold dashbar'; d.setAttribute('role','tablist'); d.style.marginBottom='10px';
       d.innerHTML=L.map(([k,l])=>`<a href="#${k}" role="tab" aria-selected="${S.panel===k}" class="sbftab${S.panel===k?' on':''}" style="text-decoration:none">${l}</a>`).join(''); m.prepend(d); };
-    new MutationObserver(put).observe(m,{childList:true}); put(); })();
+    new MutationObserver(()=>{ try{ put(); }catch(_){} }).observe(m,{childList:true}); setTimeout(()=>{ try{ put(); }catch(_){} },0); })();
   function meView(){ const M=S.me=S.me||{}; if(!M.loaded&&!M.loading) meLoad();
     const head=S.mimic?`<div><h1>My Availability · ${esc(S.mimic.name)}</h1><div class="sub">What ${esc(S.mimic.name)} sees: their weekly availability and time-off requests (read-only).</div></div>`:`<div><h1>My Availability</h1><div class="sub">Your weekly availability and time-off requests. Managers see these when they build the schedule.</div></div>`;
     if(!M.loaded) return head+'<div class="empty">Loading…</div>';
