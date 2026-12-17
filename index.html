@@ -5217,12 +5217,19 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   S.mg=null; S.eg=null;
   const evBooked=e=>{ const g=e.guests||[]; const m=g.filter(x=>x.manual).reduce((a,x)=>a+(+x.party||0),0); return e.booked!=null?(+e.booked||0)+m:g.reduce((a,x)=>a+(+x.party||0),0); };
   function evMergeManual(){ (S.events||[]).forEach(e=>{ if(!Object.prototype.hasOwnProperty.call(e,'_base')) e._base=e.guests; const m=(S.mg||[]).filter(g=>g.event_id===e.id&&g.status==='active');
-    if(m.length) e.guests=(Array.isArray(e._base)?e._base:[]).concat(m.map(g=>({k:'m-'+g.id,mid:g.id,first:g.first,last:g.last,party:g.party,notes:[g.occasion?('🎉 '+g.occasion):'',g.notes||''].filter(Boolean).join(' · '),table:g.table_name||'',source:(g.booking_no?g.booking_no+' · ':'')+(g.source==='online'?'🌐 Booked online':'Added by '+(g.created_by_name||'staff')),bno:g.booking_no||'',manual:true})));
+    if(m.length) e.guests=(Array.isArray(e._base)?e._base:[]).concat(m.map(g=>({k:'m-'+g.id,mid:g.id,first:g.first,last:g.last,party:g.party,notes:[g.arrival_time?('🕒 Arrives '+egT12(g.arrival_time)):'',g.occasion?('🎉 '+g.occasion):'',g.notes||''].filter(Boolean).join(' · '),arrive:g.arrival_time||'',table:g.table_name||'',source:(g.booking_no?g.booking_no+' · ':'')+(g.source==='online'?'🌐 Booked online':'Added by '+(g.created_by_name||'staff')),bno:g.booking_no||'',manual:true})));
     else e.guests=e._base; }); }
   async function mgLoad(){ if(!window.__sb) return; eoLoad().then(()=>render()); const r=await window.__sb.from('event_manual_guests').select('*').eq('status','active'); if(!r.error){ S.mg=r.data||[]; evMergeManual(); } }
   const resEvents=()=>(S.events||[]).filter(e=>isRes(e)&&e.date>=isoOf(new Date())).sort((a,b)=>(a.date+(a.sort||'')).localeCompare(b.date+(b.sort||'')));
-  function egNew(evId){ S.eg={id:null,event:evId||'',first:'',last:'',party:2,phone:'',email:'',occasion:'',table:'',notes:'',msg:'',err:false,busy:false}; }
-  function egRead(){ const f=S.eg; if(!f) return; [['event','egev'],['first','egfirst'],['last','eglast'],['party','egparty'],['phone','egphone'],['email','egemail'],['occasion','egocc'],['table','egtable'],['notes','egnotes']].forEach(([k,id])=>{ const el=document.getElementById(id); if(el) f[k]=k==='party'?+el.value:el.value; }); }
+  // Arrival time per guest (Rick, Dec 16 2026): 15-minute choices around the event's hours, else 30-minute choices all day
+  const egT12=t=>{ const [h,m]=String(t).split(':').map(Number); return `${(h%12)||12}:${String(m||0).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
+  function egTimes(ev){ const m=String(ev&&ev.time||'').match(/(\d{1,2})(?::(\d\d))?\s*(AM|PM)?\s*[–-]\s*(\d{1,2})(?::(\d\d))?\s*(AM|PM)/i); const out=[];
+    const hh=(h,ap)=>{ h=+h%12; return /pm/i.test(ap)?h+12:h; };
+    if(m){ const eap=m[6], sap=m[3]||eap; let a=hh(m[1],sap)*60+(+m[2]||0), b=hh(m[4],eap)*60+(+m[5]||0); if(b<=a) b+=12*60; a=Math.max(0,a-60); b=Math.min(23*60+45,b-30); for(let x=a;x<=b;x+=15) out.push(x); }
+    else for(let x=11*60;x<=22*60;x+=30) out.push(x);
+    return out.map(x=>`${String(Math.floor(x/60)).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`); }
+  function egNew(evId){ S.eg={id:null,event:evId||'',first:'',last:'',party:2,time:'',phone:'',email:'',occasion:'',table:'',notes:'',msg:'',err:false,busy:false}; }
+  function egRead(){ const f=S.eg; if(!f) return; [['event','egev'],['first','egfirst'],['last','eglast'],['party','egparty'],['time','egtime'],['phone','egphone'],['email','egemail'],['occasion','egocc'],['table','egtable'],['notes','egnotes']].forEach(([k,id])=>{ const el=document.getElementById(id); if(el) f[k]=k==='party'?+el.value:el.value; }); }
   function egForm(){ const f=S.eg; if(!f) return ''; if(!f._k) f._k='k'+Math.random().toString(36).slice(2); const evs=resEvents(); const ev=(S.events||[]).find(e=>e.id===f.event);
     const booked=ev?evBooked(ev):0, cap=ev&&+ev.capacity||0, over=cap&&booked+(+f.party||0)>cap&&!f.id;
     const inp=(id,v,ph,type)=>`<input id="${id}" ${type?`type="${type}"`:''} value="${esc(v)}" ${ph?`placeholder="${esc(ph)}"`:''} autocomplete="off" style="width:100%;font-size:16px">`;
@@ -5232,6 +5239,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <label><span class="note"><b>First name</b> *</span>${inp('egfirst',f.first)}</label>
         <label><span class="note"><b>Last name</b></span>${inp('eglast',f.last)}</label>
         <label><span class="note"><b>Party</b> *</span><select id="egparty" style="width:100%;font-size:16px">${Array.from({length:20},(_,i)=>`<option value="${i+1}"${+f.party===i+1?' selected':''}>${i+1} ${i?'guests':'guest'}</option>`).join('')}</select></label>
+        <label><span class="note"><b>Arrival time</b></span><select id="egtime" style="width:100%;font-size:16px"><option value="">Not set${ev&&ev.time?' ('+esc(ev.time)+')':''}</option>${(()=>{ const L=egTimes(ev), cur=String(f.time||'').slice(0,5); if(cur&&!L.includes(cur)) L.push(cur); return L.sort().map(t=>`<option value="${t}"${cur===t?' selected':''}>${egT12(t)}</option>`).join(''); })()}</select></label>
         <label><span class="note"><b>Phone</b> *</span>${inp('egphone',f.phone,'(805) 555-1234','tel')}</label>
         <label><span class="note"><b>Email</b> (optional)</span>${inp('egemail',f.email,'','email')}</label>
         <label><span class="note"><b>Special occasion</b> (optional)</span><select id="egocc" style="width:100%;font-size:16px"><option value="">None</option>${TB_OCC.map(o=>`<option${f.occasion===o?' selected':''}>${esc(o)}</option>`).join('')}</select></label>
@@ -5250,14 +5258,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-egnew],[data-egsave],[data-egclose],[data-egedit],[data-egrm]'); if(!t) return; e.preventDefault(); e.stopPropagation(); const d=t.dataset, sb=window.__sb;
     if('egnew' in d){ egNew(d.egnew); render(); setTimeout(()=>{ const n=document.getElementById(d.egnew?'egfirst':'egev'); n&&(n.scrollIntoView({block:'center'}),n.focus()); },30); return; }
     if('egclose' in d){ S.eg=null; render(); return; }
-    if('egedit' in d){ const g=(S.mg||[]).find(x=>x.id===d.egedit); if(!g) return; const ct=((S.gcontacts||{})[g.event_id]||{})['m-'+g.id]||{}; S.eg={id:g.id,event:g.event_id,first:g.first,last:g.last,party:g.party,phone:ct.phone||'',email:ct.email||'',occasion:g.occasion||'',table:g.table_name||'',notes:g.notes||'',msg:S.isOwner?'':'Re-enter the phone number to save changes.',err:false,busy:false}; render(); setTimeout(()=>document.querySelector('.egform')?.scrollIntoView({block:'start'}),30); return; }
+    if('egedit' in d){ const g=(S.mg||[]).find(x=>x.id===d.egedit); if(!g) return; const ct=((S.gcontacts||{})[g.event_id]||{})['m-'+g.id]||{}; S.eg={id:g.id,event:g.event_id,first:g.first,last:g.last,party:g.party,time:String(g.arrival_time||'').slice(0,5),phone:ct.phone||'',email:ct.email||'',occasion:g.occasion||'',table:g.table_name||'',notes:g.notes||'',msg:S.isOwner?'':'Re-enter the phone number to save changes.',err:false,busy:false}; render(); setTimeout(()=>document.querySelector('.egform')?.scrollIntoView({block:'start'}),30); return; }
     if('egrm' in d){ if(!confirm('Remove this guest from the event?')) return; const r=await sb.rpc('eg_remove',{p_id:d.egrm}); if(!r.error) await mgLoad(); render(); return; }
     if('egsave' in d){ egRead(); const f=S.eg; f.err=true;
       if(!f.event){ f.msg='Pick the Experience.'; render(); return; }
       if(!String(f.first).trim()){ f.msg='Name is required.'; render(); return; }
       if(String(f.phone).replace(/\D/g,'').length<10){ f.msg='A 10-digit phone number is required.'; render(); return; }
       if(f.email&&!/^\S+@\S+\.\S+$/.test(f.email)){ f.msg='That email doesn\'t look right (or leave it blank).'; render(); return; }
-      f.busy=true; render(); const r=await sb.rpc('eg_save',{p_id:f.id,p:{event:f.event,first:f.first,last:f.last,party:+f.party,phone:f.phone,email:f.email,occasion:f.occasion,table:f.table,notes:f.notes}}); f.busy=false;
+      f.busy=true; render(); const r=await sb.rpc('eg_save',{p_id:f.id,p:{event:f.event,first:f.first,last:f.last,party:+f.party,time:String(f.time||'').slice(0,5),phone:f.phone,email:f.email,occasion:f.occasion,table:f.table,notes:f.notes}}); f.busy=false;
       if(r.error){ f.msg=r.error.message||"Couldn't save. Try again."; render(); return; }
       const ev=(S.events||[]).find(x=>x.id===f.event); S.eg=null; S.tb.msg=`${f.id?'Updated':'Added'} ${f.first} ${f.last} (party of ${f.party}) to ${ev?ev.name:'the event'}.`; S.tb.err=false; await mgLoad(); render(); return; } });
 
