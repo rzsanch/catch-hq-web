@@ -5606,7 +5606,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const lsGet=(k,d)=>{ try{ return localStorage.getItem(k)||d; }catch(x){ return d; } };
   const lsSet=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(x){} };
   const foldTabs=(list,cur,attr)=>`<div class="sbfold" role="tablist">${list.map(([k,l])=>`<button type="button" role="tab" aria-selected="${cur===k}" class="sbftab${cur===k?' on':''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
-  const ADMT=[['refresh','Refresh data'],['team','Team and passwords'],['data','App data'],['security','Security']];
+  const ADMT=[['refresh','Refresh data'],['team','Team and passwords'],['data','App data'],['security','Security'],['onboard','Onboarding']]; /* Onboarding for new customers/locations (Rick, Dec 17 2026) */
   // Admin → Vendors and Price Changes (Rick, Dec 11 2026). Data from owner-only RPCs; Price Changes uses the same comparison as the price-change emails.
   S.adm=S.adm||{inv:null,pc:null,days:90,vend:'',dir:'all',grp:(()=>{ try{ return localStorage.getItem('hq.pcgrp')||'vendor'; }catch(x){ return 'vendor'; } })(),open:null,err:'',loading:false};
   // ===== Vendor Management → Invoice Management (Rick, Dec 15 2026): snap an invoice with the phone camera; the invoice-photo reader
@@ -5838,7 +5838,164 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     S.sec.msg=key?`Saved ${n}.`:`Created ${n}. Now pick what it can see.`; S.sec.open=data; S.sec.newOpen=false; S.sec.roles=null; secLoad(); });
   document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-secdel]'); if(!b||b.disabled) return; if(!confirm('Delete this role? This can\'t be undone.')) return;
     const { error } = await window.__sb.rpc('owner_delete_role',{p_role:b.dataset.secdel}); S.sec.msg=error?(/move everyone/.test(error.message)?'Move everyone off this role first (Team and passwords).':"Couldn't delete the role."):'Role deleted.'; if(!error){ S.sec.open=null; S.sec.roles=null; secLoad(); } else render(); });
-  function admBody(t){ return {refresh:'<section class="card"><h2>Refresh data</h2><div id="refreshcard"></div></section>',
+  // ---- Onboarding (Rick, Dec 17 2026): Admin tab where a new customer / location fills in everything needed to stand up its own Catch HQ.
+  // Owners only (table onboarding_locations, RLS is_owner). No passwords, API keys or card/bank numbers are ever collected here.
+  const OB_DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const OB=[
+    {k:'biz',t:'Business & owners',f:[
+      {k:'legal',l:'Legal business name',req:1,ph:'e.g. Fishermen\'s Catch LLC'},
+      {k:'dba',l:'Restaurant name (what guests see)',req:1},
+      {k:'concept',l:'Concept / cuisine',ph:'e.g. Waterfront seafood, full bar'},
+      {k:'opened',l:'Year opened',t:'number'},
+      {k:'street',l:'Street address',req:1},{k:'city',l:'City',req:1},{k:'state',l:'State',req:1},{k:'zip',l:'ZIP',req:1},
+      {k:'tz',l:'Time zone',t:'select',req:1,o:['America/Los_Angeles','America/Denver','America/Phoenix','America/Chicago','America/New_York','Pacific/Honolulu','America/Anchorage']},
+      {k:'phone',l:'Main phone',t:'tel',req:1},{k:'email',l:'Main email',t:'email',req:1},{k:'web',l:'Website',t:'url'},
+      {k:'size',l:'Number of employees',t:'select',o:['1–10','11–25','26–50','51–100','100+']},
+      {k:'owners',l:'Owners',t:'rows',req:1,c:[['name','Name'],['email','Email','email'],['mobile','Mobile','tel'],['title','Title']]},
+      {k:'contact',l:'Main contact for setup (if not an owner)',t:'rows',c:[['name','Name'],['email','Email','email'],['mobile','Mobile','tel']]},
+      {k:'billing',l:'Billing contact',t:'rows',c:[['name','Name'],['email','Email','email'],['mobile','Mobile','tel']]}]},
+    {k:'hours',t:'Hours & specials',f:[
+      {k:'open',l:'Open hours',t:'week',req:1},
+      {k:'holiday',l:'Holiday closures and special hours',t:'area',ph:'e.g. Thanksgiving Eve close 3 PM; closed Thanksgiving Day'},
+      {k:'hh',l:'Happy hour (days and times)',ph:'e.g. Daily 3–6 PM'},
+      {k:'specials',l:'Weekly specials',t:'rows',c:[['day','Day'],['name','Name'],['deal','Deal'],['hours','Hours']]},
+      {k:'discounts',l:'Standing discounts',t:'area',ph:'e.g. 10% military & veterans; employee shift meal 30%'}]},
+    {k:'team',t:'Team & roles',f:[
+      {k:'managers',l:'Managers / GMs / leads',t:'rows',req:1,c:[['name','Name'],['role','Role'],['email','Email','email'],['mobile','Mobile','tel']]},
+      {k:'jobs',l:'Job titles used (FOH and BOH)',t:'area',ph:'e.g. Server, Bartender, Cashier, Runner, Busser, Line Cook, Prep, Dishwasher'},
+      {k:'staffsrc',l:'Where is the staff list kept today?',t:'select',o:['Toast','7shifts','HotSchedules','Homebase','Spreadsheet','Other']},
+      {k:'labor',l:'Labor % target',t:'number',ph:'e.g. 24'},
+      {k:'payper',l:'Pay period',t:'select',o:['Weekly','Every 2 weeks','Twice a month','Monthly']},
+      {k:'wkstart',l:'Work week starts on',t:'select',o:OB_DAYS},
+      {k:'payroll',l:'Payroll provider',ph:'e.g. Toast Payroll, ADP, Gusto'},
+      {k:'wages',l:'Who may see wages and pay?',t:'select',o:['Owners only','Owners and GM','Owners, GM and assistant GM']}]},
+    {k:'pos',t:'POS & sales',f:[
+      {k:'pos',l:'POS system',t:'select',req:1,o:['Toast','Square','Clover','Lightspeed','SpotOn','Other']},
+      {k:'posloc',l:'POS location / restaurant name as shown in the POS',req:1},
+      {k:'posid',l:'Toast restaurant ID or location GUID (if known)',ph:'Shown in Toast Web → Account; not a password'},
+      {k:'api',l:'Toast API / partner access',t:'select',o:['Not started','Requested','Approved','Not available']},
+      {k:'rep',l:'POS rep (name, email, phone)'},
+      {k:'olo',l:'Online ordering',t:'select',o:['Yes – POS online ordering','Yes – other service','No']},
+      {k:'delivery',l:'Delivery services',t:'multi',o:['DoorDash','Uber Eats','Grubhub','Postmates','Own delivery','None']},
+      {k:'cats',l:'Sales categories (food vs bar)',t:'area',ph:'List each POS sales category and whether it counts as Food, Bar or Other'},
+      {k:'rc',l:'Revenue centers / dining areas in the POS',t:'area'},
+      {k:'gift',l:'Gift cards',t:'select',o:['POS gift cards','Other gift card provider','No gift cards']},
+      {k:'loyal',l:'Loyalty / club program (name and signup link)'},
+      {k:'history',l:'Import sales history starting from',t:'date'}]},
+    {k:'cash',t:'Cash drawers & tips',f:[
+      {k:'drawers',l:'Cash drawers',t:'rows',req:1,c:[['name','Drawer name'],['bank','Starting bank $','number'],['who','Who closes it']]},
+      {k:'barcash',l:'Bar drawer: bartender starts with',t:'select',o:['House bank','Own cash ($0 bank)','No bar drawer']},
+      {k:'tipmodel',l:'How tips are shared',t:'select',req:1,o:['Tip-out by percent of sales','Tip pool','Both','No tip sharing']},
+      {k:'tipk',l:'Kitchen tip-out (% of food sales)',t:'number'},
+      {k:'tipr',l:'Runner tip-out (%)',t:'number'},{k:'tipb',l:'Busser tip-out (%)',t:'number'},
+      {k:'tipbar',l:'Bar tip-out (% of bar sales)',t:'number'},
+      {k:'pool',l:'Kitchen tip pool rules',t:'area',ph:'e.g. split by hours × seniority tier; paid weekly'},
+      {k:'audit',l:'Who counts drawers and tip bags each morning?'},
+      {k:'auditby',l:'Counts should be finished by',t:'time'}]},
+    {k:'sched',t:'Scheduling',f:[
+      {k:'app',l:'Scheduling app',t:'select',o:['7shifts','Toast Scheduling','HotSchedules','Homebase','When I Work','Paper / spreadsheet','None']},
+      {k:'appid',l:'Scheduling app location ID (if known)'},
+      {k:'clockin',l:'Early clock-in allowed (minutes)',t:'number',ph:'e.g. 5'},
+      {k:'notify',l:'How staff hear about schedule changes',t:'multi',o:['Email','Text','App notification','Posted schedule']},
+      {k:'post',l:'Print a weekly schedule to post?',t:'select',o:['Yes','No']}]},
+    {k:'inv',t:'Vendors, inventory & costs',f:[
+      {k:'food',l:'Food vendors',t:'rows',c:[['name','Vendor'],['rep','Rep'],['email','Email','email'],['phone','Phone','tel'],['how','Invoices by (portal / email / paper)']]},
+      {k:'bar',l:'Bar / beverage vendors',t:'rows',c:[['name','Vendor'],['rep','Rep'],['email','Email','email'],['phone','Phone','tel'],['how','Invoices by (portal / email / paper)']]},
+      {k:'ap',l:'Invoice inbox (e.g. ap@yourdomain.com)',t:'email'},
+      {k:'count',l:'Inventory counts',t:'select',o:['Weekly','Every 2 weeks','Monthly','Not counted yet']},
+      {k:'areas',l:'Storage / count areas',t:'area',ph:'e.g. Walk-in, Freezer, Dry storage, Bar well, Back bar, Beer cooler'},
+      {k:'foodpct',l:'Food cost % target',t:'number'},{k:'pourpct',l:'Pour cost % target',t:'number'},
+      {k:'sheets',l:'Spreadsheets we should move into the app',t:'area',ph:'File names and what each tracks'}]},
+    {k:'menu',t:'Menus & pricing',f:[
+      {k:'menus',l:'Menus',t:'rows',c:[['name','Menu (e.g. Lunch, Dinner, Happy Hour, Kids)'],['link','Link or file name']]},
+      {k:'printer',l:'Printer and paper for in-house menus'},
+      {k:'pricing',l:'Who approves price changes?'}]},
+    {k:'tv',t:'TV screens',f:[
+      {k:'tvs',l:'Screens',t:'rows',c:[['name','Name (e.g. TV 1 Menu)'],['where','Where it hangs'],['use','Use (menu / promo / sports)'],['dev','Device (Fire Stick, smart TV…)'],['orient','Landscape or portrait']]},
+      {k:'signage',l:'Current signage service',t:'select',o:['None','OptiSigns','Yodeck','ScreenCloud','Other']},
+      {k:'tvhours',l:'Screens should be on',ph:'e.g. 10:30 AM – 9:30 PM'}]},
+    {k:'brand',t:'Brand & marketing',f:[
+      {k:'logo',l:'Logo files (link)',t:'url',req:1},
+      {k:'colors',l:'Brand colors',ph:'e.g. Navy #0E2142, Gold #F4C462'},
+      {k:'fonts',l:'Fonts'},
+      {k:'vibe',l:'Look and feel',t:'area',ph:'e.g. Vintage nautical, hand-painted signs'},
+      {k:'fb',l:'Facebook page',t:'url'},{k:'ig',l:'Instagram handle'},{k:'google',l:'Google Business profile',t:'url'},{k:'yelp',l:'Yelp page',t:'url'},
+      {k:'social',l:'Social scheduler',t:'select',o:['Metricool','Meta Business Suite','Later','Hootsuite','None']},
+      {k:'emailmk',l:'Guest email tool',t:'select',o:['Toast Marketing','Mailchimp','Constant Contact','Klaviyo','None']},
+      {k:'reviews',l:'How you want review replies handled',t:'area'}]},
+    {k:'events',t:'Events & reservations',f:[
+      {k:'res',l:'Reservations',t:'select',o:['Not taken','Phone only','Toast Tables','OpenTable','Resy','Yelp','Other']},
+      {k:'areas',l:'Dining areas',t:'rows',c:[['name','Area'],['tables','Tables','number'],['seats','Seats','number']]},
+      {k:'cap',l:'Total seating capacity',t:'number'},
+      {k:'music',l:'Live music (nights and times)'},
+      {k:'private',l:'Private events / catering inquiry link',t:'url'},
+      {k:'club',l:'Wine club or membership program',t:'area'}]},
+    {k:'mail',t:'Email, domain & alerts',f:[
+      {k:'provider',l:'Email provider',t:'select',req:1,o:['Microsoft 365','Google Workspace','Other']},
+      {k:'domain',l:'Domain',req:1,ph:'e.g. yourrestaurant.com'},
+      {k:'dns',l:'Where the domain\'s DNS is managed',t:'select',o:['GoDaddy','Squarespace','Cloudflare','Google / Squarespace Domains','Namecheap','Other','Not sure']},
+      {k:'sender',l:'Address app emails should come from',t:'email',ph:'e.g. info@yourrestaurant.com'},
+      {k:'subdomain',l:'App address you want',ph:'e.g. hq.yourrestaurant.com'},
+      {k:'alerts',l:'Who gets which alerts',t:'rows',c:[['alert','Alert (daily audit, bookings, price changes, TV offline…)'],['email','Email','email'],['mobile','Text to','tel']]}]},
+    {k:'access',t:'Access & go-live',f:[
+      {k:'grant',l:'Access you can give us (you add us as a user — never send passwords)',t:'multi',o:['POS: add Claude/HQ as a user','Scheduling app: admin user','Email: shared mailbox access','DNS: add records for us','Social accounts: add us as a manager','Vendor portals: add a read-only user','Payroll: report access only']},
+      {k:'golive',l:'Target go-live date',t:'date'},
+      {k:'first',l:'What matters most first?',t:'multi',o:['Morning cash & tip audit','Schedules','Inventory & costs','Events & bookings','TV screens','Social & email marketing','Team messages']},
+      {k:'notes',l:'Anything else we should know',t:'area'}]}];
+  S.ob=S.ob||{list:null,cur:null,draft:null,sec:'biz',msg:'',err:'',busy:false,dirty:false};
+  const obFilled=v=>Array.isArray(v)?v.some(r=>r&&Object.values(r).some(x=>String(x??'').trim())):(v&&typeof v==='object')?Object.values(v).some(x=>x&&(x.o||x.c||x.x)):String(v??'').trim()!=='';
+  function obProg(d,sec){ const fs=sec?sec.f:OB.flatMap(s=>s.f); const s=sec?(d[sec.k]||{}):null; let n=0,t=0,rq=0,rqd=0;
+    fs.forEach(f=>{ const v=sec?s[f.k]:(d[OB.find(x=>x.f.includes(f)).k]||{})[f.k]; t++; if(obFilled(v)) n++; if(f.req){ rq++; if(obFilled(v)) rqd++; } }); return {n,t,rq,rqd}; }
+  async function obLoad(force){ const O=S.ob; if(O.busy||(!force&&O.list)) return; O.busy=true; try{
+      const r=await window.__sb.from('onboarding_locations').select('id,name,status,data,updated_at,created_at').order('updated_at',{ascending:false});
+      if(r.error) throw r.error; O.list=r.data||[]; O.err=''; }catch(e){ O.err='Could not load onboarding: '+(e.message||e); O.list=O.list||[]; } O.busy=false; render(); }
+  function obField(sk,f,v){ const nm=`${sk}.${f.k}`, id='ob-'+sk+'-'+f.k, rq=f.req?' <span class="obreq" title="Required">*</span>':'';
+    const lab=`<label class="oblab" for="${id}">${esc(f.l)}${rq}</label>`, ph=f.ph?` placeholder="${esc(f.ph)}"`:'';
+    if(f.t==='area') return `<div class="obf obwide">${lab}<textarea id="${id}" data-ob="${nm}" rows="3"${ph}>${esc(v||'')}</textarea></div>`;
+    if(f.t==='select') return `<div class="obf">${lab}<select id="${id}" data-ob="${nm}"><option value="">Choose…</option>${f.o.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+    if(f.t==='multi'){ const a=Array.isArray(v)?v:[]; return `<fieldset class="obf obwide"><legend class="oblab">${esc(f.l)}${rq}</legend><div class="obchips">${f.o.map((o,i)=>`<label class="obchip"><input type="checkbox" data-obm="${nm}" value="${esc(o)}" ${a.includes(o)?'checked':''}> ${esc(o)}</label>`).join('')}</div></fieldset>`; }
+    if(f.t==='week'){ const w=v&&typeof v==='object'?v:{}; return `<fieldset class="obf obwide"><legend class="oblab">${esc(f.l)}${rq}</legend><table class="obwk"><thead><tr><th></th><th>Opens</th><th>Closes</th><th>Closed</th></tr></thead><tbody>${OB_DAYS.map(d=>{ const x=w[d]||{}; return `<tr><th>${d}</th><td><input type="time" data-obw="${nm}|${d}|o" value="${esc(x.o||'')}" aria-label="${d} opens"></td><td><input type="time" data-obw="${nm}|${d}|c" value="${esc(x.c||'')}" aria-label="${d} closes"></td><td><input type="checkbox" data-obw="${nm}|${d}|x" ${x.x?'checked':''} aria-label="${d} closed"></td></tr>`; }).join('')}</tbody></table></fieldset>`; }
+    if(f.t==='rows'){ const rows=Array.isArray(v)&&v.length?v:[{}]; return `<fieldset class="obf obwide"><legend class="oblab">${esc(f.l)}${rq}</legend><div class="obrows">${rows.map((r,i)=>`<div class="obrow">${f.c.map(([ck,cl,ct])=>`<input type="${ct||'text'}" data-obr="${nm}|${i}|${ck}" value="${esc(r[ck]||'')}" placeholder="${esc(cl)}" aria-label="${esc(cl)}">`).join('')}<button type="button" class="obx" data-obdel="${nm}|${i}" title="Remove row" aria-label="Remove row">✕</button></div>`).join('')}</div><button type="button" class="obadd" data-obadd="${nm}">+ Add another</button></fieldset>`; }
+    return `<div class="obf">${lab}<input id="${id}" type="${f.t||'text'}" data-ob="${nm}" value="${esc(v??'')}"${ph}${f.t==='number'?' step="any"':''}></div>`; }
+  function obTab(){ const O=S.ob; if(!O.list){ obLoad(); return '<section class="card"><h2>Onboarding</h2><div class="note">Loading…</div></section>'; }
+    const css=`<style>.obreq{color:#c0392b}.oblist{display:grid;gap:8px}.obitem{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:left;font:inherit;color:var(--ink);cursor:pointer}.obitem:hover{border-color:var(--teal,#0f4c5c)}.obitem b{font-size:1rem}.obst{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:1px 8px;border-radius:999px;background:var(--zebra)}.obst.submitted{background:#fff3cd;color:#6b4e00}.obst.in_setup{background:#e3eef9;color:#0f4c5c}.obst.live{background:#e3f4ea;color:#1e7a44}.obbar{height:6px;border-radius:3px;background:var(--zebra);overflow:hidden;flex:1;min-width:120px}.obbar i{display:block;height:100%;background:var(--teal,#0f4c5c)}.obsecs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.obsec{font:inherit;font-size:.82rem;font-weight:700;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}.obsec.on{background:var(--teal,#0f4c5c);color:#fff;border-color:var(--teal,#0f4c5c)}.obsec small{font-weight:500;opacity:.8;margin-left:4px}.obsec.done small::before{content:'✓ '}.obgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 14px}.obf{display:grid;gap:4px;min-width:0;border:0;padding:0;margin:0}.obwide{grid-column:1/-1}.oblab{font-size:.8rem;font-weight:700;color:var(--muted)}.obf input:not([type=checkbox]),.obf select,.obf textarea{font:inherit;min-height:38px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box}.obchips{display:flex;flex-wrap:wrap;gap:6px}.obchip{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;padding:5px 10px;border:1px solid var(--line);border-radius:999px}.obrows{display:grid;gap:6px}.obrow{display:flex;gap:6px;flex-wrap:wrap}.obrow input{flex:1 1 140px}.obx{font:inherit;width:34px;min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);cursor:pointer}.obadd{justify-self:start;font:inherit;font-size:.85rem;font-weight:700;padding:5px 12px;border:1px dashed var(--teal,#0f4c5c);border-radius:999px;background:transparent;color:var(--teal,#0f4c5c);cursor:pointer}.obwk{border-collapse:collapse;max-width:420px}.obwk th,.obwk td{padding:3px 6px;text-align:left;font-size:.85rem}.obtop{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.obtop input,.obtop select{font:inherit;min-height:38px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}.obtop input{flex:1 1 220px;font-weight:700}.obnav{display:flex;justify-content:space-between;gap:8px;margin-top:12px}</style>`;
+    const msg=O.err?`<div class="note" role="alert">${esc(O.err)}</div>`:O.msg?`<div class="note" role="status">${esc(O.msg)}</div>`:'';
+    const ST={draft:'Draft',submitted:'Submitted',in_setup:'In setup',live:'Live',archived:'Archived'};
+    if(!O.cur){ return css+`<section class="card"><h2>Onboarding</h2><div class="note">Everything we need to set up a new location with its own Catch HQ. Start one, fill in what you know, and come back any time — it saves as you go. Never type passwords, API keys, or card or bank numbers here; for access, the owner adds us as a user.</div>${msg}
+      <div><button type="button" class="btn" data-obnew>+ New location</button></div>
+      <div class="oblist">${O.list.length?O.list.map(x=>{ const p=obProg(x.data||{}); return `<button type="button" class="obitem" data-obopen="${x.id}"><b>${esc(x.name)}</b><span class="obst ${x.status}">${ST[x.status]||x.status}</span><span class="obbar" title="${p.n} of ${p.t} filled"><i style="width:${Math.round(p.n/p.t*100)}%"></i></span><span class="note" style="margin:0">${p.rqd}/${p.rq} required · updated ${esc(new Date(x.updated_at).toLocaleDateString())}</span></button>`; }).join(''):'<div class="note">No locations yet.</div>'}</div></section>`; }
+    const d=O.draft||{}; const si=Math.max(0,OB.findIndex(s=>s.k===O.sec)); const sec=OB[si]; const all=obProg(d);
+    return css+`<section class="card"><div class="obtop"><button type="button" class="btn ghost" data-obback>← All locations</button><input data-obname value="${esc(d._name||'')}" aria-label="Location name" placeholder="Location name"><select data-obstatus aria-label="Status">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${k===(d._status||'draft')?'selected':''}>${v}</option>`).join('')}</select><button type="button" class="btn" data-obsave>${O.dirty?'Save':'Saved'}</button></div>
+      <div class="note" style="margin:0">${all.n} of ${all.t} fields filled · ${all.rqd} of ${all.rq} required. <span class="obreq">*</span> = required to set up the app.</div>${msg}
+      <div class="obsecs" role="tablist">${OB.map(s=>{ const p=obProg(d,s); return `<button type="button" role="tab" aria-selected="${s.k===sec.k}" class="obsec${s.k===sec.k?' on':''}${p.rq&&p.rqd===p.rq?' done':''}" data-obsec="${s.k}">${esc(s.t)}<small>${p.n}/${p.t}</small></button>`; }).join('')}</div>
+      <h2 style="margin:4px 0 6px">${esc(sec.t)}</h2><div class="obgrid">${sec.f.map(f=>obField(sec.k,f,(d[sec.k]||{})[f.k])).join('')}</div>
+      <div class="obnav">${si>0?`<button type="button" class="btn ghost" data-obsec="${OB[si-1].k}">← ${esc(OB[si-1].t)}</button>`:'<span></span>'}${si<OB.length-1?`<button type="button" class="btn" data-obsec="${OB[si+1].k}">${esc(OB[si+1].t)} →</button>`:'<span></span>'}</div></section>`; }
+  function obSet(path,val){ const O=S.ob; const [s,k]=path.split('.'); O.draft[s]=O.draft[s]||{}; O.draft[s][k]=val; obDirty(); }
+  let obTimer=null;
+  function obDirty(){ const O=S.ob; O.dirty=true; O.msg=''; const b=document.querySelector('[data-obsave]'); if(b) b.textContent='Save'; clearTimeout(obTimer); obTimer=setTimeout(()=>obSave(true),1500); }
+  async function obSave(quiet){ const O=S.ob; if(!O.cur||!O.draft) return; clearTimeout(obTimer); const d=O.draft; const name=(d._name||'').trim()||'New location';
+    const r=await window.__sb.from('onboarding_locations').update({name,status:d._status||'draft',data:d}).eq('id',O.cur);
+    if(r.error){ O.err='Not saved: '+r.error.message; render(); return; } O.err=''; O.dirty=false; const it=(O.list||[]).find(x=>x.id===O.cur); if(it){ it.name=name; it.status=d._status||'draft'; it.data=JSON.parse(JSON.stringify(d)); it.updated_at=new Date().toISOString(); }
+    const b=document.querySelector('[data-obsave]'); if(b) b.textContent='Saved'; if(!quiet){ O.msg='Saved.'; render(); } }
+  document.addEventListener('input',e=>{ const t=e.target; if(!t||!t.closest||!S.ob||!S.ob.draft) return;
+    if(t.matches('[data-ob]')&&t.tagName!=='SELECT') obSet(t.dataset.ob,t.value);
+    else if(t.matches('[data-obname]')){ S.ob.draft._name=t.value; obDirty(); }
+    else if(t.matches('[data-obr]')){ const [p,i,c]=t.dataset.obr.split('|'); const [s,k]=p.split('.'); const D=S.ob.draft; D[s]=D[s]||{}; const a=Array.isArray(D[s][k])?D[s][k]:[]; a[+i]={...(a[+i]||{}),[c]:t.value}; D[s][k]=a; obDirty(); }
+    else if(t.matches('[data-obw]')&&t.type!=='checkbox'){ const [p,day,c]=t.dataset.obw.split('|'); const [s,k]=p.split('.'); const D=S.ob.draft; D[s]=D[s]||{}; const w=D[s][k]&&typeof D[s][k]==='object'?D[s][k]:{}; w[day]={...(w[day]||{}),[c]:t.value}; D[s][k]=w; obDirty(); } });
+  document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.closest||!S.ob||!S.ob.draft) return;
+    if(t.matches('select[data-ob]')) obSet(t.dataset.ob,t.value);
+    else if(t.matches('[data-obstatus]')){ S.ob.draft._status=t.value; obDirty(); }
+    else if(t.matches('[data-obm]')){ const p=t.dataset.obm; const vals=[...document.querySelectorAll(`[data-obm="${p}"]:checked`)].map(x=>x.value); obSet(p,vals); }
+    else if(t.matches('[data-obw]')&&t.type==='checkbox'){ const [p,day]=t.dataset.obw.split('|'); const [s,k]=p.split('.'); const D=S.ob.draft; D[s]=D[s]||{}; const w=D[s][k]&&typeof D[s][k]==='object'?D[s][k]:{}; w[day]={...(w[day]||{}),x:t.checked}; D[s][k]=w; obDirty(); } });
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-obnew],[data-obopen],[data-obback],[data-obsave],[data-obsec],[data-obadd],[data-obdel]'); if(!t) return; const O=S.ob;
+    if(t.dataset.obnew!==undefined){ const r=await window.__sb.from('onboarding_locations').insert({name:'New location',data:{_name:'',_status:'draft'}}).select('id,name,status,data,updated_at,created_at').single(); if(r.error){ O.err='Could not start: '+r.error.message; render(); return; } O.list=[r.data,...(O.list||[])]; O.cur=r.data.id; O.draft=r.data.data||{}; O.sec='biz'; O.dirty=false; O.msg=''; render(); return; }
+    if(t.dataset.obopen){ const it=(O.list||[]).find(x=>x.id===t.dataset.obopen); if(!it) return; O.cur=it.id; O.draft=JSON.parse(JSON.stringify(it.data||{})); O.draft._name=O.draft._name??it.name; O.draft._status=it.status; O.sec='biz'; O.dirty=false; O.msg=''; render(); return; }
+    if(t.dataset.obback!==undefined){ if(O.dirty) await obSave(true); O.cur=null; O.draft=null; O.msg=''; render(); return; }
+    if(t.dataset.obsave!==undefined){ await obSave(false); return; }
+    if(t.dataset.obsec){ if(O.dirty) obSave(true); O.sec=t.dataset.obsec; render(); const c=document.querySelector('.obsecs'); if(c) c.scrollIntoView({block:'nearest'}); return; }
+    if(t.dataset.obadd){ const [s,k]=t.dataset.obadd.split('.'); const D=O.draft; D[s]=D[s]||{}; const a=Array.isArray(D[s][k])&&D[s][k].length?D[s][k]:[{}]; a.push({}); D[s][k]=a; obDirty(); render(); return; }
+    if(t.dataset.obdel){ const [p,i]=t.dataset.obdel.split('|'); const [s,k]=p.split('.'); const D=O.draft; const a=Array.isArray((D[s]||{})[k])?D[s][k]:[]; a.splice(+i,1); D[s]=D[s]||{}; D[s][k]=a; obDirty(); render(); return; } });
+  function admBody(t){ if(t==='onboard') return obTab(); return {refresh:'<section class="card"><h2>Refresh data</h2><div id="refreshcard"></div></section>',
       team:'<section class="card"><h2>Team and passwords</h2><div id="teamcard"></div></section>',
       data:'<section class="card"><h2>App data</h2><div id="datacard"></div></section>',
 
