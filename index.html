@@ -4377,6 +4377,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         ${x.notes?`<div class="gnote">${esc(x.notes)}</div>`:''}${x.manual&&tbCan()?`<div class="bagbtns" style="margin-top:4px"><button type="button" class="mini" data-egedit="${esc(x.mid)}">Change</button><button type="button" class="mini" data-egrm="${esc(x.mid)}">Remove</button></div>`:''}</li>`).join('')}</ul>`:`<div class="note" style="padding-top:6px">No one has registered yet.</div>`}
     </details>${eoLine(e)}`;
   }
+  // Performance tabs: one drop-down inside the tab instead of date buttons at the top (Rick, Dec 17 2026)
+  window.perfSel=(kind,labels,active,lab)=>`<div class="perfpick" style="margin:0 0 12px"><label style="display:inline-flex;align-items:center;gap:8px;font-weight:600">${lab} <select data-pick="${kind}" style="font-size:16px;padding:7px 10px;border-radius:8px;min-width:190px">${labels.map((t,k)=>`<option value="${k}"${k===active?' selected':''}>${esc(t)}</option>`).join('')}</select></label></div>`;
+  document.addEventListener('change',e=>{ const sel=e.target.closest&&e.target.closest('select[data-pick]'); if(!sel) return; const b=document.createElement('button'); b.type='button'; b.hidden=true; b.setAttribute('data-'+sel.dataset.pick, sel.value); document.body.appendChild(b); b.click(); b.remove(); });
   const pillbar=(items,attr,active)=>`<div class="wkpick scrollx" role="tablist">${items.map((t,k)=>`<button type="button" role="tab" aria-selected="${k===active}" ${attr}="${k}" class="${k===active?'on':''}">${esc(t)}</button>`).join('')}</div>`;
   const past=()=>{const t=new Date(); t.setHours(0,0,0,0); return S.events.filter(e=>new Date(e.date+'T23:59:00')<t).sort((a,b)=>(b.date+(b.sort||'')).localeCompare(a.date+(a.sort||'')));};
   const LOGO=(window.__THUMBS||{})['logo.jpg']||'';
@@ -6755,7 +6758,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const trend=weeks.slice(0,6).reverse();
     const maxN=Math.max(1,...trend.map(t=>(t.early||[]).length));
     return `<div><h1>Clock-in violations</h1><div class="sub">Week of ${wkLabel(w)}${w.partial?' (so far)':''}</div></div>
-    <div class="wkpick">${weeks.map((x,k)=>`<button type="button" data-wk="${k}" class="${k===i?'on':''}">${wkLabel(x)}</button>`).join('')}</div>
+    ${window.perfSel('wk',weeks.map(x=>wkLabel(x)+(x.partial?' (so far)':'')),i,'Week')}
     <div class="tiles">
       <div class="tile"><div class="k">Early clock-ins</div><div class="n" style="color:var(${early.length?'--warn':'--good'})">${early.length}</div></div>
       <div class="tile"><div class="k">Minutes early</div><div class="n">${mins}</div><div class="note">≈ ${(mins/60).toFixed(1)} paid hours</div></div>
@@ -6854,7 +6857,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const rows=P.srv.rows||[]; const weeks=[...new Set(rows.map(r=>r.week))].sort().reverse(); if(!weeks.length) return head+'<div class="empty">No sales yet.</div>';
     const wi=Math.min(P.wk,weeks.length-1), W=weeks[wi], prevW=weeks[wi+1];
     const lab=w=>{ const a=new Date(w+'T12:00'), b=new Date(a); b.setDate(b.getDate()+6); const f=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); return `${f(a)}–${f(b)}`; };
-    const pick=`<div class="wkpick scrollx" role="tablist">${weeks.map((w,k)=>`<button type="button" role="tab" aria-selected="${k===wi}" class="${k===wi?'on':''}" data-perfwk="${k}">${lab(w)}${k===0&&W>=isoOf(new Date(Date.now()-6*864e5))&&k===wi?' (so far)':''}</button>`).join('')}</div>`;
+    const pick=window.perfSel('perfwk',weeks.map((w,k)=>lab(w)+(k===0&&w>=isoOf(new Date(Date.now()-6*864e5))?' (so far)':'')),wi,'Week');
     const per=(r,k)=>r&&+r.hours>=1?(+r[k])/(+r.hours):null;
     const cur=rows.filter(r=>r.week===W).sort((a,b)=>(+b.net)-(+a.net));
     const avg4=(name,k)=>{ const L=rows.filter(r=>r.name===name&&r.week<W&&+r.hours>=2).sort((a,b)=>b.week.localeCompare(a.week)).slice(0,4); if(!L.length) return null; return L.reduce((a,r)=>a+(+r[k]),0)/L.reduce((a,r)=>a+(+r.hours),0); };
@@ -7596,7 +7599,7 @@ Dave and Rick</div></details></div>
     if(S.panel==='tipouts' && S.tipView==='audit' && can('act_tip_audit')){ m.innerHTML = tipSwitch() + tipAudit(); return; }
     if(S.panel==='costs'){ if(!gr('costs')){ m.innerHTML='<div class="empty">Owners only.</div>'; return; } costSub(); m.innerHTML = costsView(); return; }
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
-    const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? pillbar(S.days.map(d=>fmtDay(d)),'data-day',S.idx) : '');
+    const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? (S.panel==='glance' ? window.perfSel('day',S.days.map(d=>fmtDay(d)),S.idx,'Day') : pillbar(S.days.map(d=>fmtDay(d)),'data-day',S.idx)) : '');
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
     m.innerHTML = {msgs:msgsView,book:bookView,glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events:eventsHub,team,sched:schedView,me:meView,dash:dashView,servers:serversView,promoads:promoAdsView,reservations,inventory,clockins,club,screens:screensView,settings,admin}[S.panel]();
