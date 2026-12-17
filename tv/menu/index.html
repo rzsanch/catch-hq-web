@@ -41,6 +41,8 @@ BOARDS.logoh='<style>@font-face{font-family:"Great Vibes";font-display:block;src
  +'<div style="position:absolute;inset:0;overflow:hidden">'
  +(HOLART==='bar'?holLayer('bar'):HOLART==='harbor'?holLayer('harbor'):holLayer('harbor')+holLayer('bar').replace('class="holl holl-bar"','class="holl holl-bar holfade"'))
  +'</div>';
+// Slides this board shows, for the Catch HQ preview pictures (Rick, Dec 17 2026): each entry is extra URL text that shows one slide.
+window.__frames=function(){ const hol=holiday(); return (B==='logo'&&hol&&HOLART==='both')?['art=harbor','art=bar']:['']; };
 function holiday(){ if(H==='1') return true; if(H==='0') return false; const d=new Date(); return d.getMonth()===11 || (d.getMonth()===0 && d.getDate()===1); }
 let shown='';
 function paint(){ const hol=holiday(), id=B==='logo'?('logo'+(hol?'h':'')):(BOARDS[B]?B:'tv1')+(hol?'h':''); const d=new Date();
