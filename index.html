@@ -4350,7 +4350,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('.audbar a[href^="#"],.dashbar a[href^="#"]'); if(!a) return; e.preventDefault(); e.stopPropagation(); const h=a.getAttribute('href'); if(location.hash===h) route(); else location.hash=h; }, true);
   // Audit sub-tabs (Drawers | Tips) shown on top of those two pages; added as the page is drawn so it never flickers
   (function audBar(){ const m=document.getElementById('main'); if(!m){ return setTimeout(audBar,300); }
-    const put=()=>{ if(['glance','promos','clockins','servers','promoads'].includes(S.panel)){ lsSet('hq.perftab',S.panel); if(m.firstElementChild&&m.firstElementChild.classList.contains('audbar')) return; const hd=getHidden(); const L=[['glance','At a Glance'],['promos','Specials'],['clockins','Clock-Ins'],['servers','Server Performance'],['promoads','Promotions & Ads']].filter(x=>!hd.includes(x[0])&&(x[0]==='servers'||x[0]==='promoads'?perfOwn():x[0]==='clockins'?gr('clockins'):true)); if(L.length<2) return; const d=document.createElement('div'); d.className='sbfold audbar'; d.setAttribute('role','tablist'); d.style.marginBottom='10px'; d.innerHTML=L.map(([k,l])=>`<a href="#${k}" role="tab" aria-selected="${S.panel===k}" class="sbftab${S.panel===k?' on':''}" style="text-decoration:none">${l}</a>`).join(''); m.prepend(d); return; }
+    const put=()=>{ if(['glance','promos','clockins','servers','promoads'].includes(S.panel)){ lsSet('hq.perftab',S.panel); if(m.firstElementChild&&m.firstElementChild.classList.contains('audbar')) return; const hd=getHidden(); const L=[['glance','At a Glance'],['promos','Specials'],['clockins','Clock-Ins'],['servers','Server Performance'],['promoads','Promotions & Ads']].filter(x=>!hd.includes(x[0])&&(x[0]==='servers'||x[0]==='promoads'?perfOwn(x[0]):x[0]==='clockins'?gr('clockins'):true)); if(L.length<2) return; const d=document.createElement('div'); d.className='sbfold audbar'; d.setAttribute('role','tablist'); d.style.marginBottom='10px'; d.innerHTML=L.map(([k,l])=>`<a href="#${k}" role="tab" aria-selected="${S.panel===k}" class="sbftab${S.panel===k?' on':''}" style="text-decoration:none">${l}</a>`).join(''); m.prepend(d); return; }
       if(!['drawers','tipouts','discounts'].includes(S.panel)) return; lsSet('hq.audtab',S.panel); if(m.firstElementChild&&m.firstElementChild.classList.contains('audbar')) return; const hd=getHidden();
       const L=[['drawers','Drawers'],['tipouts','Tips'],['discounts','Discounts']].filter(x=>!hd.includes(x[0])); if(L.length<2) return;
       const d=document.createElement('div'); d.className='sbfold audbar'; d.setAttribute('role','tablist'); d.style.marginBottom='10px';
@@ -5073,7 +5073,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const orKey=(date,x)=>(date+'_'+(x.time||'')+'_'+String(x.phone||'').replace(/\D/g,'')+'_'+(x.table||'')+'_'+orNm(x)).replace(/[^A-Za-z0-9_-]/g,'');
   const orMoved=(date,x)=>S.orMv[orKey(date,x)]||null;
   const or24=t=>{ const m=String(t||'').match(/(\d{1,2}):(\d{2})\s*([AP])?/i); if(!m) return ''; let h=+m[1]; if(m[3]){ const pm=/p/i.test(m[3]); if(pm&&h<12) h+=12; if(!pm&&h===12) h=0; } return String(h).padStart(2,'0')+':'+m[2]; };
-  async function orMark(to){ const f=S.orFrom; S.orFrom=null; if(!f) return; try{ await window.__db.collection('resmoved').doc(f.key).set({to,date:f.date,at:new Date().toISOString(),by:S.meName||''}); }catch(e){} }
+  async function orMark(to){ const f=S.orFrom; S.orFrom=null; if(!f) return; try{ await window.__sb.rpc('res_mark_moved',{p_key:f.key,p_to:to,p_date:f.date}); }catch(e){} }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-ormv]'); if(!b) return; e.preventDefault(); e.stopPropagation();
     const [date,i,kind]=b.dataset.ormv.split('|'); const day=((S.other&&S.other.days)||[]).find(z=>z.date===date); const x=day&&day.list[+i]; if(!x) return;
     const nm=orNm(x), sp=nm.split(/\s+/), note=[x.notes,`Moved from Toast reservation${x.table?' (table '+x.table+')':''}`].filter(Boolean).join(' · ');
@@ -5733,27 +5733,29 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="note">Same comparison as the price-change emails: each item's price on an invoice vs the last invoice from the same vendor for the same item and pack size. Seafood per lb; bar items per bottle or keg.</div>`; }
   // ===== Security → Roles & access (Rick, Dec 12 2026) =====
   const ACC_EL=[
-    ['glance','At a glance','Sidebar',false,'Sales, labor and yesterday at a glance'],
-    ['drawers','Drawers','Sidebar',false,'See drawer deposits and counts (entering counts is under Tips & drawers actions)'],
-    ['tipouts','Tip-outs','Sidebar',false,'See tip-outs, the week view and tips owed (what they can change is under Tips & drawers actions)'],
-    ['discounts','Discounts','Sidebar',false,'Discounts issued in Toast'],
-    ['promos','Specials','Sidebar',true,'Weekly specials and promos'],
-    ['events','Events: Entertainment','Sidebar',false,'Events → Entertainment: the events calendar, bands and guest lists (what they can change is under Events actions)'],
-    ['reservations','Events: Experiences & Bookings','Sidebar',false,'Events → Experiences (ticketed events, guest lists, wine club RSVPs) and Book Reservation (table bookings)'],
-    ['clockins','Clock-ins','Sidebar',false,'Early clock-ins and punches (Performance → Clock-Ins)'],
+    ['drawers','Drawers','Daily Audit',false,'See drawer deposits and counts (entering counts is under Tips & drawers actions)'],
+    ['tipouts','Tips','Daily Audit',false,'Daily Audit → Tips: tip-outs by day and week and tips owed (what they can change is under Tips & drawers actions)'],
+    ['discounts','Discounts','Daily Audit',false,'Daily Audit → Discounts: discounts issued in Toast'],
+    ['glance','At a Glance','Performance',false,'Performance → At a Glance: sales, labor and yesterday at a glance'],
+    ['promos','Specials','Performance',true,'Performance → Specials: how the weekly specials and promos are doing'],
+    ['clockins','Clock-ins','Performance',false,'Early clock-ins and punches (Performance → Clock-Ins)'],
+    ['servers','Server Performance','Performance',true,'Performance → Server Performance: sales per labor hour by server, last 4 weeks'],
+    ['promoads','Promotions & Ads','Performance',true,'Performance → Promotions & Ads: local mailer redemptions and Tuesday ad results (read & write can mark ad days)'],
+    ['team','My Schedule / Team Schedule','My Dashboard',false,'The posted team schedule (My Dashboard → My Schedule; Team Schedule on the In Store login)'],
+    ['events','Events: Entertainment','Events',false,'Events → Entertainment: the events calendar, bands and guest lists (what they can change is under Events actions)'],
+    ['reservations','Events: Book Reservation','Events',false,'Events → Book Reservation: the Events sub-tab (ticketed events, guest lists, wine club RSVPs) and General Bookings (table reservations), plus Toast reservations'],
     ['inventory','Inventory','Sidebar',false,'See bar and food inventory (what they can change is set under Inventory actions)'],
-    ['team','My Schedule','Sidebar',false,'The posted team schedule'],
     ['sched','Build Schedule','Sidebar',false,'See the Build Schedule tab (what they can do there is set under Scheduling actions)'],
-    ['costs','Owners','Settings',true,'Food and bar cost, invoices, owner reports'],
     ['club',"Captain's Club",'Sidebar',false,"Look up Captain's Club guests and rewards"],
-    ['screens','Screens','Sidebar',false,'TV screens, playlists and slides (changing them is under Screens actions)'],
+    ['costs','Owners','Settings',true,'Food and bar cost, invoices, owner reports'],
+    ['screens','Screens','Settings',false,'Settings → Screens: TV screens, playlists, slides and preview pictures (changing them is under Screens actions)'],
     ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers (Settings → Employees → Employee Info)'],
     ['vendors','Vendor Management','Settings',true,'Vendor list, profiles and invoices'],
     ['act_inv_photo','Invoice photos','Vendor actions',true,'Take photos of vendor invoices so they get entered (Vendor Management → Invoice Management)'],
     ['prices','Price Changes','Settings',false,'Vendor price changes'],
     ['ent','Entertainment','Settings',true,'Bands and band fees'],
     ['social','Social Media Settings','Settings',true,'Story Music, Location Settings (Story logo and placement, Area Happenings ZIP), Text/Fonts and Transitions'],
-    ['notify','Notifications','Settings',true,'Who gets the automatic emails'],
+    ['notify','Notifications','Settings',true,'Settings → Notifications: who gets each automatic email and text; read & write can change the lists, send tests and edit the wording'],
     ['refresh','Refresh data','Settings',true,'Pull the latest from Toast and 7shifts'],
     ['act_sched_edit','Edit shifts','Scheduling actions',true,'Add, move and change shifts in Build Schedule and save them to 7shifts'],
     ['act_sched_publish','Publish the schedule','Scheduling actions',true,'Send a week to 7shifts and Toast (no one notified)'],
@@ -5780,9 +5782,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_band_costs','See & change band costs','Events actions',true,'Band and karaoke costs on the calendar, and monthly band spend'],
     ['act_ev_media','Post tab: make Stories','Events actions',true,"Events → Posts: take or choose photos and videos, add text, music and effects, and submit them or save them as drafts"],
     ['act_ev_media_auto','Post Stories without approval','Events actions',true,"Their Stories go straight to Facebook & Instagram; they can also post or discard drafts and approve or skip other people's uploads"],
-    ['act_res_book','Book table reservations','Events actions',true,'Events → Book Reservation: book, change, seat and cancel table reservations (guest phone and email are shown)'],
+    ['act_res_book','Make bookings','Events actions',true,'Events → Book Reservation: the New booking pop-up (an Event or a General booking), change, seat and cancel bookings, and move a Toast reservation into Catch HQ (guest phone and email are shown)'],
     ['act_area','Area Happenings','Events actions',true,"See what's happening around town (Events → Entertainment view and the 🎡 icon on Build Schedule)"],
-    ['act_screens','Manage TV screens','Screens actions',true,'Pair TVs, build playlists, upload slides and set when they play'],
+    ['act_screens','Manage TV screens','Screens actions',true,'Settings → Screens: pair TVs, build playlists, upload slides and set when they play'],
     ['act_callouts','See and acknowledge call-outs','Other actions',true,'View call-outs and mark them "Got it"'],
     ['act_msg_delete',"Remove anyone's messages",'Other actions',true,'Delete messages in shared channels (everyone can remove their own)'],
     ['act_verify_card','Verify staff cards','Other actions',true,'Scan a staff card to check it is active'],
@@ -5792,7 +5794,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_menu_prices','Change menu and upgrade prices','Other actions',true,'Price changes sent to Toast from the app (owners review and publish)']];
   const isAct=k=>k.startsWith('act_');
   const ACC_BASE={owner:'all',demo:'demo',
-    gm:{act_res_book:'write',act_inv_photo:'write',act_area:'write',act_screens:'write',screens:'write',act_ev_media:'write',act_ev_media_auto:'write',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'read',tipouts:'read',act_drawer_count:'write',act_tip_bags:'write',act_tips_paid:'write',discounts:'read',promos:'write',events:'read',act_ev_edit:'write',act_ev_delete:'write',act_ev_checkin:'write',act_band_costs:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read'},
+    gm:{servers:'read',promoads:'write',act_res_book:'write',act_inv_photo:'write',act_area:'write',act_screens:'write',screens:'write',act_ev_media:'write',act_ev_media_auto:'write',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'read',tipouts:'read',act_drawer_count:'write',act_tip_bags:'write',act_tips_paid:'write',discounts:'read',promos:'write',events:'read',act_ev_edit:'write',act_ev_delete:'write',act_ev_checkin:'write',act_band_costs:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read'},
     inventory:{inventory:'read',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',team:'read'},
     employee:{act_res_book:'write',events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'},
     instore:{act_res_book:'write',events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'}};
@@ -6943,7 +6945,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // ===== My Dashboard for employees (Rick, Dec 17 2026): Overview + My Schedule + My Availability + Handbook =====
   function dashOn(){ /* everyone incl. owners and GMs (Rick, Dec 17 2026); not the shared in-store login */ return !!S.role&&!S.mimic&&!(window.__hqMe&&window.__hqMe.instore)&&(!S.limited||limitedTabs().includes('dash')); }
   const dashMe=()=>isEmp()||S.linkedEmp;
-  const perfOwn=()=>!S.limited&&(S.isOwner||S.role==='gm')&&!S.mimic; // Server Performance + Promotions & Ads: owners and GMs
+  const perfOwn=el=>!S.mimic&&(S.isOwner||(!S.limited&&S.role==='gm')||(!!el&&gr(el))); // Server Performance + Promotions & Ads: owners, GMs, or granted in Security (Dec 17 2026)
   S.dash={shifts:null,at:0,loading:false};
   async function dashLoad(){ if(S.dash.loading||!window.__sb) return; S.dash.loading=true; try{ const {data}=await window.__sb.rpc('my_upcoming_shifts'); S.dash.shifts=data||[]; S.dash.at=Date.now(); }catch(e){ S.dash.shifts=S.dash.shifts||[]; } S.dash.loading=false; if(S.panel==='dash') render(); }
   // ===== Performance: Server Performance + Promotions & Ads (Rick, Dec 17 2026). Owners and GMs; numbers from the nightly Toast tables. =====
@@ -6953,7 +6955,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const pctTxt=(a,b)=>{ if(a==null||b==null||!b) return '—'; const p=(a-b)/b*100; return `<b style="color:${p>=0?'var(--good)':'var(--bad,#c62828)'}">${p>=0?'Up':'Down'} ${Math.abs(p).toFixed(0)}%</b>`; };
   async function perfSrvLoad(){ const P=S.perf; if(P.srvLoading||!window.__sb) return; P.srvLoading=true; const r=await window.__sb.rpc('perf_servers',{p_weeks:4}); P.srvLoading=false; P.srv=r.error?{err:r.error.message}:r.data; P.srvAt=Date.now(); if(S.panel==='servers') render(); }
   async function perfProLoad(){ const P=S.perf; if(P.proLoading||!window.__sb) return; P.proLoading=true; const r=await window.__sb.rpc('perf_promos'); P.proLoading=false; P.pro=r.error?{err:r.error.message}:r.data; P.proAt=Date.now(); if(S.panel==='promoads') render(); }
-  function serversView(){ if(S.role&&!perfOwn()) return '<div class="empty">Owners and GMs only.</div>'; const P=S.perf; if((!P.srv||Date.now()-P.srvAt>600000)&&!P.srvLoading) perfSrvLoad();
+  function serversView(){ if(S.role&&!perfOwn('servers')) return '<div class="empty">Owners and GMs only (or turn it on for a role in Settings → Security).</div>'; const P=S.perf; if((!P.srv||Date.now()-P.srvAt>600000)&&!P.srvLoading) perfSrvLoad();
     const head=`<div><h1>Server Performance</h1><div class="sub">Sales per labor hour by server and week (Mon–Sun) from Toast, through yesterday. Excludes tax, tips and the Front Counter login.</div></div>`;
     if(!P.srv) return head+'<div class="empty">Loading…</div>'; if(P.srv.err) return head+`<div class="empty">Couldn't load: ${esc(P.srv.err)}</div>`;
     const rows=P.srv.rows||[]; const weeks=[...new Set(rows.map(r=>r.week))].sort().reverse(); if(!weeks.length) return head+'<div class="empty">No sales yet.</div>';
@@ -6969,7 +6971,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return head+pick+`<section class="card"><div class="tiles" style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px"><div><div class="note">Hours</div><b style="font-size:20px">${tot.h.toFixed(1)}</b></div><div><div class="note">Net sales</div><b style="font-size:20px">${pm(tot.n)}</b></div><div><div class="note">Team SPLH</div><b style="font-size:20px">${pm2(tot.h?tot.n/tot.h:null)}</b></div><div><div class="note">Team bar per hour</div><b style="font-size:20px">${pm2(tot.h?tot.b/tot.h:null)}</b></div></div>
       <div class="scrollx"><table class="tbl" style="width:100%;min-width:760px"><thead><tr><th>Server</th><th class="num">Hours</th><th class="num">Net sales</th><th class="num">Bar</th><th class="num">Food</th><th class="num">SPLH</th><th class="num">Bar / hr</th><th class="num">Food / hr</th><th>vs last week</th><th class="num">4-wk avg SPLH</th></tr></thead><tbody>${body}</tbody></table></div>
       <div class="note" style="margin-top:8px">SPLH = net sales ÷ hours worked. Bar = draft beer, bottled beer, wine and cocktails; food = everything else. Hours are from Toast time entries (kitchen jobs left out).</div></section>`; }
-  function promoAdsView(){ if(S.role&&!perfOwn()) return '<div class="empty">Owners and GMs only.</div>'; const P=S.perf; if((!P.pro||Date.now()-P.proAt>600000)&&!P.proLoading) perfProLoad();
+  function promoAdsView(){ if(S.role&&!perfOwn('promoads')) return '<div class="empty">Owners and GMs only (or turn it on for a role in Settings → Security).</div>'; const P=S.perf; if((!P.pro||Date.now()-P.proAt>600000)&&!P.proLoading) perfProLoad();
     const head=`<div><h1>Promotions & Ads</h1><div class="sub">How Taco Tuesday does with and without an ad, and what the local mailer coupons bring in. From Toast, through yesterday.</div></div>`;
     if(!P.pro) return head+'<div class="empty">Loading…</div>'; if(P.pro.err) return head+`<div class="empty">Couldn't load: ${esc(P.pro.err)}</div>`;
     const T=P.pro.tuesdays||[]; const avg=(L,k)=>L.length?L.reduce((a,x)=>a+(+x[k]||0),0)/L.length:null; const A=T.filter(x=>x.ad&&x.checks), N=T.filter(x=>!x.ad&&x.checks);
