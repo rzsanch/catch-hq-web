@@ -4325,12 +4325,32 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function ciOpenText(ms){ const d=new Date(ms), today=new Date(); const sameDay=d.toDateString()===today.toDateString();
     const tm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); return sameDay?`at ${tm}`:`${d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}, ${tm}`; }
   const ciCount=(e,g)=>{ if(!evCi()||!g.length) return ''; const inn=g.filter(x=>x.k&&ciOf(e,x)); if(!inn.length) return ''; const ppl=inn.reduce((a,x)=>a+(+ciOf(e,x).arrived||+x.party||1),0); const booked=inn.reduce((a,x)=>a+(+x.party||1),0); return `<div class="note" style="text-align:right;color:var(--good)">${inn.length} of ${g.length} checked in · ${ppl} guest${ppl===1?'':'s'} arrived${ppl!==booked?` (of ${booked} booked)`:''}</div>`; };
+  // Guest list opens in a pop-up (Rick, Dec 16 2026) so background refreshes don't collapse it.
+  // The pop-up lives outside the page that re-renders; it repaints its own content and keeps its scroll spot.
+  S.evPop=null;
+  function evPopPaint(){ let m=document.getElementById('evpop'); if(!S.evPop){ if(m){ m.remove(); document.body.style.overflow=''; } return; }
+    const e=(S.events||[]).find(x=>x.id===S.evPop); if(!e){ S.evPop=null; return evPopPaint(); }
+    if(!m){ m=document.createElement('div'); m.id='evpop'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true');
+      m.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(10,20,35,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 10px 12px';
+      m.innerHTML='<div class="evpopbox" style="background:var(--bg,#fff);color:inherit;width:100%;max-width:680px;max-height:calc(100vh - 24px);overflow:auto;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);-webkit-overflow-scrolling:touch"><div style="position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:inherit;border-bottom:1px solid rgba(127,127,127,.25)"><b class="evpoptitle"></b><button type="button" class="mini" data-evpopclose="1" aria-label="Close guest list">✕ Close</button></div><div class="evpopbody" style="padding:6px 10px 14px"></div></div>';
+      document.body.appendChild(m); document.body.style.overflow='hidden'; }
+    const box=m.querySelector('.evpopbox'), body=m.querySelector('.evpopbody'), top=box.scrollTop;
+    const act=document.activeElement, keep=act&&body.contains(act)&&act.id?act.id:null;
+    m.querySelector('.evpoptitle').textContent=e.name+' · '+new Date(e.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    body.innerHTML=evCard(e,null).replace('<details class="card evt"','<details open class="card evt evpopcard"').replace(/ data-evpop="[^"]*"/,'');
+    box.scrollTop=top; if(keep){ const n=document.getElementById(keep); n&&n.focus(); } }
+  document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('[data-evpopclose]'); const pop=document.getElementById('evpop');
+    if(c||(pop&&e.target===pop)){ e.preventDefault(); S.evPop=null; evPopPaint(); return; }
+    if(pop&&e.target.closest('#evpop')){ if(e.target.closest('summary')) e.preventDefault(); if(e.target.closest('[data-egnew],[data-egedit]')){ S.evPop=null; evPopPaint(); } return; }
+    const sm=e.target.closest&&e.target.closest('details[data-evpop] > summary'); if(sm){ e.preventDefault(); S.evPop=sm.parentElement.dataset.evpop; evPopPaint(); } }, true);
+  window.evPopPaint=evPopPaint;
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.evPop){ S.evPop=null; evPopPaint(); } });
   function evCard(e,artHtml){
     const isRes = Array.isArray(e.guests) || e.booked!=null;
     if(!isRes) return `<div class="evline"><span class="etime">${esc(e.time||'')}</span><span><b>${esc(e.name)}</b>${e.detail?`<span class="note"> · ${esc(e.detail)}</span>`:''}</span><span class="tag t-${esc((e.category||'').toLowerCase().replace(/[^a-z]+/g,'-'))}">${esc(e.category||'')}</span></div>${guestTag(e)}`;
     const g=e.guests||[]; const manualP=g.filter(x=>x.manual).reduce((a,x)=>a+(+x.party||0),0); const booked = e.booked!=null ? (+e.booked||0)+manualP : g.reduce((a,x)=>a+(+x.party||0),0);
     const pct=e.capacity? Math.min(booked/e.capacity*100,100):0; const paid=g.reduce((a,x)=>a+(+x.paid||0),0);
-    return `<details class="card evt"${g.length?'':' data-empty'}><summary>${artHtml?`<div class="resrow">${artHtml}<div class="resdesc"><div class="what" style="font-weight:600">${esc(e.name)}</div><div class="note">${esc(e.time||'')}${e.time&&e.category?' · ':''}${esc(e.category||'')}</div>${e.detail?`<div class="rdet">${esc(e.detail)}</div>`:''}</div></div>`:''}<div class="top">${artHtml?`<div class="note glink">${g.length?'Guest list ›':(Array.isArray(e.guests)?'No guests yet':'')}</div>`:`<div><div class="what" style="font-weight:600">${esc(e.name)}</div><div class="note">${esc(e.time||'')}${e.time&&e.category?' · ':''}${esc(e.category||'')}</div></div>`}
+    return `<details class="card evt" data-evpop="${esc(e.id)}"${g.length?'':' data-empty'}><summary>${artHtml?`<div class="resrow">${artHtml}<div class="resdesc"><div class="what" style="font-weight:600">${esc(e.name)}</div><div class="note">${esc(e.time||'')}${e.time&&e.category?' · ':''}${esc(e.category||'')}</div>${e.detail?`<div class="rdet">${esc(e.detail)}</div>`:''}</div></div>`:''}<div class="top">${artHtml?`<div class="note glink">${g.length?'Guest list ›':(Array.isArray(e.guests)?'No guests yet':'')}</div>`:`<div><div class="what" style="font-weight:600">${esc(e.name)}</div><div class="note">${esc(e.time||'')}${e.time&&e.category?' · ':''}${esc(e.category||'')}</div></div>`}
       <div class="cnt">${booked}<small> ${e.unit||'guests'}${e.capacity?' of '+e.capacity:''}</small>${Array.isArray(e.guests)?`<div class="note" style="text-align:right">${g.length} ${g.length===1?'party':'parties'}${paid?' · '+money(paid)+' prepaid':''}</div>${ciCount(e,g)}`:''}</div></div>
       ${e.capacity?`<div class="bar" role="img" aria-label="${booked} of ${e.capacity} booked"><i style="width:${pct}%"></i></div>`:''}
       ${e.detail&&!artHtml?`<div class="note">${esc(e.detail)}</div>`:''}</summary>
@@ -7465,7 +7485,7 @@ Dave and Rick</div></details></div>
     const a=document.activeElement; if(!a||!a.id||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     const id=a.id, st=a.selectionStart, en=a.selectionEnd, val=a.value;
     queueMicrotask(()=>{ const b=document.getElementById(id); if(!b||b===document.activeElement) return; if(b.tagName!=='SELECT'&&b.value!==val&&val) b.value=val; b.focus({preventScroll:true}); try{ if(st!=null&&b.setSelectionRange) b.setSelectionRange(st,en); }catch(e){} }); }
-  function render(){ keepTyping(); if(['inventory','drawers','tipouts'].includes(S.panel)) setTimeout(invGate,0);
+  function render(){ setTimeout(()=>{ try{ window.evPopPaint&&window.evPopPaint(); }catch(_){} },0); keepTyping(); if(['inventory','drawers','tipouts'].includes(S.panel)) setTimeout(invGate,0);
     document.getElementById('main').classList.toggle('mainwide',S.panel==='sched');
     document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current', a.dataset.p===S.panel?'page':'false'));
     const daily=DAILY.includes(S.panel);
