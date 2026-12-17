@@ -5066,12 +5066,25 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     try{ for(const x of go){ const {id,...rest}=x; await db.collection('teamschedarchive').doc(`${id}--${Date.now().toString(36)}`).set({...rest,archivedAt:now,archivedBy:S.meName||''}); await db.collection('teamsched').doc(id).delete(); n++; } }
     catch(x){ S.tmMsg=n?`Deleted ${n}, then lost the connection. Try again.`:"Couldn't delete. Check your connection."; S.tmDel=false; render(); return; }
     S.tmNote=go.length>1?`Deleted ${n} days of ${cur.name}.`:''; S.tmEdit=null; S.tmDraft=null; S.tmDel=false; render(); }
+  // Toast reservations can be moved into an Experience or a Catch HQ table reservation (Rick, Dec 17 2026).
+  // Toast itself stays read-only, so the original is marked moved here and Rick cancels it in Toast.
+  S.orMv=S.orMv||{};
+  const orKey=(date,x)=>(date+'_'+(x.time||'')+'_'+String(x.phone||'').replace(/\D/g,'')+'_'+(x.table||'')+'_'+(x.name||'')).replace(/[^A-Za-z0-9_-]/g,'');
+  const orMoved=(date,x)=>S.orMv[orKey(date,x)]||null;
+  const or24=t=>{ const m=String(t||'').match(/(\d{1,2}):(\d{2})\s*([AP])?/i); if(!m) return ''; let h=+m[1]; if(m[3]){ const pm=/p/i.test(m[3]); if(pm&&h<12) h+=12; if(!pm&&h===12) h=0; } return String(h).padStart(2,'0')+':'+m[2]; };
+  async function orMark(to){ const f=S.orFrom; S.orFrom=null; if(!f) return; try{ await window.__db.collection('resmoved').doc(f.key).set({to,date:f.date,at:new Date().toISOString(),by:S.meName||''}); }catch(e){} }
+  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-ormv]'); if(!b) return; e.preventDefault(); e.stopPropagation();
+    const [date,i,kind]=b.dataset.ormv.split('|'); const day=((S.other&&S.other.days)||[]).find(z=>z.date===date); const x=day&&day.list[+i]; if(!x) return;
+    const nm=String(x.name||'').trim(), sp=nm.split(/\s+/), note=[x.notes,`Moved from Toast reservation${x.table?' (table '+x.table+')':''}`].filter(Boolean).join(' · ');
+    S.orFrom={key:orKey(date,x),date};
+    if(kind==='exp'){ const evs=resEvents().filter(ev=>ev.date===date); egNew(evs.length===1?evs[0].id:''); Object.assign(S.eg,{first:nm?sp[0]:'',last:nm?sp.slice(1).join(' '):'',party:+x.party||2,time:or24(x.time),phone:String(x.phone||'').replace(/\D/g,''),occasion:x.occasion||'',notes:note}); lsSet('hq.evtab','res'); render(); setTimeout(()=>{ const f=document.querySelector('.egform'); f&&f.scrollIntoView({block:'start'}); const n=document.getElementById(S.eg.event?(nm?'egtable':'egfirst'):'egev'); n&&n.focus(); },40); return; }
+    tbNew(date); Object.assign(S.tb.form,{time:or24(x.time)||S.tb.form.time,party:+x.party||2,name:nm,phone:String(x.phone||'').replace(/\D/g,''),occasion:x.occasion||'',notes:note}); lsSet('hq.evtab','book'); render(); setTimeout(()=>{ const n=document.getElementById(nm?'tbtime':'tbname'); n&&(n.scrollIntoView({block:'center'}),n.focus()); },40); }, true);
   function otherRes(isPast){
     const o=S.other; const days=(o&&o.days)||[];
     const t=new Date(); t.setHours(0,0,0,0);
     const up=days.filter(d=>isPast? new Date(d.date+'T23:59:00')<t : new Date(d.date+'T23:59:00')>=t).sort((a,b)=>isPast?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
     return `<h2 style="margin-top:10px">Other reservations</h2><div class="sub">Regular table reservations in Toast, by day${o&&o.updated?' · checked '+esc(o.updated):''}</div>`
-      + (up.length? up.map(d=>`<section class="daygroup"><div class="dhead">${longDay(d.date)} · ${d.list.reduce((a,x)=>a+(+x.party||0),0)} guests</div><section class="card"><ul class="guests" style="border-top:0;margin:0">${d.list.map(x=>`<li><div class="gtop"><b>${esc(x.time)} · ${esc(x.name)}</b><span class="pill ok">${+x.party||1} ${+x.party===1?'guest':'guests'}</span></div><div class="gmeta">${x.phone?`<span>${phone(x.phone)}</span>`:''}${x.table?`<span>Table ${esc(x.table)}</span>`:''}${x.area?`<span>${esc(x.area)}</span>`:''}${x.occasion?`<span>${esc(x.occasion)}</span>`:''}</div>${x.notes?`<div class="gnote">${esc(x.notes)}</div>`:''}</li>`).join('')}</ul></section></section>`).join('')
+      + (up.length? up.map(d=>`<section class="daygroup"><div class="dhead">${longDay(d.date)} · ${d.list.reduce((a,x)=>a+(+x.party||0),0)} guests</div><section class="card"><ul class="guests" style="border-top:0;margin:0">${d.list.map((x,i)=>`<li${orMoved(d.date,x)?' style="opacity:.6"':''}><div class="gtop"><b>${esc(x.time)} · ${esc(x.name)}</b><span class="pill ok">${+x.party||1} ${+x.party===1?'guest':'guests'}</span></div><div class="gmeta">${x.phone?`<span>${phone(x.phone)}</span>`:''}${x.table?`<span>Table ${esc(x.table)}</span>`:''}${x.area?`<span>${esc(x.area)}</span>`:''}${x.occasion?`<span>${esc(x.occasion)}</span>`:''}</div>${x.notes?`<div class="gnote">${esc(x.notes)}</div>`:''}${(()=>{ const mv=orMoved(d.date,x); if(mv) return `<div class="gnote" style="color:var(--good)">✓ Moved to ${esc(mv.to)}${mv.by?' by '+esc(mv.by):''}. Cancel it in Toast so the table opens up.</div>`; return !isPast&&tbCan()?`<div class="bagbtns" style="margin-top:6px"><button type="button" class="btn ghost" data-ormv="${esc(d.date)}|${i}|exp">Move to an Experience</button><button type="button" class="btn ghost" data-ormv="${esc(d.date)}|${i}|tb">Change as a table reservation</button></div>`:''; })()}</li>`).join('')}</ul></section></section>`).join('')
         : `<div class="card note">${isPast?'No past table reservations recorded yet.':'No other reservations booked in Toast for the next month.'}</div>`);
   }
   // Events hub (Rick, Dec 15 2026): Events and Reserve combined under Events, with folder tabs Entertainment / Reservations / Posts.
@@ -5237,7 +5250,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if('tbview' in d){ T.view=d.tbview; lsSet('hq.tbview',d.tbview); if(d.tbview!=='list') T.day=null; render(); return; }
     if('tbnew' in d){ tbNew(d.tbnew||T.day||''); render(); setTimeout(()=>{ const n=document.getElementById('tbname'); n&&n.scrollIntoView({block:'center'}); },30); return; }
     if('tbedit' in d){ const b=(T.list||[]).find(x=>x.id===d.tbedit); if(!b) return; T.form={id:b.id,date:b.booking_date,time:String(b.start_time).slice(0,5),party:b.party,area:b.area||'',table:(b.tables||[]).length>1?((S.tb.layout.areas||[]).flatMap(a=>a.combos||[]).find(c=>c.tables.join()===b.tables.join())||{}).n||'':(b.tables||[])[0]||'',name:b.name,phone:b.phone,email:b.email||'',occasion:b.occasion||'',notes:b.notes||''}; T.msg=''; render(); return; }
-    if('tbclose' in d){ T.form=null; T.msg=''; render(); return; }
+    if('tbclose' in d){ T.form=null; T.msg=''; S.orFrom=null; render(); return; }
     if('tbwk' in d){ const n=+d.tbwk; if(!n) T.wk=monOf(new Date()); else { const w=new Date(T.wk||monOf(new Date())); w.setDate(w.getDate()+7*n); T.wk=w; } render(); return; }
     if('tbmo' in d){ const n=+d.tbmo; if(!n) T.mo=isoOf(new Date()).slice(0,7); else { const x=new Date((T.mo||isoOf(new Date()).slice(0,7))+'-15T12:00'); x.setMonth(x.getMonth()+n); T.mo=isoOf(x).slice(0,7); } render(); return; }
     if('tbday' in d){ T.day=d.tbday||null; T.view='list'; render(); document.getElementById('main').scrollTop=0; return; }
@@ -5250,7 +5263,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       const body={date:f.date,time:f.time,party:+f.party,duration:tbTurn(+f.party),name:f.name,phone:f.phone,email:f.email,occasion:f.occasion,notes:f.notes,area:pick?pick.area:(f.area||''),tables:pick?pick.tables:[]};
       T.busy=true; render(); const r=await sb.rpc('tb_save',{p_id:f.id,p:body}); T.busy=false;
       if(r.error){ T.msg=/already booked/.test(r.error.message)?r.error.message.replace(/^.*?(Table)/,'$1')+'. Pick another table or time.':(r.error.message||"Couldn't save. Try again."); render(); return; }
-      T.err=false; T.msg=`${f.id?'Updated':'Booked'}: ${f.name}, party of ${f.party}, ${new Date(f.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} at ${tb12(f.time)}${pick?` · ${pick.area} table ${pick.tables.join(' + ')}`:''}.`; T.form=null; T.day=f.date; T.view='list'; await tbLoad(true); render(); return; } });
+      if(S.orFrom&&!f.id) await orMark('a table reservation ('+f.date.slice(5).replace('-','/')+' '+f.time+')'); T.err=false; T.msg=`${f.id?'Updated':'Booked'}: ${f.name}, party of ${f.party}, ${new Date(f.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} at ${tb12(f.time)}${pick?` · ${pick.area} table ${pick.tables.join(' + ')}`:''}.`; T.form=null; T.day=f.date; T.view='list'; await tbLoad(true); render(); return; } });
   // ===== Hand-added Experience guests (Rick, Dec 15 2026): phone/walk-in bookings for events already on the calendar.
   // Stored in event_manual_guests (contacts go to the owners-only ownerguestcontacts doc) and merged into each event's guest list here. =====
   S.mg=null; S.eg=null;
@@ -5296,7 +5309,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('change',e=>{ if(e.target.id==='egev'||e.target.id==='egparty'){ egRead(); render(); } });
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-egnew],[data-egsave],[data-egclose],[data-egedit],[data-egrm]'); if(!t) return; e.preventDefault(); e.stopPropagation(); const d=t.dataset, sb=window.__sb;
     if('egnew' in d){ egNew(d.egnew); render(); setTimeout(()=>{ const n=document.getElementById(d.egnew?'egfirst':'egev'); n&&(n.scrollIntoView({block:'center'}),n.focus()); },30); return; }
-    if('egclose' in d){ S.eg=null; render(); return; }
+    if('egclose' in d){ S.eg=null; S.orFrom=null; render(); return; }
     if('egedit' in d){ const g=(S.mg||[]).find(x=>x.id===d.egedit); if(!g) return; const ct=((S.gcontacts||{})[g.event_id]||{})['m-'+g.id]||{}; S.eg={id:g.id,event:g.event_id,first:g.first,last:g.last,party:g.party,time:String(g.arrival_time||'').slice(0,5),phone:ct.phone||'',email:ct.email||'',occasion:g.occasion||'',table:g.table_name||'',notes:g.notes||'',msg:S.isOwner?'':'Re-enter the phone number to save changes.',err:false,busy:false}; render(); setTimeout(()=>document.querySelector('.egform')?.scrollIntoView({block:'start'}),30); return; }
     if('egrm' in d){ if(!confirm('Remove this guest from the event?')) return; const r=await sb.rpc('eg_remove',{p_id:d.egrm}); if(!r.error) await mgLoad(); render(); return; }
     if('egsave' in d){ egRead(); const f=S.eg; f.err=true;
@@ -5306,7 +5319,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       if(f.email&&!/^\S+@\S+\.\S+$/.test(f.email)){ f.msg='That email doesn\'t look right (or leave it blank).'; render(); return; }
       f.busy=true; render(); const r=await sb.rpc('eg_save',{p_id:f.id,p:{event:f.event,first:f.first,last:f.last,party:+f.party,time:String(f.time||'').slice(0,5),phone:f.phone,email:f.email,occasion:f.occasion,table:f.table,notes:f.notes}}); f.busy=false;
       if(r.error){ f.msg=r.error.message||"Couldn't save. Try again."; render(); return; }
-      const ev=(S.events||[]).find(x=>x.id===f.event); S.eg=null; S.tb.msg=`${f.id?'Updated':'Added'} ${f.first} ${f.last} (party of ${f.party}) to ${ev?ev.name:'the event'}.`; S.tb.err=false; await mgLoad(); render(); return; } });
+      const ev=(S.events||[]).find(x=>x.id===f.event); if(S.orFrom&&!f.id) await orMark(ev?ev.name:'an Experience'); S.eg=null; S.tb.msg=`${f.id?'Updated':'Added'} ${f.first} ${f.last} (party of ${f.party}) to ${ev?ev.name:'the event'}.`; S.tb.err=false; await mgLoad(); render(); return; } });
 
   // ===== Online booking for Experiences without prepayment (Rick, Dec 15 2026) =====
   // Guests book at hq.fishermenscatch.com/book/ (edge function exp-book). Each Experience is off until an owner/GM turns it on here
@@ -7987,7 +8000,7 @@ Dave and Rick</div></details></div>
   setInterval(()=>{ if((S.panel==='reservations'||(S.panel==='events'&&['res','book'].includes(evTabCur())))&&!document.querySelector('main input:focus,main textarea:focus,main select:focus')) render(); },60000);
   if(S.limited&&isEmp()){ // read-only feeds for staff on shift (RLS allows employees to read only these two collections)
     db.collection('events').onSnapshot(s=>{ S.events = s.docs.map(d=>({id:d.id,...d.data()})); evMergeManual(); render(); }, ()=>{});
-    db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{});
+    db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{}); db.collection('resmoved').onSnapshot(s=>{ S.orMv={}; s.docs.forEach(d=>S.orMv[d.id]=d.data()); render(); }, ()=>{});
   db.collection('eventcheckins').onSnapshot(s=>{ S.checkins={}; s.docs.forEach(d=>S.checkins[d.id]=d.data()); render(); }, ()=>{}); }
   if(!S.full){ // granted extras for limited logins (Area Happenings, Story look); the database only answers if the role has the grant
     db.collection('localevents').onSnapshot(s=>{ S.local={}; s.docs.forEach(d=>S.local[d.id]=d.data()); if(S.panel==='events') render(); },()=>{});
@@ -8015,7 +8028,7 @@ Dave and Rick</div></details></div>
   db.collection('drawercounts').onSnapshot(s=>{ S.dcounts = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
   db.collection('staffphones').onSnapshot(s=>{ S.phones={}; s.docs.forEach(d=>S.phones[d.id]=d.data()); if(!(document.activeElement&&document.activeElement.matches('.phin'))) render(); },()=>{});
     db.collection('tipbags').onSnapshot(s=>{ S.bags = s.docs.map(d=>({id:d.id,...d.data()})); render(); }, ()=>{});
-  db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{});
+  db.doc('reservations/other').onSnapshot(s=>{ S.other = s.exists? s.data():null; render(); }, ()=>{}); db.collection('resmoved').onSnapshot(s=>{ S.orMv={}; s.docs.forEach(d=>S.orMv[d.id]=d.data()); render(); }, ()=>{});
   db.collection('events').onSnapshot(s=>{ S.events = s.docs.map(d=>({id:d.id,...d.data()})); evMergeManual(); render(); }, ()=>{});
   db.collection('localevents').onSnapshot(s=>{ S.local={}; s.docs.forEach(d=>S.local[d.id]=d.data()); if(S.panel==='events'&&!document.querySelector('#lzip:focus')) render(); },()=>{});
   db.doc('social/logos').onSnapshot(s=>{ S.social=s.exists?s.data():{}; if(S.panel==='settings'||(S.panel==='events'&&!S.camOpen)) render(); },()=>{});
