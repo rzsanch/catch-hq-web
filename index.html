@@ -5298,10 +5298,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Each render's pop-up is moved to a holder on the page body; handlers are on the document, so nothing else changes.
   (()=>{ const main=document.getElementById('main'); if(!main||!window.MutationObserver) return;
     const host=document.createElement('div'); host.id='egpophost'; document.body.appendChild(host);
-    new MutationObserver(recs=>{ const p=main.querySelector('.egpop');
-      if(p){ const z=parseFloat(main.style.getPropertyValue('--hqz'))||1; const inner=p.firstElementChild; if(inner) inner.style.zoom=z; const ae=document.activeElement, keep=ae&&p.contains(ae)?[ae,ae.selectionStart,ae.selectionEnd]:null; host.replaceChildren(p); if(keep&&document.activeElement!==keep[0]){ try{ keep[0].focus({preventScroll:true}); if(keep[1]!=null&&keep[0].setSelectionRange) keep[0].setSelectionRange(keep[1],keep[2]); }catch(e){} } return; }
-      if(!S.eg&&!S.tb.form) host.replaceChildren(); else if(recs.some(r=>r.target===main)) host.replaceChildren();
-    }).observe(main,{childList:true,subtree:true});
+    const mo=new MutationObserver(recs=>{ const p=main.querySelector('.egpop');
+      if(p){ const z=parseFloat(main.style.getPropertyValue('--hqz'))||1; const inner=p.firstElementChild; if(inner) inner.style.zoom=z; const ae=document.activeElement, keep=ae&&p.contains(ae)?[ae,ae.selectionStart,ae.selectionEnd]:null; host.replaceChildren(p); mo.takeRecords(); if(keep&&document.activeElement!==keep[0]){ try{ keep[0].focus({preventScroll:true}); if(keep[1]!=null&&keep[0].setSelectionRange) keep[0].setSelectionRange(keep[1],keep[2]); }catch(e){} } return; }
+      if(!S.eg&&!(S.tb&&S.tb.form)) host.replaceChildren(); else if(recs.some(r=>r.target===main&&r.addedNodes.length)) host.replaceChildren();
+    }); mo.observe(main,{childList:true,subtree:true});
   })();
   document.addEventListener('click',e=>{ if(e.target.matches&&e.target.matches('[data-egback]')){ e.preventDefault(); S.eg=null; S.tb.form=null; S.tb.msg=''; S.orFrom=null; render(); } });
   // One booking pop-up for everything (Rick, Dec 17 2026): "Booking for" picks an Experience or General booking (regular table reservation);
