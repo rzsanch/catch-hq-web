@@ -8266,6 +8266,9 @@ Dave and Rick</div></details></div>
     if(dayUnsub) dayUnsub();
     dayUnsub = db.collection('days').doc(id).onSnapshot(s=>{ S.day = s.exists? {date:id, ...s.data()} : null; render(); }, ()=>{});
   }
+  // Reopen on the last page (Rick, Dec 18 2026): a reload, iPhone memory clear or app update returns to where you were.
+  try{ if(!location.hash){ const last=localStorage.getItem('hq.lastpage')||''; if(/^#[\w\/%-]+$/.test(last)&&!/^#staff\//.test(last)&&PANELS.includes(last.slice(1).split('/')[0])) history.replaceState(null,'','#'+last.slice(1)); } }catch(x){}
+  window.addEventListener('hashchange',()=>{ try{ const h=location.hash; if(h&&!/^#staff\//.test(h)) localStorage.setItem('hq.lastpage',h); }catch(x){} });
   route();
 
   const timer=setTimeout(()=>{ if(!S.ok){ $('main').innerHTML='<div class="empty">Couldn\'t load The Catch HQ. Open it in claude.ai while signed in.</div>'; } },10000);
