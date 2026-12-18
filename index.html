@@ -8404,7 +8404,7 @@ Dave and Rick</div></details></div>
 :root[data-skin="harbor"] body{background:var(--bg)}
 :root[data-skin="harbor"] body::before{background:var(--hdr1)}
 /* header band */
-:root[data-skin="harbor"] header{background:linear-gradient(180deg,var(--hdr1) 0%,var(--hdr2) 100%);color:#fff;padding-block:14px 16px;border:0}
+:root[data-skin="harbor"] header{background:linear-gradient(180deg,var(--hdr1) 0%,var(--hdr2) 100%);color:#fff;padding-top:calc(14px + env(safe-area-inset-top,0px));padding-bottom:16px;border:0}
 :root[data-skin="harbor"] header .htitle h1{color:#fff;font-family:var(--display);font-weight:800;font-size:1.75rem;letter-spacing:.02em;text-transform:uppercase}
 @media (max-width:700px){:root[data-skin="harbor"] header .htitle h1{font-size:1.35rem}}
 :root[data-skin="harbor"] .hlogo{background:var(--hdr1)}
