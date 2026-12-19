@@ -3636,7 +3636,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     <a href="#promos" data-p="promos"><svg viewBox="0 0 24 24"><path d="M3 11v2l13 5V6L3 11zM16 8a4 4 0 0 1 0 8M6 14l1 5h3l-1-4"/></svg>Specials</a>
     <a href="#events" data-p="events"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a>
     <a href="#reservations" data-p="reservations"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>Reserve</a>
-    <a href="#inventory" data-p="inventory"><svg viewBox="0 0 24 24"><path d="M9 2h6M10 2v4l-3 4v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V10l-3-4V2M7 13h10"/></svg>Inventory</a>
+    <a href="#inventory" data-p="inventory"><svg viewBox="0 0 24 24"><path d="M9 2h6M10 2v4l-3 4v10a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V10l-3-4V2M7 13h10"/></svg>Products</a>
     <a href="#clockins" data-p="clockins"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>Clock-ins</a>
     <a href="#club" data-p="club"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4M16 3l-2 3M8 3l2 3"/></svg>Club</a>
     <a href="#screens" data-p="screens" hidden><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Screens</a>
@@ -3779,7 +3779,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     Object.keys(M).forEach(k=>add(k));
     return Object.values(by).filter(o=>o.key>='2026-01').sort((a,b)=>a.key.localeCompare(b.key)).map(o=>({...o, m:M[o.key]||null, sales:M[o.key]?+M[o.key].sales||0:null})); }
   function costCsv(name,head,rows){ const q=v=>{ const t=v==null?'':String(v); return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }; taDownload(name,[head,...rows].map(r=>r.map(q).join(',')).join('\r\n')); }
-  // Food & bar cost live in Inventory → Reporting for owners and GMs (Rick, Dec 19 2026); Owners keeps the rest.
+  // Food & bar cost live in Products → Reporting for owners and GMs (Rick, Dec 19 2026); Owners keeps the rest.
   function costEmbed(area){ const C=S.cost, keep=C.area; C.area=area; let h=''; try{ h=costsView(true); } finally { C.area=keep; } return h; }
   function costsView(embed){ const C=S.cost; if(!embed&&(C.area==='food'||C.area==='bar')) C.area='margin'; const bar=C.area==='bar';
     if(C.area==='week') return weeklyView();
@@ -3873,7 +3873,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="note">Purchase-based: invoices ÷ Toast bar sales. Breakthru, Ventura Coast Brewery and part of Pac Bev aren't connected yet, so beer cost is understated. Months before September have no Toast sales here yet, so they’re left out of the %.</div></section>
     ${(()=>{ const vend={}, last={}; (S.binv||[]).forEach(d=>{ const v=d.vendor||'–'; if((d.date||'')>='2026-01-01') vend[v]=(vend[v]||0)+(+d.total||0); if(!last[v]||d.date>last[v]) last[v]=d.date; }); const vr=Object.entries(vend).sort((a,b)=>b[1]-a[1]); if(!vr.length) return ''; const tot=vr.reduce((a,[,x])=>a+x,0);
       return `<section class="card"><h2>Bar purchases by vendor (YTD)</h2><div class="scroll"><table class="wide"><thead><tr><th>Vendor</th><th class="r">Bar purchases</th><th>Latest delivery</th></tr></thead><tbody>${vr.map(([v,a])=>`<tr><td>${esc(v)}</td><td class="r">${m0(a)}</td><td>${esc(cMD(last[v]||''))}</td></tr>`).join('')}</tbody><tfoot><tr><th>Total</th><th class="r">${m0(tot)}</th><th></th></tr></tfoot></table></div></section>`; })()}
-    ${rep?`<section class="card"><h2>Latest count: usage vs. sales · ${esc(cMD(rep.from))}–${esc(cMD(rep.to))}</h2><div class="tiles">${tile('Used (cost)',m0(rep.totals&&rep.totals.usedCost))}${tile('Gap $',m0(rep.totals&&rep.totals.varCost),'used − sold')}${tile('Pour cost',rep.totals&&rep.totals.pourCostPct!=null?(+rep.totals.pourCostPct).toFixed(1)+'%':'–')}</div><div class="note">Full report: Inventory → Reporting → Usage &amp; variance.</div></section>`:''}
+    ${rep?`<section class="card"><h2>Latest count: usage vs. sales · ${esc(cMD(rep.from))}–${esc(cMD(rep.to))}</h2><div class="tiles">${tile('Used (cost)',m0(rep.totals&&rep.totals.usedCost))}${tile('Gap $',m0(rep.totals&&rep.totals.varCost),'used − sold')}${tile('Pour cost',rep.totals&&rep.totals.pourCostPct!=null?(+rep.totals.pourCostPct).toFixed(1)+'%':'–')}</div><div class="note">Full report: Products → Reporting → Usage &amp; variance.</div></section>`:''}
     ${costBtns('bsum')}`; }
   function barInvList(){ const C=S.cost, q=C.q.trim().toLowerCase();
     return (S.binv||[]).filter(d=>(!C.vendor||d.vendor===C.vendor)&&(!C.month||(d.date||'').startsWith(C.month))&&(!q||(d.invoice||'').toLowerCase().includes(q)||(d.lines||[]).some(l=>(l.n||'').toLowerCase().includes(q)||(l.p||'').toLowerCase().includes(q)||(l.i||'')===q))).sort((a,b)=>b.date.localeCompare(a.date)||a.vendor.localeCompare(b.vendor)); }
@@ -3974,7 +3974,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     L.sort(M.sort==='pct'?(a,b)=>(b.pct??-1)-(a.pct??-1):M.sort==='name'?(a,b)=>a.name.localeCompare(b.name):(a,b)=>b.qty-a.qty);
     const done=L.filter(d=>d.cost!=null).length;
     const sortb=`<div class="ifilters no-print"><select class="mgsort" aria-label="Sort"><option value="sold"${M.sort==='sold'?' selected':''}>Most sold</option><option value="pct"${M.sort==='pct'?' selected':''}>Highest cost %</option><option value="name"${M.sort==='name'?' selected':''}>A–Z</option></select></div>`;
-    return sortb+`<section class="card"><h2>Plates · ${done} of ${L.length} fully costed</h2><div class="note">A plate is fully costed when every line has an amount and a priced product or batch recipe. Tap a plate to see which lines are missing and why; fix them in Inventory → Recipes (food) or in Food unit costs. ~ = mixes weight and volume (assumes water weight); est. = pack size read from Sysco's text.</div>
+    return sortb+`<section class="card"><h2>Plates · ${done} of ${L.length} fully costed</h2><div class="note">A plate is fully costed when every line has an amount and a priced product or batch recipe. Tap a plate to see which lines are missing and why; fix them in Products → Recipes (food) or in Food unit costs. ~ = mixes weight and volume (assumes water weight); est. = pack size read from Sysco's text.</div>
       <div class="scroll tscroll"><table class="wide vartable"><thead><tr><th>Plate</th><th>Section</th><th class="r">Cost</th><th class="r">Price</th><th class="r">Food cost %</th><th class="r">Sold</th><th class="r">Avg sale</th></tr></thead><tbody>
       ${L.map(d=>{ const open=M.open==='p:'+d.id; return `<tr class="drow${open?' open':''}" data-mgopen="p:${esc(d.id)}" tabindex="0" role="button" aria-expanded="${open}"><td><span class="dchev" aria-hidden="true">${open?'▾':'▸'}</span> ${esc(d.name)}${d.miss.length?` <span class="note" style="color:var(--warn)">${d.miss.length} line${d.miss.length>1?'s':''} missing</span>`:''}${d.approx?' <span class="note">~</span>':''}${d.est?' <span class="note">est.</span>':''}</td><td class="note">${esc(d.section)}</td><td class="r">${d.cost!=null?m2(d.cost):d.partial?`<span class="note">${m2(d.partial)}+</span>`:'–'}</td><td class="r">${d.price!=null?m2(d.price):d.mp?'MP':'–'}</td><td class="r">${mgPctCell(d.pct)}</td><td class="r">${d.qty?Math.round(d.qty)+(d.shared?' <span class="note">all sizes</span>':''):''}</td><td class="r">${d.avg!=null?m2(d.avg):''}</td></tr>${open?`<tr class="ddet"><td colspan="7">${d.lines.map(x=>`<div>${esc(x.qty??'?')} ${esc(x.unit||'')} ${esc(x.n||'')} ${x.cost!=null?`= <b>${m2(x.cost)}</b>`:`<span class="note" style="color:var(--warn)">— ${esc(x.why)}</span>`}</div>`).join('')}</td></tr>`:''}`; }).join('')}</tbody></table></div></section>${costBtns('mgp')}`; }
   function mgUnitsView(){ const M=S.mg, q=mgNorm(M.q); const used={}; Object.values(S.frecipes||{}).forEach(r=>(r.lines||[]).forEach(l=>{ if(l.p){ (used[l.p]=used[l.p]||[]).push(r.name); } }));
@@ -5605,7 +5605,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(f.dataset.sigpairform){ e.preventDefault(); const code=f.querySelector('[name=code]').value.trim(); G.busy=true; render(); sigDo(async()=>{ const r=await sb.rpc('signage_pair_claim',{p_code:code,p_screen:f.dataset.sigpairform}); G.busy=false; if(!r.error) G.pair=null; return r; },'Connected! The TV starts playing in a few seconds.'); }
     if(f.dataset.sigruleform){ e.preventDefault(); const s=sigReadSched(f); G.addRule=null; sigDo(()=>sb.from('signage_rules').insert({screen_id:f.dataset.sigruleform,playlist_id:f.querySelector('[name=pl]').value,...s,priority:G.rules.length}),'Schedule change added.'); }
     if(f.dataset.sigitemform){ e.preventDefault(); const s=sigReadSched(f); G.edit=null; sigDo(async()=>{ const r=await sb.from('signage_items').update(s).eq('id',f.dataset.sigitemform); await sigTouch(G.pl); return r; },'Schedule saved.'); } });
-  const TABNAMES={dash:'My Dashboard',perf:'Performance',audit:'Daily Audit',msgs:'Team Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Inventory',clockins:'Clock-ins',club:"Captain's Club",screens:'Screens'};
+  const TABNAMES={dash:'My Dashboard',perf:'Performance',audit:'Daily Audit',msgs:'Team Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Products',clockins:'Clock-ins',club:"Captain's Club",screens:'Screens'};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
   // Roles & access (Rick, Dec 12 2026): extra parts of the app granted to a role in Settings → Security.
   const isEmp=()=>S.role==='employee'||(S.extra||[]).includes('employee');
@@ -5781,11 +5781,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['team','My Schedule / Team Schedule','My Dashboard',false,'The posted team schedule (My Dashboard → My Schedule; Team Schedule on the In Store login)'],
     ['events','Events: Entertainment','Events',false,'Events → Entertainment: the events calendar, bands and guest lists (what they can change is under Events actions)'],
     ['reservations','Events: Book Reservation','Events',false,'Events → Book Reservation: the Events sub-tab (ticketed events, guest lists, wine club RSVPs) and General Bookings (table reservations), plus Toast reservations'],
-    ['inventory','Inventory','Sidebar',false,'See bar and food inventory (what they can change is set under Inventory actions)'],
+    ['inventory','Products','Sidebar',false,'See bar and food products: inventory counts, recipes, menu prices (what they can change is set under Products actions)'],
     ['sched','Build Schedule','Sidebar',false,'See the Build Schedule tab (what they can do there is set under Scheduling actions)'],
     ['club',"Captain's Club",'Sidebar',false,"Look up Captain's Club guests and rewards"],
     ['costs','Owners','Settings',true,'Owner reports: margins, servers & mailer, weekly report, documents (and food and bar cost)'],
-    ['costs_fb','Food & bar cost','Inventory',true,'Inventory → Reporting: food cost, bar cost, bar count variance and daily bar usage (vendor invoices and prices)'],
+    ['costs_fb','Food & bar cost','Products',true,'Products → Reporting: food cost, bar cost, bar count variance and daily bar usage (vendor invoices and prices)'],
     ['screens','Screens','Settings',false,'Settings → Screens: TV screens, playlists, slides and preview pictures (changing them is under Screens actions)'],
     ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers (Settings → Employees → Employee Info)'],
     ['vendors','Vendor Management','Settings',true,'Vendor list, profiles and invoices'],
@@ -5804,11 +5804,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['act_sched_labor','See labor cost','Scheduling actions',true,'Labor $ and labor % while building (wages stay hidden)'],
     ['act_punches','See time punches','Scheduling actions',true,'Clock-in and clock-out times on the schedule'],
     ['act_change_emails','Turn shift-change emails on or off','Scheduling actions',true,'The automatic email employees get when a published shift changes'],
-    ['act_inv_count','Enter counts','Inventory actions',true,'Type counts, move a product to another area, add count photos and order requests'],
-    ['act_inv_finish','Start, finish, reopen or cancel a count','Inventory actions',true,'Open a new count, lock it when done, or reopen it to fix a number'],
-    ['act_inv_delete','Delete a count','Inventory actions',true,'Permanently remove a count, including a finished one'],
-    ['act_inv_recipes','Edit drink and food recipes','Inventory actions',true,'Add, change or remove recipes and liquor choices'],
-    ['act_inv_products','Add and edit products','Inventory actions',true,'Add new products, rename, move, set pars or remove products'],
+    ['act_inv_count','Enter counts','Products actions',true,'Type counts, move a product to another area, add count photos and order requests'],
+    ['act_inv_finish','Start, finish, reopen or cancel a count','Products actions',true,'Open a new count, lock it when done, or reopen it to fix a number'],
+    ['act_inv_delete','Delete a count','Products actions',true,'Permanently remove a count, including a finished one'],
+    ['act_inv_recipes','Edit drink and food recipes','Products actions',true,'Add, change or remove recipes and liquor choices'],
+    ['act_inv_products','Add and edit products','Products actions',true,'Add new products, rename, move, set pars or remove products'],
     ['act_drawer_count','Enter drawer counts','Tips & drawers actions',true,'Mark a drawer OK or type the amount counted'],
     ['act_tip_bags','Record tip bag counts','Tips & drawers actions',true,'Mark a kitchen tip bag OK or type what was in it'],
     ['act_tips_paid','Mark tips paid','Tips & drawers actions',true,'Clear tips owed once the person is paid'],
