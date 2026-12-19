@@ -5474,13 +5474,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   S.mb={rows:null,busy:false,msg:'',err:false,asof:null};
   async function mbLoad(){ const sb=window.__sb; if(!sb) return; const r=await sb.from('menu_board_prices').select('*').order('board').order('key'); if(!r.error){ S.mb.rows=r.data||[]; }
     const f=await sb.rpc('menu_board_feed'); if(!f.error&&f.data) S.mb.asof=f.data.asof; render(); }
-  function mbView(){ const M=S.mb; if(!M.rows){ setTimeout(mbLoad,0); return '<div class="note">Loading…</div>'; }
+  function mbView(kind){ const M=S.mb; if(!M.rows){ setTimeout(mbLoad,0); return '<div class="note">Loading…</div>'; }
     const names={tv1:'TV 1 · Fish & Chips, Grill',tv2:'TV 2 · Tacos, Sandwiches',tv3:'TV 3 · Drinks, Draft Beer'};
     const money=v=>v==null?'—':'$'+(Math.round(+v)===+v?String(+v):(+v).toFixed(2));
     const can=S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm');
     const flag=r=>r.fixed!=null?'<span class="pill">Not in Toast · fixed price</span>':!r.item_guid?'<span class="pill bad">Toast item not found</span>':(r.mod_group&&!r.option_guid)?'<span class="pill bad">Toast option not found</span>':'<span class="pill ok">From Toast</span>';
     const src=r=>r.fixed!=null?'':esc([r.item_name,r.option_name].filter(Boolean).join(' › '));
-    const groups=['tv1','tv2','tv3'].map(b=>{ const L=M.rows.filter(r=>r.board===b); return `<section class="card"><h2 style="margin:0 0 6px">${esc(names[b])} <a class="linkbtn" href="/tv/menu/?b=${b}" target="_blank" rel="noopener">Open board ↗</a></h2>
+    const groups=(kind==='bar'?['tv3']:kind==='food'?['tv1','tv2']:['tv1','tv2','tv3']).map(b=>{ const L=M.rows.filter(r=>r.board===b); return `<section class="card"><h2 style="margin:0 0 6px">${esc(names[b])} <a class="linkbtn" href="/tv/menu/?b=${b}" target="_blank" rel="noopener">Open board ↗</a></h2>
       <div style="overflow-x:auto"><table class="wide" style="width:100%"><thead><tr><th style="text-align:left">On the board</th><th>Price</th><th style="text-align:left">Toast item</th><th></th></tr></thead><tbody>
       ${L.map(r=>{ const now=r.fixed!=null?r.fixed:r.last_price, chg=r.tv_was!=null&&now!=null&&+r.tv_was!==+now; return `<tr><td>${esc(r.label)}</td><td style="text-align:center;font-weight:700">${money(now)}${chg?`<div class="note">old menu ${money(r.tv_was)}</div>`:''}</td><td class="note">${src(r)}</td><td>${flag(r)}</td></tr>`; }).join('')}
       </tbody></table></div></section>`; }).join('');
@@ -5492,9 +5492,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     S.mb.err=!!(r.error||!(r.data&&r.data.ok)); S.mb.msg=S.mb.err?((r.error&&r.error.message)||"Toast didn't answer. Try again in a minute."):'Prices updated from Toast. The TVs pick them up within 10 minutes.'; await mbLoad(); });
   function sigHere(){ return S.panel==='screens'||(S.panel==='settings'&&lsGet('hq.settab','')==='screens'); }
   function screensView(){ if(!sigCan()) return '<div class="empty">You don\'t have access to Screens.</div>'; const G=S.sig; if(!G.loaded){ sigLoad(true); return '<div><h1>Screens</h1><div class="sub">Loading…</div></div>'; } setTimeout(()=>sigLoad(),0);
-    const tabs=foldTabs([['screens','Screens'],['playlists','Playlists'],['assets','Assets'],['prices','Menu prices']],G.tab,'data-sigtab');
+    if(G.tab==='prices') G.tab='screens'; const tabs=foldTabs([['screens','Screens'],['playlists','Playlists'],['assets','Assets']],G.tab,'data-sigtab');
     const msg=G.msg?`<div class="note" role="status" style="color:${G.err?'var(--bad,#c62828)':'var(--good)'};margin:6px 0">${esc(G.msg)}</div>`:'';
-    const body=G.tab==='prices'?mbView():G.tab==='playlists'?sigPlaylists():G.tab==='assets'?sigAssets():sigScreens();
+    const body=G.tab==='playlists'?sigPlaylists():G.tab==='assets'?sigAssets():sigScreens();
     const ro=!sigEdit(); return `<div><h1>Screens</h1><div class="sub">The TVs in the restaurant · ${ro?'view only (changing screens is under Screens actions in Security)':'changes show on the TVs within about 30 seconds'}</div></div><div class="sigwrap">${tabs}${msg}${ro?`<fieldset disabled style="border:0;padding:0;margin:0;min-width:0">${body}</fieldset>`:body}</div>`; }
   /* "On this screen" previews (Dec 16 2026): what each TV is showing now, plus what its schedule swaps in, tap to enlarge */
   function sigNowLA(){ const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,weekday:'short'}).formatToParts(new Date()); const g=t=>(p.find(x=>x.type===t)||{}).value;
@@ -6518,14 +6518,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function invOpen(){ return ['bar','food'].filter(k=>{ const c=INVS[k].st.cur; return c&&!c.closed; }); }
   function invSwitch(pg){ pg=pg||invPage(); const open=invOpen(); const solo=open.length===1; const counting=!!(INV.st.cur&&!INV.st.cur.closed);
     const pend=S.full?S.menureqs.filter(q=>q.status!=='published'&&q.status!=='dismissed').length:0;
-    const pages=[['count','Inventory'],['recipes','Recipes'],...((S.full||gr('costs_fb'))?[['reports','Reporting']]:[]),...(S.full?[['menuq','Pending Toast Changes'+(pend?` (${pend})`:'')]]:[])];
+    const pages=[['count','Inventory'],['recipes','Recipes'],...((S.full||gr('costs_fb'))?[['reports','Reporting']]:[]),...(S.full?[['menuq','Pending Changes'+(pend?` (${pend})`:'')]]:[]),...(sigCan()?[['mprices','Menu Prices']]:[])];
     const nav=`<div class="seg" role="tablist" aria-label="Inventory pages">${pages.map(([k,l])=>`<button type="button" role="tab" aria-selected="${pg===k}" class="${pg===k?'on':''}" data-imenu="${k}">${esc(l)}</button>`).join('')}</div>`;
     return `${solo?'':`<div class="seg" role="tablist" aria-label="Bar or food">${['bar','food'].map(k=>`<button type="button" role="tab" aria-selected="${S.invKind===k}" class="${S.invKind===k?'on':''}" data-invkind="${k}">${k==='bar'?'Bar':'Food'}</button>`).join('')}</div>`}${nav}${counting&&pg==='count'?`<div class="imenu"><button type="button" class="mini menubtn" data-imenu="toggle" aria-haspopup="true" aria-expanded="${!!S.invMenu}">More ▾</button>${S.invMenu?`<div class="menupop" role="menu"><button type="button" role="menuitem" data-imenu="add">+ Add new product</button><button type="button" role="menuitem" data-imenu="photo">Photo of Hardcopy</button><button type="button" role="menuitem" data-imenu="order">Order Products${(()=>{const n=INV.st.cat.filter(p=>iorder(p.id)>0).length; return n?` (${n})`:'';})()}</button></div>`:''}</div>`:''}`; }
-  // Inventory is one area (Rick, Dec 19 2026): Bar / Food on top, then Count · Recipes · Reporting · Pending Toast Changes; the page below follows both.
-  function invPage(){ return S.rep.on&&(S.full||gr('costs_fb'))?'reports':S.mq.on&&S.full?'menuq':S.rec.on?'recipes':'count'; }
+  // Inventory is one area (Rick, Dec 19 2026): Bar / Food on top, then Count · Recipes · Reporting · Pending Changes · Menu Prices (moved from Screens); the page below follows both.
+  function invPage(){ return S.invMp&&sigCan()?'mprices':S.rep.on&&(S.full||gr('costs_fb'))?'reports':S.mq.on&&S.full?'menuq':S.rec.on?'recipes':'count'; }
   function inventory(){ { const open=invOpen(); if(open.length===1) S.invKind=open[0]; } INV=INVS[S.invKind]||INVS.bar; const pg=invPage(); S.rec.kind=S.invKind==='food'?'food':'bar'; S.repKind=S.rec.kind;
     const top=`<div class="invtop invin invnav" style="margin:0 0 10px">${invSwitch(pg)}</div>`;
-    return top+(pg==='reports'? reportsView() : pg==='menuq'? menuChangesView() : pg==='recipes'? (S.rec.kind==='food'? foodRecipesView() : recipesView()) : inventoryInner()); }
+    return top+(pg==='mprices'? mbView(S.invKind==='food'?'food':'bar') : pg==='reports'? reportsView() : pg==='menuq'? menuChangesView() : pg==='recipes'? (S.rec.kind==='food'? foodRecipesView() : recipesView()) : inventoryInner()); }
 
   // ---- Drink recipes (bar): how much of each bottle goes into each Toast drink ----
   const recId=n=>String(n||'').toLowerCase().replace(/&amp;/g,'and').replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||('drink-'+Date.now().toString(36));
@@ -8243,7 +8243,8 @@ Dave and Rick</div></details></div>
     const tw=e.target.closest('[data-tipwk]'); if(tw){S.tipWk=+tw.dataset.tipwk; render(); return;}
     const ik=e.target.closest('[data-invkind]'); if(ik){ S.invKind=ik.dataset.invkind; INV=INVS[S.invKind]; S.rec.kind=S.invKind; S.repKind=S.invKind; Object.assign(S.cost,{vendor:'',month:'',q:'',open:null}); S.rec.edit=null; S.frec.edit=null; render(); document.getElementById('main').scrollTop=0; return; }
     INV=INVS[S.invKind]||INVS.bar;
-    const mn=e.target.closest('[data-imenu]'); if(mn){ const v=mn.dataset.imenu; if(v==='toggle'){ S.invMenu=!S.invMenu; render(); return; } S.invMenu=false;
+    const mn=e.target.closest('[data-imenu]'); if(mn){ const v=mn.dataset.imenu; if(v==='toggle'){ S.invMenu=!S.invMenu; render(); return; } S.invMenu=false; S.invMp=false;
+      if(v==='mprices'){ S.rec.on=false; S.mq.on=false; S.rep.on=false; S.invMp=true; render(); document.getElementById('main').scrollTop=0; return; }
       if(v==='count'){ S.rec.on=false; S.mq.on=false; S.rep.on=false; render(); document.getElementById('main').scrollTop=0; return; }
       if(v==='reports'){ S.rec.on=false; S.mq.on=false; S.rep.on=true; render(); document.getElementById('main').scrollTop=0; return; }
       if(v==='menuq'){ S.rep.on=false; S.rec.on=false; S.mq.on=true; S.mq.tab='pending'; render(); document.getElementById('main').scrollTop=0; return; }
