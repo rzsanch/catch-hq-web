@@ -6614,7 +6614,23 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return `<section class="card"><h2>Bar count variance</h2><div class="sub">Each product off by the dollar limit or more since the count before. Same as the email sent when a count is finished.</div>${pick}${barRepBox(barRepGet('variance',keyOf(cur)))}</section>`; }
   // Daily usage in the app's own table style (Rick, Dec 19 2026); same numbers as the morning email.
   S.useData=S.useData||{};
-  function repBarUsage(){ if((S.repKind||'bar')==='food') return repKindBar()+repFoodSoon('daily usage');
+  // Food daily usage from Toast food sales × menu portions (Rick, Dec 19 2026)
+  S.fuseData=S.fuseData||{};
+  function repFoodUsage(){ const y=new Date(Date.now()-864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}); const d=S.repBU||y;
+    let r=S.fuseData[d]; if(!r){ S.fuseData[d]={loading:true}; window.__sb.rpc('owner_food_usage_data',{p_day:d}).then(({data,error})=>{ S.fuseData[d]=error||!data?{err:"Couldn't load this day."}:data; if(S.panel==='inventory'&&S.rep.on) render(); }); r=S.fuseData[d]; }
+    const pickD=`<label class="note">Day <input type="date" data-repbu="1" value="${esc(d)}" max="${esc(y)}"></label>`;
+    if(r.loading) return repKindBar()+pickD+'<div class="note">Loading…</div>'; if(r.err) return repKindBar()+pickD+`<div class="note">${esc(r.err)}</div>`;
+    const rows=r.rows||[]; const cost=rows.reduce((t,x)=>t+(+x.cost||0),0), sales=+r.sales||0, cov=+r.covered||0;
+    const amt=x=>[+x.lb>0?(+x.lb).toFixed(+x.lb<10?2:1)+' lb':'', +x.ea>0?(+x.ea)+' ea':''].filter(Boolean).join(' + ');
+    const grp={}; rows.forEach(x=>{ const g=x.g||'Other'; (grp[g]=grp[g]||[]).push(x); }); Object.values(grp).forEach(L=>L.sort((a,b)=>(+b.cost||0)-(+a.cost||0)||(+b.lb||0)-(+a.lb||0)));
+    const gn=Object.keys(grp).sort((a,b)=>a==='Seafood'?-1:b==='Seafood'?1:a==='Other'?1:b==='Other'?-1:a.localeCompare(b));
+    const prep=r.prep||[], unc=r.unconverted||[];
+    return `${repKindBar()}${pickD}<div class="tiles"><div class="tile"><div class="k">Food items sold</div><div class="n">${esc(String(Math.round(+r.items||0)))}</div></div><div class="tile"><div class="k">Food sales</div><div class="n">${money(sales,0)}</div></div><div class="tile"><div class="k">Covered by portions</div><div class="n">${sales?Math.round(cov/sales*100)+'%':'–'}</div></div><div class="tile"><div class="k">Expected cost (main items)</div><div class="n">${money(cost,0)}</div></div></div>
+    <section class="card"><h2>Food · ${esc(fmtDay(d))}</h2>${rows.length?`<div class="scroll tscroll"><table class="wide vartable"><thead><tr><th>Product</th><th class="r">Should have been used</th><th class="r">Cost</th></tr></thead><tbody>${gn.map(g=>{ const L=grp[g]; return `<tr class="grprow"><th colspan="2" scope="colgroup"><span class="gname">${esc(g)} <span class="note">· ${L.length}</span></span></th><th class="r">${money(L.reduce((t,x)=>t+(+x.cost||0),0))}</th></tr>`+L.map(x=>`<tr><td>${esc(x.name)}</td><td class="r">${esc(amt(x))}</td><td class="r">${x.cost==null?'<span class="note">no cost</span>':money(x.cost)}</td></tr>`).join(''); }).join('')}
+      ${prep.length?`<tr class="grprow"><th colspan="3" scope="colgroup"><span class="gname">Kitchen prep (made in house) <span class="note">· ${prep.length}</span></span></th></tr>`+prep.map(x=>`<tr><td>${esc(x.name)}</td><td class="r">${(+x.oz/16).toFixed(1)} lb${+x.oz>=128?' · '+(+x.oz/128).toFixed(1)+' gal':''}</td><td class="r">–</td></tr>`).join(''):''}</tbody></table></div>`:'<div class="note">No food sales in Toast for this day.</div>'}
+    ${unc.length?`<div class="note"><b>Not covered yet</b> (no portions in Catch HQ): ${esc(unc.map(u=>u.item+' ×'+(+u.qty)).join(', '))}.</div>`:''}
+    <div class="note">From that day's Toast food sales × the menu portions in Catch HQ (Food Recipes), using the piece count and 5/8 oz size rung in Toast and the protein picked for tacos, sandwiches and bowls. Fish Market items are by the pound. Portions are still marked "to confirm with the kitchen", so treat these as estimates. Cost covers the main ingredients only (proteins, fries, bread, cheese); sides picked with a plate and prep sauces aren't costed yet. Seafood is from Andersen per lb; Sysco cases are split by their pack size.</div></section>`; }
+  function repBarUsage(){ if((S.repKind||'bar')==='food') return repFoodUsage();
     const y=new Date(Date.now()-864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}); const d=S.repBU||y;
     let r=S.useData[d]; if(!r){ S.useData[d]={loading:true}; window.__sb.rpc('owner_bar_usage_data',{p_day:d}).then(({data,error})=>{ S.useData[d]=error||!data?{err:"Couldn't load this day."}:data; if(S.panel==='inventory'&&S.rep.on) render(); }); r=S.useData[d]; }
     const pickD=`<label class="note">Day <input type="date" data-repbu="1" value="${esc(d)}" max="${esc(y)}"></label>`;
