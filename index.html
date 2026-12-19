@@ -6618,7 +6618,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.dataset.dtvscan&&!S.tv.scanning) dtvScan(); });
   window.addEventListener('hashchange',()=>{ if(S.tv&&S.tv.chOpen&&location.hash!=='#tvs'){ S.tv.chOpen=false; tvChModal(); } });
   function tvsView(){ if(!S.tv) return ''; setTimeout(tvChModal,0); if(!tvCan()) return '<div class="empty">You don\'t have access to TVs.</div>'; const T=S.tv; if(!T.loaded){ setTimeout(tvLoad,0); return '<div><h1>TVs</h1></div><div class="note">Loading…</div>'; }
-    const c=T.cfg||{}; const ins=(c.inputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n); const outs=(c.outputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n);
+    const c=T.cfg||{};
+    // What each source is on right now: a DirecTV box on that input shows its channel (Rick, Dec 19 2026)
+    const srcNow=i=>{ const k=(c.dtv||[]).findIndex(b=>b&&+b.input===+i); if(k<0) return ''; const st=(T.dtv||{})[k+1]; if(!st||!st.ch) return ''; const nm=dtvName(c,st.ch)||String(st.callsign||'').replace(/HD$/,'').trim(); return 'Ch '+st.ch+(nm?' '+nm:'')+(st.title?' · '+st.title:''); };
+    const srcLbl=i=>{ const n=(c.inputs||[])[i-1]||'Input '+i, w=srcNow(i); return w?n+' — '+w:n; };
+    const ins=(c.inputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n).map(([i])=>[i,srcLbl(i)]); const outs=(c.outputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n);
     const live=(T.bridges||[]).filter(b=>Date.now()-new Date(b.last_seen)<30000); const lastB=(T.bridges||[])[0];
     const here=lanOK()&&c.host; const dis=T.busy?' disabled':'';
     const status=`<section class="card"><div class="tiles">
@@ -6630,7 +6634,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const scenes=(c.scenes||[]).filter(s=>s&&s.name);
     const quick=`<section class="card"><h2>Quick changes</h2>${scenes.length?`<div class="bagbtns">${scenes.map(s=>`<button type="button" class="btn" data-tvscene="${+s.n}"${dis}>${esc(s.name)}</button>`).join('')}</div>`:'<div class="note">Scenes (like Normal day, Game day, Close) show here once they are saved on the switch and named under Setup.</div>'}
       <div class="bagbtns" style="margin-top:8px"><label class="note" for="tvall">All TVs to</label> <select id="tvall">${ins.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}</select> <button type="button" class="btn" data-tvall="1"${dis}>Switch all</button></div></section>`;
-    const tvs=`<section class="card"><h2>TVs</h2><div class="scroll"><table class="wide"><thead><tr><th>TV</th><th>Showing</th><th>Change to</th></tr></thead><tbody>${outs.map(([o,n])=>{ const s=T.state[o]; const cur=s&&s.in_no?((c.inputs||[])[s.in_no-1]||'Input '+s.in_no):'–';
+    const tvs=`<section class="card"><h2>TVs</h2><div class="scroll"><table class="wide"><thead><tr><th>TV</th><th>Showing</th><th>Change to</th></tr></thead><tbody>${outs.map(([o,n])=>{ const s=T.state[o]; const cur=s&&s.in_no?srcLbl(s.in_no):'–';
       return `<tr><td><b>${esc(n)}</b> <span class="note">out ${o}</span></td><td>${esc(cur)}${s?` <span class="note">${tvAgo(s.set_at)}</span>`:''}</td><td><select data-tvroute="${o}" aria-label="Source for ${esc(n)}"${dis}><option value="">Pick…</option>${ins.map(([i,nn])=>`<option value="${i}">${esc(nn)}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>
       <div class="note">"Showing" is the last change made from Catch HQ. Changes made with the remote or the front buttons aren't seen here yet.</div></section>`;
     const boxes=(c.dtv||[]).map((b,i)=>[i+1,b]).filter(([,b])=>b&&b.name); const favs=(c.dtv_favs||[]).filter(f=>f&&f.ch);
