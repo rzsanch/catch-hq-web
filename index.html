@@ -6673,7 +6673,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${T.reply?`<div class="note">Switch replied:</div><pre style="white-space:pre-wrap;font-size:.8rem">${esc(T.reply)}</pre>`:''}
       ${lanOK()&&!(window.__hqMe&&window.__hqMe.instore)?`<label class="note" style="display:block;margin-top:8px"><input type="checkbox" data-tvbridge="1"${lsGet('hq.tvbridge','')==='1'?' checked':''}> Use this device to relay changes from outside (the in-store iPad does this on its own)</label>`:''}
     </details>`:'';
-    const music=`<section class="card"><h2>Music</h2><div class="note">Pandora for Business (Mood Media) has its own controls: now playing, pause, skip, thumbs up/down, stations and schedules. Sign in with your Mood Media account. On the in-store player, changes made here apply right away.</div>
+    const music=`<section class="card"><h2>Music</h2><div class="note">Pandora for Business (Mood Media) has its own controls: now playing, pause, skip, thumbs up/down, stations and schedules. Sign in with your Mood Media account.</div>
       <div class="bagbtns" style="margin-top:8px"><a class="btn" href="https://pandora.moodmedia.com/control" target="_blank" rel="noopener">Open Pandora for Business ↗</a></div></section>`;
     return `<div><h1>TVs</h1><div class="sub">Pick what each TV shows, change DirecTV channels and control the music. Owners only for now.</div></div>${status}${quick}${tvs}${dtvCard}${music}${log}${setup}`; }
   document.addEventListener('change',e=>{ const t=e.target; if(!t||S.panel!=='tvs') return;
