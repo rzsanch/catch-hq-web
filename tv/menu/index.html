@@ -53,7 +53,10 @@ function paint(){ const hol=holiday(), id=B==='logo'?('logo'+(hol?'h':'')):(BOAR
   const key=id+(d.getMonth()===0?'jan':'');
   if(key!==shown){ st.innerHTML=BOARDS[id]+'<div class="stale" id="stale"></div>'; shown=key;
     if(d.getMonth()===0) document.querySelectorAll('.giftc').forEach(e=>e.remove()); 
-    if(APP) st.querySelectorAll('div[style*="left:4px;bottom:4px"]').forEach(e=>e.remove()); }
+    if(APP) st.querySelectorAll('div[style*="left:4px;bottom:4px"]').forEach(e=>e.remove());
+    /* Light holiday look on the Fire Stick app (Dec 19 2026): the older Fire Sticks kept restarting with ~80 moving pieces.
+       Twinkle with opacity only (no glow redraw) and show a third of the snowflakes. Browsers keep the full look. */
+    if(APP&&hol){ const lite=document.createElement('style'); lite.textContent='@keyframes tw{0%{opacity:1}50%{opacity:.3}100%{opacity:1}} .flake:nth-child(3n+1),.flake:nth-child(3n+2){display:none!important}'; st.appendChild(lite); } }
   update(); }
 function update(){ document.querySelectorAll('[data-p]').forEach(el=>{ const t=fmt(P[el.dataset.p]); if(t&&el.textContent!==t) el.textContent=t; }); }
 // Fit the 1920x1080 board to the area the TV actually shows (Dec 16 2026: some TV browsers report a bigger window than they display,
