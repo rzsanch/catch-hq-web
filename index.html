@@ -3640,7 +3640,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     <a href="#clockins" data-p="clockins"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>Clock-ins</a>
     <a href="#club" data-p="club"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4M16 3l-2 3M8 3l2 3"/></svg>Club</a>
     <a href="#screens" data-p="screens" hidden><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Screens</a>
-    <a href="#tvs" data-p="tvs" hidden><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3M7 9l3 3-3 3M13 15h4"/></svg>TVs</a>
+    <a href="#tvs" data-p="tvs" hidden><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3M7 9l3 3-3 3M13 15h4"/></svg>Screens &amp; Sound</a>
   </nav>
 </div>
 
@@ -5606,7 +5606,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(f.dataset.sigpairform){ e.preventDefault(); const code=f.querySelector('[name=code]').value.trim(); G.busy=true; render(); sigDo(async()=>{ const r=await sb.rpc('signage_pair_claim',{p_code:code,p_screen:f.dataset.sigpairform}); G.busy=false; if(!r.error) G.pair=null; return r; },'Connected! The TV starts playing in a few seconds.'); }
     if(f.dataset.sigruleform){ e.preventDefault(); const s=sigReadSched(f); G.addRule=null; sigDo(()=>sb.from('signage_rules').insert({screen_id:f.dataset.sigruleform,playlist_id:f.querySelector('[name=pl]').value,...s,priority:G.rules.length}),'Schedule change added.'); }
     if(f.dataset.sigitemform){ e.preventDefault(); const s=sigReadSched(f); G.edit=null; sigDo(async()=>{ const r=await sb.from('signage_items').update(s).eq('id',f.dataset.sigitemform); await sigTouch(G.pl); return r; },'Schedule saved.'); } });
-  const TABNAMES={tvs:'TVs',dash:'My Dashboard',perf:'Performance',audit:'Daily Audit',msgs:'Team Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Products',clockins:'Clock-ins',club:"Captain's Club",screens:'Screens'};
+  const TABNAMES={tvs:'Screens & Sound',dash:'My Dashboard',perf:'Performance',audit:'Daily Audit',msgs:'Team Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Products',clockins:'Clock-ins',club:"Captain's Club",screens:'Screens'};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
   // Roles & access (Rick, Dec 12 2026): extra parts of the app granted to a role in Settings → Security.
   const isEmp=()=>S.role==='employee'||(S.extra||[]).includes('employee');
@@ -5787,8 +5787,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['club',"Captain's Club",'Sidebar',false,"Look up Captain's Club guests and rewards"],
     ['costs','Owners','Settings',true,'Owner reports: margins, servers & mailer, weekly report, documents (and food and bar cost)'],
     ['costs_fb','Food & bar cost','Products',true,'Products → Reporting: food cost, bar cost, bar count variance and daily bar usage (vendor invoices and prices)'],
-    ['tvs','TVs (HDMI switch)','Sidebar',true,'Pick what each TV shows through the OREI switch (read & write can change TVs). Owners only until it is set up at the restaurant'],
-    ['screens','TVs → Marketing','Settings',false,'TVs → Marketing (was Screens): TV screens, playlists, slides and preview pictures (changing them is under Screens actions)'],
+    ['tvs','Screens & Sound → House Entertainment','Sidebar',true,'Pick what each TV shows through the OREI switch (read & write can change TVs). Owners only until it is set up at the restaurant'],
+    ['screens','Screens & Sound → Marketing','Settings',false,'Screens & Sound → Marketing (was Screens): TV screens, playlists, slides and preview pictures (changing them is under Screens actions)'],
     ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers (Settings → Employees → Employee Info)'],
     ['vendors','Vendor Management','Settings',true,'Vendor list, profiles and invoices'],
     ['prices','Price Changes','Settings',false,'Vendor price changes'],
@@ -6619,10 +6619,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   window.addEventListener('hashchange',()=>{ if(S.tv&&S.tv.chOpen&&location.hash!=='#tvs'){ S.tv.chOpen=false; tvChModal(); } });
   // TVs = House Entertainment (switch, DirecTV, music) + Marketing (the old Screens: menu boards, promo slides) (Rick, Dec 19 2026)
   function tvTabCur(){ const T=[].concat(tvCan()?['house']:[]).concat(sigCan()?['mkt']:[]); let t=lsGet('hq.tvtab','house'); if(!T.includes(t)) t=T[0]||'house'; return t; }
-  function tvsView(){ const T=[].concat(tvCan()?[['house','House Entertainment']]:[]).concat(sigCan()?[['mkt','Marketing']]:[]); if(!T.length) return '<div class="empty">You don\'t have access to TVs.</div>';
-    const t=tvTabCur(); const bar=T.length>1?`<div class="seg" role="tablist" aria-label="TVs" style="margin:0 0 10px">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${t===k}" class="${t===k?'on':''}" data-tvtab="${k}">${l}</button>`).join('')}</div>`:'';
+  function tvsView(){ const T=[].concat(tvCan()?[['house','House Entertainment']]:[]).concat(sigCan()?[['mkt','Marketing']]:[]); if(!T.length) return '<div class="empty">You don\'t have access to Screens & Sound.</div>';
+    const t=tvTabCur(); const bar=T.length>1?`<div class="seg" role="tablist" aria-label="Screens and Sound" style="margin:0 0 10px">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${t===k}" class="${t===k?'on':''}" data-tvtab="${k}">${l}</button>`).join('')}</div>`:'';
     const sub=t==='mkt'?'Menu boards, promo slides and playlists on the restaurant screens.':'Pick what each TV shows, change DirecTV channels and control the music. Owners only for now.';
-    const head=`<div><h1>TVs</h1><div class="sub">${sub}</div></div>`;
+    const head=`<div><h1>Screens &amp; Sound</h1><div class="sub">${sub}</div></div>`;
     if(t==='mkt') return head+bar+screensView().replace(/<div><h1>Screens<\/h1>(<div class="sub">[^<]*<\/div>)?<\/div>/,'').replace(/<h1>Screens<\/h1>/,'');
     return head+bar+tvHouseView(); }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-tvtab]'); if(!b) return; lsSet('hq.tvtab',b.dataset.tvtab); if(S.tv) S.tv.chOpen=false; render(); tvChModal(); const m=document.getElementById('main'); if(m) m.scrollTop=0; });
