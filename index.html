@@ -6568,7 +6568,53 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         else { const res=await lanSend(op); tvLanOk=!!res.ok; await sb.rpc('tv_bridge_done',{p_id:job.id,p_ok:!!res.ok,p_result:res.ok?String(res.text||'OK'):(res.error||'No answer from the switch')}); } } }
     catch(e){} finally{ tvBusy=false; } },5000);
 
-  function tvsView(){ if(!S.tv) return ''; if(!tvCan()) return '<div class="empty">You don\'t have access to TVs.</div>'; const T=S.tv; if(!T.loaded){ setTimeout(tvLoad,0); return '<div><h1>TVs</h1></div><div class="note">Loading…</div>'; }
+
+  // National DirecTV satellite lineup (directv.com and DirecTV for Business lineups, Dec 2026). Locals are the Los Angeles market; a scan of the box replaces this with exactly what the restaurant gets.
+  const DTV_NATIONAL=[['Local (Los Angeles)',[['2','CBS · KCBS'],['4','NBC · KNBC'],['5','KTLA'],['7','ABC · KABC'],['9','KCAL'],['11','FOX · KTTV'],['13','KCOP']]],
+    ['Sports',[['205','Sports Mix'],['206','ESPN'],['207','ESPNews'],['208','ESPNU'],['209','ESPN2'],['211','NFL RedZone'],['212','NFL Network'],['213','MLB Network'],['214','MAVTV / RACER'],['215','NHL Network'],['216','NBA TV'],['217','Tennis Channel'],['218','Golf Channel'],['219','FS1'],['221','CBS Sports Network'],['602','FanDuel TV'],['606','Outdoor Channel'],['610','Big Ten Network'],['612','ACC Network'],['618','FS2'],['623','Next Level Sports'],['465','FOX Deportes'],['466','ESPN Deportes'],['468','GolTV']]],
+    ['News & weather',[['202','CNN'],['204','HLN'],['307','NewsNation'],['349','Newsmax'],['353','Bloomberg TV'],['355','CNBC'],['356','MSNBC'],['359','FOX Business'],['360','FOX News'],['361','AccuWeather'],['363','FOX Weather']]],
+    ['Entertainment',[['229','HGTV'],['230','Magnolia Network'],['231','Food Network'],['233','Game Show Network'],['236','E!'],['237','Bravo'],['241','Paramount Network'],['242','USA'],['244','Syfy'],['245','TNT'],['247','TBS'],['248','FX'],['251','Oxygen'],['252','Lifetime'],['254','AMC'],['259','FXX'],['265','A&E'],['269','HISTORY'],['278','Discovery'],['280','TLC'],['311','Freeform'],['312','Hallmark Channel'],['326','Great American Family'],['327','CMT'],['331','MTV'],['339','Fuse']]],
+    ['Kids',[['290','Disney Channel'],['296','Cartoon Network'],['299','Nickelodeon'],['301','Nick Jr.']]]];
+  function dtvLineup(c){ const L=(c&&c.dtv_lineup)||[]; if(!L.length) return {src:'national',groups:DTV_NATIONAL};
+    const nat={}; DTV_NATIONAL.forEach(([,a])=>a.forEach(([ch,n])=>nat[ch]=n)); const g={};
+    L.forEach(x=>{ const ch=String(x.ch); const n=+ch.split('-')[0]; const grp=n<100?'Local':n<200?'Channels 100–199':n<300?(n<224?'Sports':'200s'):n<400?'300s':n<500?'Spanish & 400s':n<600?'Movies & premium':'Sports & 600+'; (g[grp]=g[grp]||[]).push([ch,nat[ch]?nat[ch]+(x.name&&x.name!==nat[ch]?' · '+x.name:''):(x.name||'Channel '+ch)]); });
+    return {src:'box',groups:Object.entries(g)}; }
+  function tvChModal(){ let host=document.getElementById('tvchhost'); const T=S.tv;
+    if(!(S.panel==='tvs'&&T&&T.chOpen)){ if(host) host.remove(); return; }
+    if(!host){ host=document.createElement('div'); host.id='tvchhost'; document.body.appendChild(host); }
+    const c=T.cfg||{}; const L=dtvLineup(c); const fav=new Set((c.dtv_favs||[]).map(f=>String(f.ch))); const q=(T.chQ||'').trim().toLowerCase();
+    const canScan=lanOK()&&(c.dtv||[]).some(b=>b&&b.host);
+    const body=L.groups.map(([g,a])=>{ const rows=a.filter(([ch,n])=>!q||ch.startsWith(q)||n.toLowerCase().includes(q)); if(!rows.length) return '';
+      return `<div class="etgrp" style="padding:6px 10px;font-weight:700;margin-top:6px;border-radius:6px">${esc(g)} <span style="font-weight:500;opacity:.85">(${rows.length})</span></div>`+rows.map(([ch,n])=>`<label style="display:flex;align-items:center;gap:10px;padding:7px 6px;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-dtvfavck="${esc(ch)}" data-name="${esc(n)}"${fav.has(ch)?' checked':''} style="width:20px;height:20px"><b style="min-width:52px">${esc(ch)}</b><span>${esc(n)}</span></label>`).join(''); }).join('')||'<div class="note">No channels match.</div>';
+    const keepQ=document.activeElement&&document.activeElement.id==='tvchq'; const pos=keepQ?document.activeElement.selectionStart:null; const sc=host.querySelector('.tvchlist'); const st=sc?sc.scrollTop:0;
+    host.innerHTML=`<div role="dialog" aria-modal="true" aria-label="DirecTV channels" style="position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 12px 12px">
+      <div class="card" style="width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;margin:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">DirecTV channels</h2><button type="button" class="btn" data-dtvchclose="1">Done</button></div>
+        <div class="note">Check a channel to make it a favorite; it shows as a one-tap button on every box. ${L.src==='box'?'This list came from your DirecTV box.':'This is DirecTV\'s national lineup; local channels are for Los Angeles. Scan a box at the restaurant to get exactly what you subscribe to.'} ${fav.size} favorite${fav.size===1?'':'s'}.</div>
+        <input id="tvchq" type="search" placeholder="Search name or number" value="${esc(T.chQ||'')}" style="margin:8px 0" aria-label="Search channels">
+        ${T.scan?`<div class="note" role="status">${esc(T.scan)}</div>`:''}
+        ${S.isOwner&&canScan?`<div class="bagbtns"><button type="button" class="mini" data-dtvscan="1"${T.scanning?' disabled':''}>${T.scanning?'Scanning…':'Scan channels from the box'}</button></div>`:''}
+        <div class="tvchlist" style="overflow:auto;flex:1;min-height:120px">${body}</div></div></div>`;
+    const nl=host.querySelector('.tvchlist'); if(nl) nl.scrollTop=st; if(keepQ){ const i=document.getElementById('tvchq'); i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } }
+  async function dtvScan(){ const T=S.tv, c=T.cfg||{}; const b=(c.dtv||[]).find(x=>x&&x.host); if(!b) return; T.scanning=true; const found=[]; const cl=encodeURIComponent(b.client||'0');
+    const chans=[]; for(let n=1;n<=999;n++) chans.push(n); let done=0;
+    const worker=async()=>{ while(chans.length){ const n=chans.shift(); const r=await lanSend({op:'http',host:b.host,port:8080,path:'/tv/getProgInfo?major='+n+'&clientAddr='+cl,timeout:2500}); done++;
+      if(r.ok){ try{ const j=JSON.parse(r.text||'{}'); if(j&&(j.callsign||j.major)) found.push({ch:String(n),name:String(j.callsign||'').replace(/HD$/,'').trim()}); }catch(x){} }
+      if(done%25===0){ T.scan='Scanning '+b.name+': '+done+' of 999 checked, '+found.length+' channels found…'; tvChModal(); } } };
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    T.scanning=false; if(found.length){ found.sort((a,c)=>+a.ch-+c.ch); const r=await window.__sb.rpc('tv_save_config',{p:{dtv_lineup:found}}); T.scan=r.error?r.error.message:'Found '+found.length+' channels on '+b.name+'. Saved.'; await tvLoad(); }
+    else T.scan="Couldn't read channels from the box. Check that External Access is set to Allow on it.";
+    tvChModal(); }
+  document.addEventListener('input',e=>{ if(e.target&&e.target.id==='tvchq'){ S.tv.chQ=e.target.value; tvChModal(); } });
+  document.addEventListener('change',async e=>{ const t=e.target; if(!t||!t.matches||!t.matches('[data-dtvfavck]')) return; const c=S.tv.cfg||{}; let F=(c.dtv_favs||[]).slice(); const ch=t.dataset.dtvfavck;
+    if(t.checked){ if(!F.some(f=>String(f.ch)===ch)) F.push({ch,name:t.dataset.name}); } else F=F.filter(f=>String(f.ch)!==ch);
+    F.sort((a,b)=>+String(a.ch).split('-')[0]-+String(b.ch).split('-')[0]); c.dtv_favs=F; const r=await window.__sb.rpc('tv_save_config',{p:{dtv_favs:F}}); if(r.error){ S.tv.err=true; S.tv.msg=r.error.message; } render(); });
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-dtvchopen],[data-dtvchclose],[data-dtvscan]'); if(!t) return; e.preventDefault();
+    if(t.dataset.dtvchopen){ S.tv.chOpen=true; S.tv.chQ=''; S.tv.scan=''; tvChModal(); return; }
+    if(t.dataset.dtvchclose){ S.tv.chOpen=false; tvChModal(); render(); return; }
+    if(t.dataset.dtvscan&&!S.tv.scanning) dtvScan(); });
+  window.addEventListener('hashchange',()=>{ if(S.tv&&S.tv.chOpen&&location.hash!=='#tvs'){ S.tv.chOpen=false; tvChModal(); } });
+  function tvsView(){ if(!S.tv) return ''; setTimeout(tvChModal,0); if(!tvCan()) return '<div class="empty">You don\'t have access to TVs.</div>'; const T=S.tv; if(!T.loaded){ setTimeout(tvLoad,0); return '<div><h1>TVs</h1></div><div class="note">Loading…</div>'; }
     const c=T.cfg||{}; const ins=(c.inputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n); const outs=(c.outputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n);
     const live=(T.bridges||[]).filter(b=>Date.now()-new Date(b.last_seen)<30000); const lastB=(T.bridges||[])[0];
     const here=lanOK()&&c.host; const dis=T.busy?' disabled':'';
@@ -6591,6 +6637,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
           ${b.input&&outs.length?`<select data-dtvshow="${n}" aria-label="Show ${esc(b.name)} on a TV"${dis}><option value="">Show on TV…</option>${outs.map(([o,on])=>`<option value="${o}">${esc(on)}</option>`).join('')}</select>`:''}</div>
         ${favs.length?`<div class="bagbtns">${favs.map(f=>`<button type="button" class="mini" data-dtvfav="${n}" data-ch="${esc(f.ch)}"${dis}>${esc(f.name)} <span class="note">${esc(f.ch)}</span></button>`).join('')}</div>`:''}
         <details><summary class="note">Remote buttons</summary><div class="bagbtns">${DTVKEYS.map(([k,l])=>`<button type="button" class="mini" data-dtvkey="${n}" data-k="${k}"${dis}>${l}</button>`).join('')}</div></details></div>`; }).join('')}
+      <div class="bagbtns" style="margin-top:8px"><button type="button" class="btn" data-dtvchopen="1">All channels &amp; favorites</button></div>
       <div class="note">Each box needs External Access turned on: Menu → Settings → Whole-Home → External Device → Allow.</div></section>`;
     const lbl={route:'TV change',all:'All TVs',scene:'Scene',raw:'Command',status:'Status check',dtv:'DirecTV'};
     const log=`<section class="card"><h2>Recent changes</h2>${T.log.length?`<div class="scroll"><table class="wide"><thead><tr><th>When</th><th>What</th><th>Result</th><th>Sent by</th></tr></thead><tbody>${T.log.map(l=>`<tr><td>${tvAgo(l.created_at)}</td><td>${esc(lbl[l.kind]||l.kind)}${l.kind==='route'?': '+esc((c.outputs||[])[l.out_no-1]||'out '+l.out_no)+' → '+esc((c.inputs||[])[l.in_no-1]||'in '+l.in_no):l.kind==='all'?' → '+esc((c.inputs||[])[l.in_no-1]||'in '+l.in_no):l.kind==='scene'?' '+l.scene:l.kind==='raw'?': '+esc(l.raw):l.kind==='dtv'?' '+esc(((c.dtv||[])[l.box-1]||{}).name||l.box)+': '+(l.action==='tune'?'channel '+esc(l.arg):l.action==='key'?esc(l.arg)+' button':"what's on"):''}</td><td><span class="pill${l.status==='done'?' ok':l.status==='pending'||l.status==='working'?'':' bad'}">${esc(l.status)}</span>${l.result?` <span class="note">${esc(String(l.result).slice(0,80))}</span>`:''}</td><td class="note">${esc(l.via||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="note">Nothing yet.</div>'}</section>`;
