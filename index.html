@@ -6579,6 +6579,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const nat={}; DTV_NATIONAL.forEach(([,a])=>a.forEach(([ch,n])=>nat[ch]=n)); const g={};
     L.forEach(x=>{ const ch=String(x.ch); const n=+ch.split('-')[0]; const grp=n<100?'Local':n<200?'Channels 100–199':n<300?(n<224?'Sports':'200s'):n<400?'300s':n<500?'Spanish & 400s':n<600?'Movies & premium':'Sports & 600+'; (g[grp]=g[grp]||[]).push([ch,nat[ch]?nat[ch]+(x.name&&x.name!==nat[ch]?' · '+x.name:''):(x.name||'Channel '+ch)]); });
     return {src:'box',groups:Object.entries(g)}; }
+  function dtvName(c,ch){ ch=String(ch); for(const [,a] of dtvLineup(c).groups){ const f=a.find(x=>x[0]===ch); if(f) return f[1]; } for(const [,a] of DTV_NATIONAL){ const f=a.find(x=>x[0]===ch); if(f) return f[1]; } return ''; }
+  async function dtvFavSet(ch,name,on){ const c=S.tv.cfg||{}; let F=(c.dtv_favs||[]).slice(); ch=String(ch);
+    if(on){ if(!F.some(f=>String(f.ch)===ch)) F.push({ch,name}); } else F=F.filter(f=>String(f.ch)!==ch);
+    F.sort((a,b)=>+String(a.ch).split('-')[0]-+String(b.ch).split('-')[0]); c.dtv_favs=F; const r=await window.__sb.rpc('tv_save_config',{p:{dtv_favs:F}}); if(r.error){ S.tv.err=true; S.tv.msg=r.error.message; } render(); }
   function tvChModal(){ let host=document.getElementById('tvchhost'); const T=S.tv;
     if(!(S.panel==='tvs'&&T&&T.chOpen)){ if(host) host.remove(); return; }
     if(!host){ host=document.createElement('div'); host.id='tvchhost'; document.body.appendChild(host); }
@@ -6606,10 +6610,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     else T.scan="Couldn't read channels from the box. Check that External Access is set to Allow on it.";
     tvChModal(); }
   document.addEventListener('input',e=>{ if(e.target&&e.target.id==='tvchq'){ S.tv.chQ=e.target.value; tvChModal(); } });
-  document.addEventListener('change',async e=>{ const t=e.target; if(!t||!t.matches||!t.matches('[data-dtvfavck]')) return; const c=S.tv.cfg||{}; let F=(c.dtv_favs||[]).slice(); const ch=t.dataset.dtvfavck;
-    if(t.checked){ if(!F.some(f=>String(f.ch)===ch)) F.push({ch,name:t.dataset.name}); } else F=F.filter(f=>String(f.ch)!==ch);
-    F.sort((a,b)=>+String(a.ch).split('-')[0]-+String(b.ch).split('-')[0]); c.dtv_favs=F; const r=await window.__sb.rpc('tv_save_config',{p:{dtv_favs:F}}); if(r.error){ S.tv.err=true; S.tv.msg=r.error.message; } render(); });
-  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-dtvchopen],[data-dtvchclose],[data-dtvscan]'); if(!t) return; e.preventDefault();
+  document.addEventListener('change',e=>{ const t=e.target; if(!t||!t.matches||!t.matches('[data-dtvfavck]')) return; dtvFavSet(t.dataset.dtvfavck,t.dataset.name,t.checked); });
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-dtvchopen],[data-dtvchclose],[data-dtvscan],[data-dtvfavnow]'); if(!t) return; e.preventDefault();
+    if(t.dataset.dtvfavnow){ dtvFavSet(t.dataset.dtvfavnow,t.dataset.name,t.getAttribute('aria-pressed')!=='true'); return; }
     if(t.dataset.dtvchopen){ S.tv.chOpen=true; S.tv.chQ=''; S.tv.scan=''; tvChModal(); return; }
     if(t.dataset.dtvchclose){ S.tv.chOpen=false; tvChModal(); render(); return; }
     if(t.dataset.dtvscan&&!S.tv.scanning) dtvScan(); });
@@ -6632,7 +6635,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="note">"Showing" is the last change made from Catch HQ. Changes made with the remote or the front buttons aren't seen here yet.</div></section>`;
     const boxes=(c.dtv||[]).map((b,i)=>[i+1,b]).filter(([,b])=>b&&b.name); const favs=(c.dtv_favs||[]).filter(f=>f&&f.ch);
     const dtvCard=`<section class="card"><h2>DirecTV</h2>${boxes.map(([n,b])=>{ const st=(T.dtv||{})[n];
-      return `<div class="dtvbox" style="border-top:1px solid var(--line);padding:10px 0"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;justify-content:space-between"><b>${esc(b.name)}</b><span class="note">${st?'Ch '+esc(st.ch)+(st.callsign?' '+esc(st.callsign):'')+(st.title?' · '+esc(st.title):'')+' · '+tvAgo(st.set_at):'Channel not known yet'}${b.host?'':' · <span style="color:var(--warn)">no address yet</span>'}</span></div>
+      return `<div class="dtvbox" style="border-top:1px solid var(--line);padding:10px 0"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;justify-content:space-between"><b>${esc(b.name)}</b><span class="note">${st?'Ch '+esc(st.ch)+(st.callsign?' '+esc(st.callsign):'')+(st.title?' · '+esc(st.title):'')+' · '+tvAgo(st.set_at):'Channel not known yet'}${b.host?'':' · <span style="color:var(--warn)">no address yet</span>'}${st&&st.ch&&S.isOwner?(()=>{ const isF=favs.some(f=>String(f.ch)===String(st.ch)); const nm=dtvName(c,st.ch)||String(st.callsign||'').replace(/HD$/,'').trim()||('Channel '+st.ch); return ` <button type="button" class="mini" data-dtvfavnow="${esc(st.ch)}" data-name="${esc(nm)}" aria-pressed="${isF}">${isF?'★ Favorite':'☆ Add to favorites'}</button>`; })():''}</span></div>
         <div class="bagbtns" style="margin-top:6px"><input id="dtvch${n}" inputmode="numeric" placeholder="Channel" style="width:96px" aria-label="Channel for ${esc(b.name)}"><button type="button" class="btn" data-dtvtune="${n}"${dis}>Tune</button><button type="button" class="mini" data-dtvtuned="${n}"${dis}>What's on?</button>
           ${b.input&&outs.length?`<select data-dtvshow="${n}" aria-label="Show ${esc(b.name)} on a TV"${dis}><option value="">Show on TV…</option>${outs.map(([o,on])=>`<option value="${o}">${esc(on)}</option>`).join('')}</select>`:''}</div>
         ${favs.length?`<div class="bagbtns">${favs.map(f=>`<button type="button" class="mini" data-dtvfav="${n}" data-ch="${esc(f.ch)}"${dis}>${esc(f.name)} <span class="note">${esc(f.ch)}</span></button>`).join('')}</div>`:''}
