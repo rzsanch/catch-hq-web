@@ -3786,14 +3786,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(C.area==='margin') return marginView();
     if(C.area==='perf') return perfView();
     if(C.area==='docs') return docsView();
-    const tabs=bar?[['bsum','Summary'],['binv','Invoices'],['bprod','Products']]:[['sum','Summary'],['month','By month'],['inv','Invoices'],['price','Prices']];
+    const tabs=[['sum','Summary'],['month','By month'],['inv','Invoices'],['price','Products & prices']];
     if(!tabs.some(t=>t[0]===C.tab)) C.tab=tabs[0][0];
     const head=`<div><h1>Owners</h1><div class="sub">${bar?'Bar cost from vendor invoices vs. Toast bar sales. Replaces the Deliveries, Products and Monthly tabs of Bar Weekly Count 2026.xlsx.':'Food cost from vendor invoices vs. Toast food sales. Replaces Food Cost.xlsx.'} Owners only.</div></div>`;
     const area=`<div class="seg" role="tablist" aria-label="Section">${COSTAREAS.map(([k,l])=>`<button type="button" role="tab" aria-selected="${(C.area||'margin')===k}" class="${(C.area||'margin')===k?'on':''}" data-costarea="${k}">${l}</button>`).join('')}</div>`;
     const seg=`<div class="seg" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" aria-selected="${C.tab===k}" class="${C.tab===k?'on':''}" data-costtab="${k}">${l}</button>`).join('')}</div>`;
     const top=embed?`<div class="costsegs no-print">${seg}</div>`:head+`<div class="costsegs no-print">${area}${seg}</div>`;
     if(bar){ if(S.binv==null||S.bmonths==null) return top+'<div class="empty">Loading…</div>';
-      const body=C.tab==='binv'?barInv():C.tab==='bprod'?barProd():barSum(); return top+`<div class="costprint">${body}</div>`; }
+      const body=C.tab==='inv'?barInv():C.tab==='price'?barProd():C.tab==='month'?barMonth():barSum(); return top+`<div class="costprint">${body}</div>`; }
     if(S.fcinv==null||S.fmonths==null) return top+'<div class="empty">Loading…</div>';
     if(!S.fcinv.length) return top+'<div class="empty">No invoices yet.</div>';
     const body = C.tab==='month'? costMonth() : C.tab==='inv'? costInv() : C.tab==='price'? costPrice() : costSum();
@@ -3857,6 +3857,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     (S.binv||[]).forEach(d=>{ const k=(d.date||'').slice(0,7); const o=by[k]=by[k]||{key:k,cats:{},tot:0}; (d.lines||[]).forEach(l=>{ const a=+l.a||0; o.cats[l.c||'Spirits']=(o.cats[l.c||'Spirits']||0)+a; o.tot+=a; }); });
     Object.keys(M).forEach(k=>{ by[k]=by[k]||{key:k,cats:{},tot:0}; });
     return Object.values(by).sort((a,b)=>a.key.localeCompare(b.key)).map(o=>{ const m=M[o.key]||null; const sales=m?BSALES.reduce((a,[k])=>a+(+m[k]||0),0):null; return {...o,m,sales}; }); }
+  function barMonth(){ const ms=barMonths(); const wS=ms.filter(m=>m.sales!=null); const tS=wS.reduce((a,m)=>a+m.sales,0), tP=wS.reduce((a,m)=>a+m.tot,0);
+    const sp=k=>wS.reduce((a,m)=>a+(+m.m[k]||0),0), pc=k=>wS.reduce((a,m)=>a+(m.cats[k]||0),0); const pct=tS?tP/tS:null;
+    return `<section class="card"><h2>By month</h2><div class="scroll tscroll"><table class="wide vartable"><thead><tr><th>Month</th>${BSALES.map(([,l])=>`<th class="r">${l} sales</th>`).join('')}<th class="r">Total sales</th>${BARCATS.map(c=>`<th class="r">${c==='Credit'?'Credits':c}</th>`).join('')}<th class="r">Purchases</th><th class="r">Pour cost</th><th class="r">Spirits</th></tr></thead>
+      <tbody>${ms.map(m=>`<tr><td>${esc(m.m?m.m.label:new Date(m.key+'-15T12:00').toLocaleDateString('en-US',{month:'short',year:'numeric'}))}${m.m&&m.m.salesThrough&&m.m.end&&m.m.salesThrough<m.m.end?` <span class="note">(sales to ${esc(cMD(m.m.salesThrough))})</span>`:''}</td>${BSALES.map(([k])=>`<td class="r">${m.m?m0(m.m[k]):'–'}</td>`).join('')}<td class="r">${m.sales!=null?m0(m.sales):'–'}</td>${BARCATS.map(c=>`<td class="r">${m.cats[c]?m0(m.cats[c]):'–'}</td>`).join('')}<td class="r"><b>${m0(m.tot)}</b></td><td class="r">${pct1(m.sales?m.tot/m.sales:null)}</td><td class="r">${pct1(m.m&&+m.m.cocktails?(m.cats.Spirits||0)/m.m.cocktails:null)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th>Months with sales</th>${BSALES.map(([k])=>`<th class="r">${m0(sp(k))}</th>`).join('')}<th class="r">${m0(tS)}</th>${BARCATS.map(c=>`<th class="r">${m0(pc(c))}</th>`).join('')}<th class="r">${m0(tP)}</th><th class="r">${pct1(pct)}</th><th class="r">${pct1(sp('cocktails')?pc('Spirits')/sp('cocktails'):null)}</th></tr></tfoot></table></div>
+      ${ms.some(m=>m.m&&m.m.notes)?`<ul class="costnotes">${ms.filter(m=>m.m&&m.m.notes).map(m=>`<li><b>${esc(m.m.label)}:</b> ${esc(m.m.notes)}</li>`).join('')}</ul>`:''}</section>
+    ${costBtns('bsum')}`; }
   function barSum(){ const ms=barMonths(); const wS=ms.filter(m=>m.sales!=null); const tS=wS.reduce((a,m)=>a+m.sales,0), tP=wS.reduce((a,m)=>a+m.tot,0);
     const sp=k=>wS.reduce((a,m)=>a+(+m.m[k]||0),0), pc=k=>wS.reduce((a,m)=>a+(m.cats[k]||0),0);
     const rep=(S.varReps||[]).find(r=>r.kind==='bar'); const last=ms[ms.length-1];
@@ -3864,10 +3871,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const pct=tS?tP/tS:null;
     return `<section class="card"><h2>Pour cost</h2><div class="tiles">${tile('Bar sales',m0(tS),wS.length+' month'+(wS.length===1?'':'s'))}${tile('Bar purchases',m0(tP),'vendor invoices')}${tile('Pour cost %',pct1(pct),'typical 18–24%',pct!=null&&(pct<0.18||pct>0.24)?'--warn':'--good')}</div>
       <div class="note">Purchase-based: invoices ÷ Toast bar sales. Breakthru, Ventura Coast Brewery and part of Pac Bev aren't connected yet, so beer cost is understated. Months before September have no Toast sales here yet, so they’re left out of the %.</div></section>
-    <section class="card"><h2>By month</h2><div class="scroll tscroll"><table class="wide vartable"><thead><tr><th>Month</th>${BSALES.map(([,l])=>`<th class="r">${l} sales</th>`).join('')}<th class="r">Total sales</th>${BARCATS.map(c=>`<th class="r">${c==='Credit'?'Credits':c}</th>`).join('')}<th class="r">Purchases</th><th class="r">Pour cost</th><th class="r">Spirits</th></tr></thead>
-      <tbody>${ms.map(m=>`<tr><td>${esc(m.m?m.m.label:new Date(m.key+'-15T12:00').toLocaleDateString('en-US',{month:'short',year:'numeric'}))}${m.m&&m.m.salesThrough&&m.m.end&&m.m.salesThrough<m.m.end?` <span class="note">(sales to ${esc(cMD(m.m.salesThrough))})</span>`:''}</td>${BSALES.map(([k])=>`<td class="r">${m.m?m0(m.m[k]):'–'}</td>`).join('')}<td class="r">${m.sales!=null?m0(m.sales):'–'}</td>${BARCATS.map(c=>`<td class="r">${m.cats[c]?m0(m.cats[c]):'–'}</td>`).join('')}<td class="r"><b>${m0(m.tot)}</b></td><td class="r">${pct1(m.sales?m.tot/m.sales:null)}</td><td class="r">${pct1(m.m&&+m.m.cocktails?(m.cats.Spirits||0)/m.m.cocktails:null)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><th>Months with sales</th>${BSALES.map(([k])=>`<th class="r">${m0(sp(k))}</th>`).join('')}<th class="r">${m0(tS)}</th>${BARCATS.map(c=>`<th class="r">${m0(pc(c))}</th>`).join('')}<th class="r">${m0(tP)}</th><th class="r">${pct1(pct)}</th><th class="r">${pct1(sp('cocktails')?pc('Spirits')/sp('cocktails'):null)}</th></tr></tfoot></table></div>
-      ${ms.some(m=>m.m&&m.m.notes)?`<ul class="costnotes">${ms.filter(m=>m.m&&m.m.notes).map(m=>`<li><b>${esc(m.m.label)}:</b> ${esc(m.m.notes)}</li>`).join('')}</ul>`:''}</section>
+    ${(()=>{ const vend={}, last={}; (S.binv||[]).forEach(d=>{ const v=d.vendor||'–'; if((d.date||'')>='2026-01-01') vend[v]=(vend[v]||0)+(+d.total||0); if(!last[v]||d.date>last[v]) last[v]=d.date; }); const vr=Object.entries(vend).sort((a,b)=>b[1]-a[1]); if(!vr.length) return ''; const tot=vr.reduce((a,[,x])=>a+x,0);
+      return `<section class="card"><h2>Bar purchases by vendor (YTD)</h2><div class="scroll"><table class="wide"><thead><tr><th>Vendor</th><th class="r">Bar purchases</th><th>Latest delivery</th></tr></thead><tbody>${vr.map(([v,a])=>`<tr><td>${esc(v)}</td><td class="r">${m0(a)}</td><td>${esc(cMD(last[v]||''))}</td></tr>`).join('')}</tbody><tfoot><tr><th>Total</th><th class="r">${m0(tot)}</th><th></th></tr></tfoot></table></div></section>`; })()}
     ${rep?`<section class="card"><h2>Latest count: usage vs. sales · ${esc(cMD(rep.from))}–${esc(cMD(rep.to))}</h2><div class="tiles">${tile('Used (cost)',m0(rep.totals&&rep.totals.usedCost))}${tile('Gap $',m0(rep.totals&&rep.totals.varCost),'used − sold')}${tile('Pour cost',rep.totals&&rep.totals.pourCostPct!=null?(+rep.totals.pourCostPct).toFixed(1)+'%':'–')}</div><div class="note">Full report: Inventory → Reporting → Usage &amp; variance.</div></section>`:''}
     ${costBtns('bsum')}`; }
   function barInvList(){ const C=S.cost, q=C.q.trim().toLowerCase();
@@ -8219,7 +8224,7 @@ Dave and Rick</div></details></div>
     const brs=e.target.closest('[data-bohrsave]'); if(brs){ if(!S.isOwner) return; const L=bohReadRoster().filter(r=>r.name||r.toast); if(L.some(r=>isNaN(+r.tier)||+r.tier<0)){ alertBox('Each tier should be a number like 1, 0.5 or 0.25.'); return; } const me=window.__hqMe||{};
       try{ await window.__db.collection('ownerbohroster').doc('main').set({people:L.map(r=>({...r,tier:+r.tier})),updatedBy:me.name||me.email||'',updatedAt:new Date().toISOString()}); S.boh.roster=null; S.boh.rosterOpen=true; render(); }catch(x){ alertBox("Couldn't save the roster. Check your connection."); } return; }
     const tw=e.target.closest('[data-tipwk]'); if(tw){S.tipWk=+tw.dataset.tipwk; render(); return;}
-    const ik=e.target.closest('[data-invkind]'); if(ik){ S.invKind=ik.dataset.invkind; INV=INVS[S.invKind]; S.rec.kind=S.invKind; S.repKind=S.invKind; S.rec.edit=null; S.frec.edit=null; render(); document.getElementById('main').scrollTop=0; return; }
+    const ik=e.target.closest('[data-invkind]'); if(ik){ S.invKind=ik.dataset.invkind; INV=INVS[S.invKind]; S.rec.kind=S.invKind; S.repKind=S.invKind; Object.assign(S.cost,{vendor:'',month:'',q:'',open:null}); S.rec.edit=null; S.frec.edit=null; render(); document.getElementById('main').scrollTop=0; return; }
     INV=INVS[S.invKind]||INVS.bar;
     const mn=e.target.closest('[data-imenu]'); if(mn){ const v=mn.dataset.imenu; if(v==='toggle'){ S.invMenu=!S.invMenu; render(); return; } S.invMenu=false;
       if(v==='count'){ S.rec.on=false; S.mq.on=false; S.rep.on=false; render(); document.getElementById('main').scrollTop=0; return; }
