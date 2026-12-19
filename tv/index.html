@@ -128,7 +128,7 @@
       if(s!==sig){ sig=s; feed=f; ls.set('sig.feed',JSON.stringify(f));
         const keep=new Set(); Object.values(f.playlists||{}).forEach(l=>l.forEach(i=>{ if(i.kind!=='web') keep.add(i.url); })); prune(keep);
         for(const u of keep) media(u); // download everything once so it plays offline
-        if(!first){ idx=-1; next(); } }
+        if(!first||timer){ idx=-1; next(); } } /* also when the saved schedule was stale at start-up (Dec 19 2026) */
     }catch(e){ online=false; $('dot').style.display='block'; }
     setTimeout(()=>pull(false),30000);
   }
