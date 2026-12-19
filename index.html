@@ -3640,6 +3640,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     <a href="#clockins" data-p="clockins"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>Clock-ins</a>
     <a href="#club" data-p="club"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4M16 3l-2 3M8 3l2 3"/></svg>Club</a>
     <a href="#screens" data-p="screens" hidden><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Screens</a>
+    <a href="#tvs" data-p="tvs" hidden><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3M7 9l3 3-3 3M13 15h4"/></svg>TVs</a>
   </nav>
 </div>
 
@@ -3648,7 +3649,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const money = (n, c=2) => n==null||isNaN(n) ? '–' : '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:c,maximumFractionDigits:c});
-  const PANELS = ['servers','promoads','perf','dash','sched','me','msgs','book','glance','audit','drawers','tipouts','discounts','promos','events','team','reservations','inventory','clockins','club','screens','costs','settings','admin'];
+  const PANELS = ['servers','promoads','perf','dash','sched','me','msgs','book','glance','audit','drawers','tipouts','discounts','promos','events','team','reservations','inventory','clockins','club','screens','costs','settings','admin','tvs'];
   const DAILY = ['glance','drawers','tipouts','discounts'];
   const S = { boh:{wk:null,draft:{},editing:false,roster:null,rosterOpen:false}, ta:{wk:null,saving:{}}, tipAudit:null, cost:{area:'margin',tab:'sum',vendor:'',q:'',open:null,month:'',subbed:false}, fcinv:null, weekly:null, msales:null, fcUnits:null, mg:{tab:'drinks',q:'',open:null,sort:'sold',editU:null}, wk2:{id:null,tab:0}, binv:null, bmonths:null, bprod:null, fmonths:null, fnotes:null, bohTips:{}, bohHours:{}, bohRoster:null, bohReq:null, rep:{on:false,tab:'value'}, mq:{on:false,tab:'pending',f:'all',q:''}, rec:{on:false,kind:'bar',tab:'drinks',q:'',edit:null,draft:null,mods:null,confirmDel:false}, frec:{tab:'plate',q:'',edit:null,draft:null,confirmDel:false}, recipes:{}, recMods:[], frecipes:{}, tmenu:[], topts:[], menureqs:[], invKind:'bar', inv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'bar',q:'',all:false}, finv:{cat:[],hist:[],cur:null,entries:{},photos:[],view:'freezer',q:'',all:false}, dcounts:[], bags:[], editing:null, dayDocs:{}, tipView:'day', tipWk:0, days:[], idx:0, day:null, promos:null, pweeks:[], pw:0, evWhen:'up', evView:(()=>{try{return localStorage.getItem('hq.evview')||'list';}catch(e){return 'list';}})(), evWeekDir:(()=>{try{return localStorage.getItem('hq.evweekdir')||'h';}catch(e){return 'h';}})(), tmView:(()=>{try{return localStorage.getItem('hq.tmview')||(window.innerWidth<700?'list':'week');}catch(e){return 'week';}})(), tmWeekDir:(()=>{try{return localStorage.getItem('hq.tmweekdir')||'h';}catch(e){return 'h';}})(), team:[], shifts:{}, tmShifts:(()=>{try{return localStorage.getItem('hq.tmshifts')!=='0';}catch(e){return true;}})(), tmWho:(()=>{try{return localStorage.getItem('hq.tmwho')||'';}catch(e){return '';}})(),tmMine:(()=>{try{return localStorage.getItem('hq.tmmine')!=='0';}catch(e){return true;}})(), resWhen:'up', other:null, events:[], clock:[], wk:0, panel:'glance', ok:false };
 
@@ -5605,7 +5606,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(f.dataset.sigpairform){ e.preventDefault(); const code=f.querySelector('[name=code]').value.trim(); G.busy=true; render(); sigDo(async()=>{ const r=await sb.rpc('signage_pair_claim',{p_code:code,p_screen:f.dataset.sigpairform}); G.busy=false; if(!r.error) G.pair=null; return r; },'Connected! The TV starts playing in a few seconds.'); }
     if(f.dataset.sigruleform){ e.preventDefault(); const s=sigReadSched(f); G.addRule=null; sigDo(()=>sb.from('signage_rules').insert({screen_id:f.dataset.sigruleform,playlist_id:f.querySelector('[name=pl]').value,...s,priority:G.rules.length}),'Schedule change added.'); }
     if(f.dataset.sigitemform){ e.preventDefault(); const s=sigReadSched(f); G.edit=null; sigDo(async()=>{ const r=await sb.from('signage_items').update(s).eq('id',f.dataset.sigitemform); await sigTouch(G.pl); return r; },'Schedule saved.'); } });
-  const TABNAMES={dash:'My Dashboard',perf:'Performance',audit:'Daily Audit',msgs:'Team Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Products',clockins:'Clock-ins',club:"Captain's Club",screens:'Screens'};
+  const TABNAMES={tvs:'TVs',dash:'My Dashboard',perf:'Performance',audit:'Daily Audit',msgs:'Team Messages',book:'Handbook',team:'My Schedule',sched:'Build Schedule',me:'My Availability',glance:'At a glance',drawers:'Drawers',tipouts:'Tip-outs',discounts:'Discounts',promos:'Specials',events:'Events',reservations:'Reservations',inventory:'Products',clockins:'Clock-ins',club:"Captain's Club",screens:'Screens'};
   // Limited logins (Rick, Dec 7 2026): Inventory role sees Inventory; Employee role (staff on shift) sees Events, Reservations and Captain's Club.
   // Roles & access (Rick, Dec 12 2026): extra parts of the app granted to a role in Settings → Security.
   const isEmp=()=>S.role==='employee'||(S.extra||[]).includes('employee');
@@ -5633,7 +5634,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   S.linkedEmp=false; (function chkLinked(n){ if(!window.__sb||!S.role){ if(n<60) setTimeout(()=>chkLinked(n+1),1000); return; } if(isEmp()) return;
     window.__sb.rpc('my_toast_guid').then(({data})=>{ if(data){ S.linkedEmp=true; try{ applyTabs(); const b=document.querySelector('.dashbar'); if(b) b.remove(); if(['dash','team','me','book'].includes(S.panel)) render(); }catch(e){} } }).catch(()=>{}); })(0);
   function applyTabs(){ try{ const tl=document.querySelector('nav.tabs a[data-p="team"] span'); if(tl) tl.innerHTML=(window.__hqMe&&window.__hqMe.instore)?'Team<br>Schedule':'My<br>Schedule'; }catch(_){}
-    const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=(a.dataset.p==='reservations')||(a.dataset.p==='events'?(h.includes('events')&&h.includes('reservations')&&!camCan()):a.dataset.p==='audit'?(h.includes('drawers')&&h.includes('tipouts')&&h.includes('discounts')):a.dataset.p==='perf'?(h.includes('glance')&&h.includes('promos')&&h.includes('clockins')):h.includes(a.dataset.p))||(a.dataset.p==='drawers'||a.dataset.p==='tipouts'||a.dataset.p==='discounts'||a.dataset.p==='glance'||a.dataset.p==='promos')||(a.dataset.p==='costs'&&!gr('costs'))||(a.dataset.p==='clockins')||(a.dataset.p==='dash'&&!dashOn())||(dashOn()&&['team','me','book'].includes(a.dataset.p))||(a.dataset.p==='book'&&!S.limited&&(S.isOwner||S.role==='gm')&&!dashOn())||(a.dataset.p==='sched'&&!canSched())||(a.dataset.p==='me'&&!isEmp()&&!S.linkedEmp&&!dashOn())||(a.dataset.p==='screens'&&(!sigCan()||!S.limited))); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
+    const h=getHidden(); const links=[...document.querySelectorAll('nav.tabs a')]; links.forEach(a=>a.hidden=(a.dataset.p==='reservations')||(a.dataset.p==='events'?(h.includes('events')&&h.includes('reservations')&&!camCan()):a.dataset.p==='audit'?(h.includes('drawers')&&h.includes('tipouts')&&h.includes('discounts')):a.dataset.p==='perf'?(h.includes('glance')&&h.includes('promos')&&h.includes('clockins')):h.includes(a.dataset.p))||(a.dataset.p==='drawers'||a.dataset.p==='tipouts'||a.dataset.p==='discounts'||a.dataset.p==='glance'||a.dataset.p==='promos')||(a.dataset.p==='costs'&&!gr('costs'))||(a.dataset.p==='clockins')||(a.dataset.p==='dash'&&!dashOn())||(dashOn()&&['team','me','book'].includes(a.dataset.p))||(a.dataset.p==='book'&&!S.limited&&(S.isOwner||S.role==='gm')&&!dashOn())||(a.dataset.p==='sched'&&!canSched())||(a.dataset.p==='me'&&!isEmp()&&!S.linkedEmp&&!dashOn())||(a.dataset.p==='screens'&&(!sigCan()||!S.limited))||(a.dataset.p==='tvs'&&!tvCan())); const n=links.filter(a=>!a.hidden).length; document.querySelector('nav.tabs').style.setProperty('--ntabs',Math.max(n,1)); }
   const ACCENTS=[['teal','Harbor teal','#0f4c5c'],['navy','Navy','#1f3a68'],['ocean','Ocean blue','#0b6e99'],['burgundy','Burgundy','#7a1f35'],['forest','Forest green','#2f5d3a'],['slate','Slate','#3d4752'],['purple','Deep purple','#4b2a7b'],['pink','Pink','#d63f86'],['yellow','Yellow','#e3b400']];
   const getLook=()=>{ if(S.look) return S.look; try{ return JSON.parse(localStorage.getItem('hq.look')||'{}'); }catch(e){ return {}; } };
   function applyLook(){ const L=getLook(), r=document.documentElement; if(L.theme==='light'||L.theme==='dark') r.setAttribute('data-theme',L.theme); else if(S.lookTouched) r.removeAttribute('data-theme'); r.setAttribute('data-accent',L.accent||'teal'); r.setAttribute('data-skin',['harbor','gold','coral'].includes(L.skin)?L.skin:'classic'); if(L.useAcc) r.setAttribute('data-useacc','1'); else r.removeAttribute('data-useacc'); }
@@ -5786,6 +5787,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['club',"Captain's Club",'Sidebar',false,"Look up Captain's Club guests and rewards"],
     ['costs','Owners','Settings',true,'Owner reports: margins, servers & mailer, weekly report, documents (and food and bar cost)'],
     ['costs_fb','Food & bar cost','Products',true,'Products → Reporting: food cost, bar cost, bar count variance and daily bar usage (vendor invoices and prices)'],
+    ['tvs','TVs (HDMI switch)','Sidebar',true,'Pick what each TV shows through the OREI switch (read & write can change TVs). Owners only until it is set up at the restaurant'],
     ['screens','Screens','Settings',false,'Settings → Screens: TV screens, playlists, slides and preview pictures (changing them is under Screens actions)'],
     ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers (Settings → Employees → Employee Info)'],
     ['vendors','Vendor Management','Settings',true,'Vendor list, profiles and invoices'],
@@ -6521,6 +6523,98 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const pages=[['count','Inventory'],['recipes','Recipes'],...((S.full||gr('costs_fb'))?[['reports','Reporting']]:[]),...(S.full?[['menuq','Pending Changes'+(pend?` (${pend})`:'')]]:[]),...(sigCan()?[['mprices','Menu Prices']]:[])];
     const nav=`<div class="seg" role="tablist" aria-label="Inventory pages">${pages.map(([k,l])=>`<button type="button" role="tab" aria-selected="${pg===k}" class="${pg===k?'on':''}" data-imenu="${k}">${esc(l)}</button>`).join('')}</div>`;
     return `${solo?'':`<div class="seg" role="tablist" aria-label="Bar or food">${['bar','food'].map(k=>`<button type="button" role="tab" aria-selected="${S.invKind===k}" class="${S.invKind===k?'on':''}" data-invkind="${k}">${k==='bar'?'Bar':'Food'}</button>`).join('')}</div>`}${nav}${counting&&pg==='count'?`<div class="imenu"><button type="button" class="mini menubtn" data-imenu="toggle" aria-haspopup="true" aria-expanded="${!!S.invMenu}">More ▾</button>${S.invMenu?`<div class="menupop" role="menu"><button type="button" role="menuitem" data-imenu="add">+ Add new product</button><button type="button" role="menuitem" data-imenu="photo">Photo of Hardcopy</button><button type="button" role="menuitem" data-imenu="order">Order Products${(()=>{const n=INV.st.cat.filter(p=>iorder(p.id)>0).length; return n?` (${n})`:'';})()}</button></div>`:''}</div>`:''}`; }
+
+  // ---- TVs: OREI HDS-808 HDMI switch (Rick, Dec 19 2026). Owners only for now (access element 'tvs').
+  // The page sends straight to the switch when the HQ app is on the restaurant Wi-Fi; otherwise the in-store iPad relays it.
+  S.tv={loaded:false,cfg:null,state:{},log:[],bridges:[],msg:'',err:false,busy:false,reply:''};
+  function tvCan(){ return !!(S.isOwner||gr('tvs')); }
+  const lanOK=()=>!!(window.__hqNative&&window.__hqNative.lan&&window.ReactNativeWebView);
+  const lanWait={}; let lanSeq=0;
+  window.__hqLanReply=(id,r)=>{ const f=lanWait[id]; if(f){ delete lanWait[id]; f(r||{ok:false}); } };
+  function lanSend(op){ return new Promise(res=>{ if(!lanOK()) return res({ok:false,error:'Only works in the HQ app'}); const id=++lanSeq; lanWait[id]=res;
+    try{ window.ReactNativeWebView.postMessage(JSON.stringify({type:'lan',id,...op})); }catch(e){ delete lanWait[id]; return res({ok:false,error:'App did not take the request'}); }
+    setTimeout(()=>{ if(lanWait[id]){ delete lanWait[id]; res({ok:false,error:'No answer from the switch'}); } },(op.timeout||3000)+2000); }); }
+  const tvDev=()=>{ let d=lsGet('hq.devid',''); if(!d){ d='dev-'+Math.random().toString(36).slice(2,10); lsSet('hq.devid',d); } return d; };
+  function tvCmd(c,kind,a){ const t=kind==='route'?c.cmd_route:kind==='all'?c.cmd_all:kind==='scene'?c.cmd_scene:kind==='status'?c.cmd_status:(a.raw||'');
+    return String(t||'').replace(/\{in\}/g,a.in??'').replace(/\{out\}/g,a.out??'').replace(/\{n\}/g,a.scene??''); }
+  function tvOp(c,cmd){ return c.proto==='http'? {op:'http',host:c.host,port:c.port||80,path:cmd.startsWith('/')?cmd:'/'+cmd,timeout:3000} : {op:'tcp',host:c.host,port:c.port||8000,data:cmd+(c.line_end||'\r\n'),timeout:3000}; }
+  async function tvLoad(){ const sb=window.__sb; if(!sb) return; const [a,b,c,d]=await Promise.all([sb.from('tv_matrix').select('*').eq('id',1).maybeSingle(),sb.from('tv_state').select('*'),sb.from('tv_commands').select('*').order('id',{ascending:false}).limit(15),sb.from('tv_bridge').select('*').order('last_seen',{ascending:false})]);
+    if(a.data) S.tv.cfg=a.data; S.tv.state={}; (b.data||[]).forEach(r=>S.tv.state[r.out_no]=r); S.tv.log=c.data||[]; S.tv.bridges=d.data||[]; S.tv.loaded=true; if(S.panel==='tvs') render(); }
+  const tvAgo=t=>{ if(!t) return 'never'; const s=Math.round((Date.now()-new Date(t))/1000); return s<60?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' hr ago':new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'}); };
+  async function tvSend(kind,a){ const T=S.tv, c=T.cfg||{}; const sb=window.__sb; if(!c.host){ T.err=true; T.msg='Add the switch address under Setup first.'; return render(); }
+    const cmd=tvCmd(c,kind,a); T.busy=true; T.msg='Sending…'; T.err=false; render();
+    const args={p_kind:kind==='status'?'status':kind,p_in:a.in??null,p_out:a.out??null,p_scene:a.scene??null,p_raw:kind==='raw'?a.raw:null};
+    if(lanOK()&&c.host){ const r=await lanSend(tvOp(c,cmd)); if(r.ok){ await sb.rpc('tv_request',{...args,p_done:true,p_result:String(r.text||'').slice(0,2000),p_via:'This device'}); T.busy=false; T.msg='Done.'; T.reply=r.text||''; await tvLoad(); return; } }
+    const q=await sb.rpc('tv_request',args); if(q.error){ T.busy=false; T.err=true; T.msg=q.error.message; return render(); }
+    T.msg='Sent to the in-store iPad…'; render(); const id=q.data;
+    for(let i=0;i<10;i++){ await new Promise(r=>setTimeout(r,1500)); const r=await sb.from('tv_commands').select('status,result').eq('id',id).maybeSingle(); const st=r.data&&r.data.status;
+      if(st==='done'){ T.msg='Done.'; T.reply=r.data.result||''; break; } if(st==='failed'||st==='expired'){ T.err=true; T.msg=(st==='expired'?'Not sent: ':'Failed: ')+(r.data.result||''); break; } }
+    if(T.msg==='Sent to the in-store iPad…'){ T.err=true; T.msg="The in-store iPad hasn't picked it up. Is the HQ app open on it? It will drop the request after 2 minutes."; }
+    T.busy=false; await tvLoad(); }
+  // Relay: the in-store iPad (or an owner's device that turned it on) runs requests from outside while the HQ app is open
+  const tvBridgeOn=()=>lanOK()&&((window.__hqMe&&window.__hqMe.instore)||(S.isOwner&&lsGet('hq.tvbridge','')==='1'));
+  let tvBusy=false, tvCfgAt=0, tvCfg=null, tvLanOk=null;
+  setInterval(async()=>{ if(tvBusy||document.hidden||!window.__sb||!tvBridgeOn()) return; tvBusy=true;
+    try{ const sb=window.__sb; const r=await sb.rpc('tv_bridge_next',{p_device:tvDev(),p_label:(window.__hqMe&&window.__hqMe.name)||'',p_lan_ok:tvLanOk}); const job=(r.data||[])[0];
+      if(job){ if(!tvCfg||Date.now()-tvCfgAt>60000){ const c=await sb.from('tv_matrix').select('*').eq('id',1).maybeSingle(); tvCfg=c.data; tvCfgAt=Date.now(); }
+        if(!tvCfg||!tvCfg.host){ await sb.rpc('tv_bridge_done',{p_id:job.id,p_ok:false,p_result:'No switch address set'}); }
+        else { const res=await lanSend(tvOp(tvCfg,tvCmd(tvCfg,job.kind,{in:job.in_no,out:job.out_no,scene:job.scene,raw:job.raw}))); tvLanOk=!!res.ok; await sb.rpc('tv_bridge_done',{p_id:job.id,p_ok:!!res.ok,p_result:res.ok?String(res.text||'OK'):(res.error||'No answer from the switch')}); } } }
+    catch(e){} finally{ tvBusy=false; } },5000);
+
+  function tvsView(){ if(!S.tv) return ''; if(!tvCan()) return '<div class="empty">You don\'t have access to TVs.</div>'; const T=S.tv; if(!T.loaded){ setTimeout(tvLoad,0); return '<div><h1>TVs</h1></div><div class="note">Loading…</div>'; }
+    const c=T.cfg||{}; const ins=(c.inputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n); const outs=(c.outputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n);
+    const live=(T.bridges||[]).filter(b=>Date.now()-new Date(b.last_seen)<30000); const lastB=(T.bridges||[])[0];
+    const here=lanOK()&&c.host; const dis=T.busy?' disabled':'';
+    const status=`<section class="card"><div class="tiles">
+      <div class="tile"><div class="k">TV switch</div><div class="n" style="font-size:1rem">${c.host?esc(c.host)+':'+esc(c.port||''):'Not set up'}</div><div class="note">OREI HDS-808 · ${esc((c.proto||'tcp').toUpperCase())}</div></div>
+      <div class="tile"><div class="k">In-store iPad</div><div class="n" style="font-size:1rem;color:var(${live.length?'--good':'--warn'})">${live.length?'Online':'Offline'}</div><div class="note">${lastB?'Last seen '+tvAgo(lastB.last_seen):'Not set up yet: needs the new HQ app version'}</div></div>
+      <div class="tile"><div class="k">This device</div><div class="n" style="font-size:1rem">${here?'Sends directly':lanOK()?'App ready':'Through the iPad'}</div><div class="note">${here?'On the restaurant Wi-Fi it talks to the switch itself':lanOK()?'Add the switch address to send directly':'Changes go through the in-store iPad'}</div></div></div>
+      ${c.confirmed?'':`<div class="note" style="color:var(--warn)">The switch's commands aren't confirmed yet. We'll check them at the restaurant before anyone else gets this page.</div>`}
+      ${T.msg?`<div class="note" role="status" style="color:var(${T.err?'--bad,#c62828':'--good'})">${esc(T.msg)}</div>`:''}</section>`;
+    const scenes=(c.scenes||[]).filter(s=>s&&s.name);
+    const quick=`<section class="card"><h2>Quick changes</h2>${scenes.length?`<div class="bagbtns">${scenes.map(s=>`<button type="button" class="btn" data-tvscene="${+s.n}"${dis}>${esc(s.name)}</button>`).join('')}</div>`:'<div class="note">Scenes (like Normal day, Game day, Close) show here once they are saved on the switch and named under Setup.</div>'}
+      <div class="bagbtns" style="margin-top:8px"><label class="note" for="tvall">All TVs to</label> <select id="tvall">${ins.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}</select> <button type="button" class="btn" data-tvall="1"${dis}>Switch all</button></div></section>`;
+    const tvs=`<section class="card"><h2>TVs</h2><div class="scroll"><table class="wide"><thead><tr><th>TV</th><th>Showing</th><th>Change to</th></tr></thead><tbody>${outs.map(([o,n])=>{ const s=T.state[o]; const cur=s&&s.in_no?((c.inputs||[])[s.in_no-1]||'Input '+s.in_no):'–';
+      return `<tr><td><b>${esc(n)}</b> <span class="note">out ${o}</span></td><td>${esc(cur)}${s?` <span class="note">${tvAgo(s.set_at)}</span>`:''}</td><td><select data-tvroute="${o}" aria-label="Source for ${esc(n)}"${dis}><option value="">Pick…</option>${ins.map(([i,nn])=>`<option value="${i}">${esc(nn)}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>
+      <div class="note">"Showing" is the last change made from Catch HQ. Changes made with the remote or the front buttons aren't seen here yet.</div></section>`;
+    const lbl={route:'TV change',all:'All TVs',scene:'Scene',raw:'Command',status:'Status check'};
+    const log=`<section class="card"><h2>Recent changes</h2>${T.log.length?`<div class="scroll"><table class="wide"><thead><tr><th>When</th><th>What</th><th>Result</th><th>Sent by</th></tr></thead><tbody>${T.log.map(l=>`<tr><td>${tvAgo(l.created_at)}</td><td>${esc(lbl[l.kind]||l.kind)}${l.kind==='route'?': '+esc((c.outputs||[])[l.out_no-1]||'out '+l.out_no)+' → '+esc((c.inputs||[])[l.in_no-1]||'in '+l.in_no):l.kind==='all'?' → '+esc((c.inputs||[])[l.in_no-1]||'in '+l.in_no):l.kind==='scene'?' '+l.scene:l.kind==='raw'?': '+esc(l.raw):''}</td><td><span class="pill${l.status==='done'?' ok':l.status==='pending'||l.status==='working'?'':' bad'}">${esc(l.status)}</span>${l.result?` <span class="note">${esc(String(l.result).slice(0,80))}</span>`:''}</td><td class="note">${esc(l.via||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="note">Nothing yet.</div>'}</section>`;
+    const v=(k,d)=>esc(c[k]??d??'');
+    const setup=S.isOwner?`<details class="card"${!c.host?' open':''}><summary><b>Setup</b> <span class="note">owners</span></summary>
+      <div class="note">The switch must be plugged into the restaurant router (its TCP/IP port). Out of the box it answers at 192.168.0.100. Change its default logins (Admin/1234, User/1234) on its own page.</div>
+      <div class="tvset" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px">
+        <label>Switch address <input id="tv-host" value="${v('host')}" placeholder="192.168.0.100" inputmode="decimal"></label>
+        <label>Port <input id="tv-port" value="${v('port',8000)}" inputmode="numeric"></label>
+        <label>Connection <select id="tv-proto"><option value="tcp"${c.proto!=='http'?' selected':''}>TCP (port 8000)</option><option value="http"${c.proto==='http'?' selected':''}>Web page (HTTP)</option></select></label>
+        <label>Change one TV <input id="tv-cmd_route" value="${v('cmd_route')}"></label>
+        <label>All TVs <input id="tv-cmd_all" value="${v('cmd_all')}"></label>
+        <label>Scene <input id="tv-cmd_scene" value="${v('cmd_scene')}"></label>
+        <label>Status check <input id="tv-cmd_status" value="${v('cmd_status')}"></label></div>
+      <div class="note">{in} = source number, {out} = TV number, {n} = scene number. These are a best guess from other OREI switches until we confirm them.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px">
+        <div><b>Sources (inputs)</b>${[0,1,2,3,4,5,6,7].map(i=>`<label class="note" style="display:block">In ${i+1} <input id="tv-in${i}" value="${esc((c.inputs||[])[i]||'')}" placeholder="Leave empty if unused"></label>`).join('')}</div>
+        <div><b>TVs (outputs)</b>${[0,1,2,3,4,5,6,7].map(i=>`<label class="note" style="display:block">Out ${i+1} <input id="tv-out${i}" value="${esc((c.outputs||[])[i]||'')}" placeholder="Leave empty if unused"></label>`).join('')}</div>
+        <div><b>Scenes</b> <span class="note">one per line, like "1 = Normal day"</span><textarea id="tv-scenes" rows="8" style="width:100%">${esc((c.scenes||[]).map(s=>s.n+' = '+s.name).join('\n'))}</textarea>
+          <label class="note"><input type="checkbox" id="tv-confirmed"${c.confirmed?' checked':''}> Commands confirmed at the restaurant</label></div></div>
+      <div class="bagbtns"><button type="button" class="btn go" data-tvsave="1"${dis}>Save setup</button><button type="button" class="btn" data-tvstatus="1"${dis}>Test connection</button></div>
+      <div class="bagbtns"><input id="tv-raw" placeholder="Send any command (for testing)" style="flex:1;min-width:200px"><button type="button" class="btn" data-tvraw="1"${dis}>Send</button></div>
+      ${T.reply?`<div class="note">Switch replied:</div><pre style="white-space:pre-wrap;font-size:.8rem">${esc(T.reply)}</pre>`:''}
+      ${lanOK()&&!(window.__hqMe&&window.__hqMe.instore)?`<label class="note" style="display:block;margin-top:8px"><input type="checkbox" data-tvbridge="1"${lsGet('hq.tvbridge','')==='1'?' checked':''}> Use this device to relay changes from outside (the in-store iPad does this on its own)</label>`:''}
+    </details>`:'';
+    return `<div><h1>TVs</h1><div class="sub">Pick what each TV shows. Owners only for now.</div></div>${status}${quick}${tvs}${log}${setup}`; }
+  document.addEventListener('change',e=>{ const t=e.target; if(!t||S.panel!=='tvs') return;
+    if(t.matches('[data-tvroute]')&&t.value){ tvSend('route',{out:+t.dataset.tvroute,in:+t.value}); }
+    if(t.matches('[data-tvbridge]')){ lsSet('hq.tvbridge',t.checked?'1':''); render(); } });
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-tvscene],[data-tvall],[data-tvsave],[data-tvstatus],[data-tvraw]'); if(!t||S.panel!=='tvs') return; e.preventDefault();
+    if(t.dataset.tvscene) return tvSend('scene',{scene:+t.dataset.tvscene});
+    if(t.dataset.tvall){ const v=+document.getElementById('tvall').value; if(v) tvSend('all',{in:v}); return; }
+    if(t.dataset.tvstatus) return tvSend('status',{});
+    if(t.dataset.tvraw){ const v=document.getElementById('tv-raw').value.trim(); if(v) tvSend('raw',{raw:v}); return; }
+    if(t.dataset.tvsave){ const g=id=>(document.getElementById(id)||{}).value; const p={host:(g('tv-host')||'').trim(),port:+g('tv-port')||null,proto:g('tv-proto'),cmd_route:g('tv-cmd_route'),cmd_all:g('tv-cmd_all'),cmd_scene:g('tv-cmd_scene'),cmd_status:g('tv-cmd_status'),
+        inputs:[0,1,2,3,4,5,6,7].map(i=>(g('tv-in'+i)||'').trim()),outputs:[0,1,2,3,4,5,6,7].map(i=>(g('tv-out'+i)||'').trim()),
+        scenes:(g('tv-scenes')||'').split('\n').map(l=>{ const m=l.match(/^\s*(\d)\s*[=:\-]\s*(.+)$/); return m?{n:+m[1],name:m[2].trim()}:null; }).filter(Boolean),confirmed:document.getElementById('tv-confirmed').checked};
+      if(!p.port) delete p.port; const r=await window.__sb.rpc('tv_save_config',{p}); S.tv.err=!!r.error; S.tv.msg=r.error?r.error.message:'Setup saved.'; await tvLoad(); } });
+
   // Inventory is one area (Rick, Dec 19 2026): Bar / Food on top, then Count · Recipes · Reporting · Pending Changes · Menu Prices (moved from Screens); the page below follows both.
   function invPage(){ return S.invMp&&sigCan()?'mprices':S.rep.on&&(S.full||gr('costs_fb'))?'reports':S.mq.on&&S.full?'menuq':S.rec.on?'recipes':'count'; }
   function inventory(){ { const open=invOpen(); if(open.length===1) S.invKind=open[0]; } INV=INVS[S.invKind]||INVS.bar; const pg=invPage(); S.rec.kind=S.invKind==='food'?'food':'bar'; S.repKind=S.rec.kind;
@@ -8048,7 +8142,7 @@ Dave and Rick</div></details></div>
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? window.perfSel('day',S.days.map(d=>fmtDay(d)),S.idx,'Day') : '');
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
-    m.innerHTML = {msgs:msgsView,book:bookView,glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events:eventsHub,team,sched:schedView,me:meView,dash:dashView,servers:serversView,promoads:promoAdsView,reservations,inventory,clockins,club,screens:screensView,settings,admin}[S.panel]();
+    m.innerHTML = {msgs:msgsView,book:bookView,glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events:eventsHub,team,sched:schedView,me:meView,dash:dashView,servers:serversView,promoads:promoAdsView,reservations,inventory,clockins,club,screens:screensView,settings,admin,tvs:tvsView}[S.panel]();
   }
   function moveCtrls(){ const m=$('main'), c=$('ctrls'); c.innerHTML=''; const title=[...m.children].find(el=>el.tagName==='DIV'&&el.firstElementChild&&el.firstElementChild.tagName==='H1'); const ht=$('htitle'); ht.innerHTML=''; if(title){ const h1=title.querySelector(':scope > h1'); if(h1) ht.appendChild(h1); if(title.children.length){ title.classList.add('ptitle'); c.appendChild(title); } else title.remove(); /* empty title box left a blank row at the top (Rick, Dec 10 2026) */ } document.body.classList.toggle('has-ptitle', !!ht.children.length); [...m.children].filter(el=>el.matches('.invtop:not(.invin)')).forEach(el=>{ if(!ht.children.length){ c.appendChild(el); return; } const slot=ht.querySelector('h1 .bagbtns'); if(slot&&!el.querySelector('[data-rec]')){ [...el.children].forEach(x=>slot.appendChild(x)); } else { el.classList.add('hinv'); ht.appendChild(el); } }); [...m.children].filter(el=>el.matches('.evhubtabs')).forEach(el=>c.appendChild(el)); [...m.children].filter(el=>el.matches('.seg,.wkpick,.ifilters,.invtools,.recsels')).forEach(el=>c.appendChild(el));
     { const nav=m.querySelector(':scope > .invnav'); if(nav) c.insertBefore(nav, c.firstChild); } /* Inventory: Bar/Food and the page buttons stay on top (Rick, Dec 19 2026) */
