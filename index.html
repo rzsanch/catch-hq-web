@@ -5300,12 +5300,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       if(S.orFrom&&!f.id) await orMark('a table reservation ('+f.date.slice(5).replace('-','/')+' '+f.time+')'); T.err=false; T.msg=`${f.id?'Updated':'Booked'}: ${f.name}, party of ${f.party}, ${new Date(f.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} at ${tb12(f.time)}${pick?` · ${pick.area} table ${pick.tables.join(' + ')}`:''}.`; T.form=null; T.day=f.date; T.view='list'; await tbLoad(true); render(); return; } });
   // ===== Hand-added Experience guests (Rick, Dec 15 2026): phone/walk-in bookings for events already on the calendar.
   // Stored in event_manual_guests (contacts go to the owners-only ownerguestcontacts doc) and merged into each event's guest list here. =====
-  S.mg=null; S.eg=null;
+  S.emg=null; S.eg=null;
   const evBooked=e=>{ const g=e.guests||[]; const m=g.filter(x=>x.manual).reduce((a,x)=>a+(+x.party||0),0); return e.booked!=null?(+e.booked||0)+m:g.reduce((a,x)=>a+(+x.party||0),0); };
-  function evMergeManual(){ (S.events||[]).forEach(e=>{ if(!Object.prototype.hasOwnProperty.call(e,'_base')) e._base=e.guests; const m=(S.mg||[]).filter(g=>g.event_id===e.id&&g.status==='active');
+  function evMergeManual(){ (S.events||[]).forEach(e=>{ if(!Object.prototype.hasOwnProperty.call(e,'_base')) e._base=e.guests; const m=(S.emg||[]).filter(g=>g.event_id===e.id&&g.status==='active');
     if(m.length) e.guests=(Array.isArray(e._base)?e._base:[]).concat(m.map(g=>({k:'m-'+g.id,mid:g.id,first:g.first,last:g.last,party:g.party,notes:[g.arrival_time?('🕒 Arrives '+egT12(g.arrival_time)):'',g.occasion?('🎉 '+g.occasion):'',g.notes||''].filter(Boolean).join(' · '),arrive:g.arrival_time||'',table:g.table_name||'',source:(g.booking_no?g.booking_no+' · ':'')+(g.source==='online'?'🌐 Booked online':'Added by '+(g.created_by_name||'staff')),bno:g.booking_no||'',manual:true})));
     else e.guests=e._base; }); }
-  async function mgLoad(){ if(!window.__sb) return; eoLoad().then(()=>render()); const r=await window.__sb.from('event_manual_guests').select('*').eq('status','active'); if(!r.error){ S.mg=r.data||[]; evMergeManual(); } }
+  async function mgLoad(){ if(!window.__sb) return; eoLoad().then(()=>render()); const r=await window.__sb.from('event_manual_guests').select('*').eq('status','active'); if(!r.error){ S.emg=r.data||[]; evMergeManual(); } }
   const resEvents=()=>(S.events||[]).filter(e=>isRes(e)&&e.date>=isoOf(new Date())).sort((a,b)=>(a.date+(a.sort||'')).localeCompare(b.date+(b.sort||'')));
   // Arrival time per guest (Rick, Dec 16 2026): 15-minute choices around the event's hours, else 30-minute choices all day
   const egT12=t=>{ const [h,m]=String(t).split(':').map(Number); return `${(h%12)||12}:${String(m||0).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
@@ -5363,7 +5363,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-egnew],[data-egsave],[data-egclose],[data-egedit],[data-egrm]'); if(!t) return; e.preventDefault(); e.stopPropagation(); const d=t.dataset, sb=window.__sb;
     if('egnew' in d){ egNew(d.egnew); render(); setTimeout(()=>{ const n=document.getElementById(d.egnew?'egfirst':'egev'); n&&(n.scrollIntoView({block:'center'}),n.focus()); },30); return; }
     if('egclose' in d){ S.eg=null; S.orFrom=null; render(); return; }
-    if('egedit' in d){ const g=(S.mg||[]).find(x=>x.id===d.egedit); if(!g) return; const ct=((S.gcontacts||{})[g.event_id]||{})['m-'+g.id]||{}; S.eg={id:g.id,event:g.event_id,first:g.first,last:g.last,party:g.party,time:String(g.arrival_time||'').slice(0,5),phone:ct.phone||'',email:ct.email||'',occasion:g.occasion||'',table:g.table_name||'',notes:g.notes||'',msg:S.isOwner?'':'Re-enter the phone number to save changes.',err:false,busy:false}; render(); setTimeout(()=>document.querySelector('.egform')?.scrollIntoView({block:'start'}),30); return; }
+    if('egedit' in d){ const g=(S.emg||[]).find(x=>x.id===d.egedit); if(!g) return; const ct=((S.gcontacts||{})[g.event_id]||{})['m-'+g.id]||{}; S.eg={id:g.id,event:g.event_id,first:g.first,last:g.last,party:g.party,time:String(g.arrival_time||'').slice(0,5),phone:ct.phone||'',email:ct.email||'',occasion:g.occasion||'',table:g.table_name||'',notes:g.notes||'',msg:S.isOwner?'':'Re-enter the phone number to save changes.',err:false,busy:false}; render(); setTimeout(()=>document.querySelector('.egform')?.scrollIntoView({block:'start'}),30); return; }
     if('egrm' in d){ if(!confirm('Remove this guest from the event?')) return; const r=await sb.rpc('eg_remove',{p_id:d.egrm}); if(!r.error) await mgLoad(); render(); return; }
     if('egsave' in d){ egRead(); const f=S.eg; f.err=true;
       if(!f.event){ f.msg='Pick the Experience.'; render(); return; }
@@ -5425,7 +5425,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       f.busy=true; render(); const r=await sb.rpc('eo_save',{p_event:d.eosave,p:{enabled:f.enabled,seats:f.seats===''?null:+f.seats,max_party:+f.max_party||8,cutoff_hours:f.cutoff_hours===''?24:+f.cutoff_hours,price_text:f.price_text,note:f.note}}); f.busy=false;
       if(r.error){ S.eoMsg=r.error.message||"Couldn't save."; render(); return; }
       S.eo=S.eo||{}; S.eo[d.eosave]=r.data; S.eoEdit=null; S.eoErr=false; S.eoMsg=r.data.enabled?'Online booking is on for this Experience.':'Online booking is off for this Experience.'; render(); return; } });
-  function reservations(){ if(!S.mg) setTimeout(mgLoad,0);
+  function reservations(){ if(!S.emg) setTimeout(mgLoad,0);
     const isPast=S.resWhen==='past';
     const list=isPast? past().filter(isRes) : upcoming().filter(isRes);
     const bar=pillbar(['Upcoming','Past'],'data-res',isPast?1:0);
