@@ -5480,7 +5480,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const can=S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm');
     const flag=r=>r.fixed!=null?'<span class="pill">Not in Toast · fixed price</span>':!r.item_guid?'<span class="pill bad">Toast item not found</span>':(r.mod_group&&!r.option_guid)?'<span class="pill bad">Toast option not found</span>':'<span class="pill ok">From Toast</span>';
     const src=r=>r.fixed!=null?'':esc([r.item_name,r.option_name].filter(Boolean).join(' › '));
-    const groups=(kind==='bar'?['tv3']:kind==='food'?['tv1','tv2']:['tv1','tv2','tv3']).map(b=>{ const L=M.rows.filter(r=>r.board===b); return `<section class="card"><h2 style="margin:0 0 6px">${esc(names[b])} <a class="linkbtn" href="/tv/menu/?b=${b}" target="_blank" rel="noopener">Open board ↗</a></h2>
+    const groups=(kind==='bar'?['tv3']:kind==='food'?['tv1','tv2']:['tv1','tv2','tv3']).map(b=>{ const L=M.rows.filter(r=>r.board===b); return `<section class="card"><h2 style="margin:0 0 6px">${esc(names[b])}</h2>
       <div style="overflow-x:auto"><table class="wide" style="width:100%"><thead><tr><th style="text-align:left">On the board</th><th>Price</th><th style="text-align:left">Toast item</th><th></th></tr></thead><tbody>
       ${L.map(r=>{ const now=r.fixed!=null?r.fixed:r.last_price, chg=r.tv_was!=null&&now!=null&&+r.tv_was!==+now; return `<tr><td>${esc(r.label)}</td><td style="text-align:center;font-weight:700">${money(now)}${chg?`<div class="note">old menu ${money(r.tv_was)}</div>`:''}</td><td class="note">${src(r)}</td><td>${flag(r)}</td></tr>`; }).join('')}
       </tbody></table></div></section>`; }).join('');
