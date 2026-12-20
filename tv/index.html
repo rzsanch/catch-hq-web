@@ -35,7 +35,7 @@
   const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
     try{ const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:ac.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(t); } };
   let swaps=0; const BOOT=Math.round(performance.timeOrigin||Date.now());
-  const info=()=>({boot:BOOT,swaps,snap:OLDTV,cache:cacheOK,mem:Object.keys(urls).length,ver:VER,ua:navigator.userAgent.slice(0,160),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
+  const info=()=>({boot:BOOT,swaps,snap:OLDTV,cache:cacheOK,mem:Object.keys(urls).length,ver:VER,ua:navigator.userAgent.slice(0,240),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
   // Older Fire Sticks (Android 7 and below, 2018 Fire TV Stick 4K): show the menu boards as pictures, like OptiSigns did (Rick, Dec 19 2026).
   // A live web page with animations all day was freezing and crashing them. The pictures are rendered from the live boards every hour
   // (tools/tv_previews.py), so Toast prices and holiday decorations still come through. ?live=1 forces the live page, ?snap=1 forces pictures.
