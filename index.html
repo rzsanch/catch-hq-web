@@ -6753,13 +6753,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><h2 style="margin:0">${esc(b.name||'DirecTV '+n)}</h2>
         <div class="note">${st&&st.ch?'Ch '+esc(st.ch)+(dtvName(c,st.ch)?' '+esc(dtvName(c,st.ch)):'')+(st.title?' · '+esc(st.title):'')+' · '+tvAgo(st.set_at):'Channel not known yet'}${b.host?'':' · <span style="color:var(--warn)">no address yet</span>'}</div></div>
         <button type="button" class="btn" data-rmclose="1">Done</button></div>
+      ${favs.length?`<div class="note" style="margin-top:10px"><b>Favorites</b></div><div class="bagbtns" style="margin-top:4px">${favs.map(f=>`<button type="button" class="mini" data-rmtune="${esc(f.ch)}"${dis}>${esc(f.name)} <span class="note">${esc(f.ch)}</span></button>`).join('')}</div>`:''}
       <div class="rmnum"><output>${esc(T.rmNum||'')||'<span class="note">Type a channel</span>'}</output>${T.rmNum?`<button type="button" class="mini" data-rmclr="1">Clear</button>`:''}</div>
       <div class="rmgrid rm3">${[1,2,3,4,5,6,7,8,9].map(d=>`<button type="button" class="rmk" data-rmdig="${d}">${d}</button>`).join('')}<button type="button" class="rmk" data-rmdig="-">–</button><button type="button" class="rmk" data-rmdig="0">0</button><button type="button" class="rmk go" data-rmgo="1"${dis||(T.rmNum?'':' disabled')}>Go</button></div>
       <div class="rmgrid rm3" style="margin-top:10px">${k('chanup','Ch +')}${k('prev','Last')}${k('guide','Guide')}${k('chandown','Ch −')}${k('info','Info')}${k('menu','Menu')}</div>
       <div class="rmpad">${k('up','▲','u')}${k('left','◀','l')}${k('select','OK','ok')}${k('right','▶','r')}${k('down','▼','d')}</div>
       <div class="rmgrid rm3">${k('back','Back')}${k('exit','Exit')}${k('list','My DVR')}</div>
       <div class="rmgrid rm5" style="margin-top:10px">${k('rew','⏪')}${k('play','▶')}${k('pause','⏸')}${k('ffwd','⏩')}${k('record','⏺')}</div>
-      ${favs.length?`<div class="note" style="margin-top:12px"><b>Favorites</b></div><div class="bagbtns" style="margin-top:4px">${favs.map(f=>`<button type="button" class="mini" data-rmtune="${esc(f.ch)}"${dis}>${esc(f.name)} <span class="note">${esc(f.ch)}</span></button>`).join('')}</div>`:''}
       ${b.input&&outsR.length?`<div class="note" style="margin-top:12px"><b>Show on TV</b></div><div class="tvsrcs">${outsR.map(([o,nm])=>`<button type="button" class="tvsrc${onTv(o)?' on':''}" data-rmshow="${o}"${dis}>${esc(nm)}</button>`).join('')}</div>`:''}
       <div class="bagbtns" style="margin-top:12px">${k('power','Power')}<button type="button" class="mini" data-rmtuned="1"${dis}>What's on?</button><button type="button" class="mini" data-dtvchopen="1">All channels &amp; favorites</button></div>
       ${T.msg?`<div class="note" role="status" style="margin-top:8px;color:var(${T.err?'--bad,#c62828':'--good'})">${esc(T.msg)}</div>`:''}</div></div>`; }
