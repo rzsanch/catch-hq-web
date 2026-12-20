@@ -6698,7 +6698,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <div><b>TVs (outputs)</b>${[0,1,2,3,4,5,6,7].map(i=>`<label class="note" style="display:block">Out ${i+1} <input id="tv-out${i}" value="${esc((c.outputs||[])[i]||'')}" placeholder="Leave empty if unused"></label>`).join('')}</div>
         <div><b>Scenes</b> <span class="note">one per line, like "1 = Normal day"</span><textarea id="tv-scenes" rows="8" style="width:100%">${esc((c.scenes||[]).map(s=>s.n+' = '+s.name).join('\n'))}</textarea>
           <label class="note"><input type="checkbox" id="tv-confirmed"${c.confirmed?' checked':''}> Commands confirmed at the restaurant</label></div></div>
-      <div style="margin-top:10px"><b>DirecTV boxes</b> <span class="note">address from the box: Settings → Network. "Box ID" stays 0 unless it's a Genie mini.</span>
+      <div style="margin-top:10px"><b>DirecTV boxes</b> <span class="note">address from the box: Settings → Network. "Box ID" stays 0 unless it's a Genie mini. Each box needs External Access turned on: Menu → Settings → Whole-Home → External Device → Allow.</span>
         <div class="scroll"><table class="wide"><thead><tr><th>Name</th><th>Address</th><th>Box ID</th><th>On switch input</th></tr></thead><tbody>${[0,1,2,3].map(i=>{ const b=(c.dtv||[])[i]||{}; return `<tr><td><input id="dtv-name${i}" value="${esc(b.name||'')}" placeholder="DirecTV ${i+1}"></td><td><input id="dtv-host${i}" value="${esc(b.host||'')}" placeholder="192.168.0.x" inputmode="decimal"></td><td><input id="dtv-client${i}" value="${esc(b.client||'0')}" style="width:130px"></td><td><select id="dtv-input${i}"><option value="">–</option>${[1,2,3,4,5,6,7,8].map(k=>`<option value="${k}"${+b.input===k?' selected':''}>In ${k}${(c.inputs||[])[k-1]?' · '+esc(c.inputs[k-1]):''}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>
         <div><b>Favorite channels</b> <span class="note">one per line, like "206 = ESPN"</span><textarea id="dtv-favs" rows="5" style="width:100%">${esc((c.dtv_favs||[]).map(f=>f.ch+' = '+f.name).join('\n'))}</textarea></div></div>
       <div class="bagbtns"><button type="button" class="btn go" data-tvsave="1"${dis}>Save setup</button><button type="button" class="btn" data-tvstatus="1"${dis}>Test connection</button></div>
@@ -6740,7 +6740,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         ${c.confirmed?'':`<div class="note" style="color:var(--warn);margin-top:4px">Switch commands not confirmed yet.</div>`}</section></div>`;
     const dtvFull=boxes.length?`<details class="card"><summary><b>DirecTV remotes</b> <span class="note">tune by number, remote buttons</span></summary>${dtvCard.replace(/^<section class="card"><h2>DirecTV<\/h2>/,'').replace(/<\/section>$/,'')}</details>`:'';
     if(tvTabCur()==='setup') return `${status}${setup}`;
-    return `${sceneBar}<div class="tvhouse"><div class="tvmain">${room}${detail}</div>${side}</div>${dtvFull}`; }
+    return `${sceneBar}<div class="tvhouse"><div class="tvmain">${room}${detail}</div>${side}</div>`; }
   // Pop-up DirecTV remote (Rick, Dec 20 2026): tap a box to get every remote action in one place
   function tvRemote(){ let host=document.getElementById('tvrmhost'); const T=S.tv; const n=T&&T.rm;
     if(!(S.panel==='tvs'&&n&&!T.chOpen)){ if(host) host.remove(); return; }
