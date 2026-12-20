@@ -6696,7 +6696,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="note">{in} = source number, {out} = TV number, {n} = scene number. These are a best guess from other OREI switches until we confirm them.</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px">
         <div><b>Sources (inputs)</b>${[0,1,2,3,4,5,6,7].map(i=>`<label class="note" style="display:block">In ${i+1} <input id="tv-in${i}" value="${esc((c.inputs||[])[i]||'')}" placeholder="Leave empty if unused"></label>`).join('')}</div>
-        <div><b>TVs (outputs)</b>${[0,1,2,3,4,5,6,7].map(i=>`<label class="note" style="display:block">Out ${i+1} <input id="tv-out${i}" value="${esc((c.outputs||[])[i]||'')}" placeholder="Leave empty if unused"></label>`).join('')}</div>
+        <div><b>Switch (outputs)</b>${[0,1,2,3,4,5,6,7].map(i=>`<label class="note" style="display:block">Out ${i+1} <input id="tv-out${i}" value="${esc((c.outputs||[])[i]||'')}" placeholder="Leave empty if unused"></label>`).join('')}</div>
         <div><b>Scenes</b> <span class="note">one per line, like "1 = Normal day"</span><textarea id="tv-scenes" rows="8" style="width:100%">${esc((c.scenes||[]).map(s=>s.n+' = '+s.name).join('\n'))}</textarea>
           <label class="note"><input type="checkbox" id="tv-confirmed"${c.confirmed?' checked':''}> Commands confirmed at the restaurant</label></div></div>
       <div style="margin-top:10px"><b>DirecTV boxes</b> <span class="note">address from the box: Settings → Network. "Box ID" stays 0 unless it's a Genie mini. Each box needs External Access turned on: Menu → Settings → Whole-Home → External Device → Allow.</span>
