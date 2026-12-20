@@ -35,7 +35,18 @@
   const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
     try{ const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:ac.signal}); if(!r.ok) throw new Error('http '+r.status); return await r.json(); } finally{ clearTimeout(t); } };
   let swaps=0; const BOOT=Math.round(performance.timeOrigin||Date.now());
-  const info=()=>({boot:BOOT,swaps,cache:cacheOK,mem:Object.keys(urls).length,ver:VER,ua:navigator.userAgent.slice(0,160),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
+  const info=()=>({boot:BOOT,swaps,snap:OLDTV,cache:cacheOK,mem:Object.keys(urls).length,ver:VER,ua:navigator.userAgent.slice(0,160),w:screen.width,h:screen.height,item:cur&&cur.name||null,offline:!navigator.onLine});
+  // Older Fire Sticks (Android 7 and below, 2018 Fire TV Stick 4K): show the menu boards as pictures, like OptiSigns did (Rick, Dec 19 2026).
+  // A live web page with animations all day was freezing and crashing them. The pictures are rendered from the live boards every hour
+  // (tools/tv_previews.py), so Toast prices and holiday decorations still come through. ?live=1 forces the live page, ?snap=1 forces pictures.
+  const QS=location.search, OLDTV=/[?&]snap=1/.test(QS)||(!/[?&]live=1/.test(QS)&&/Android [4-7]\./.test(navigator.userAgent));
+  let snapAt=0, snapN={};
+  async function snapInfo(){ try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),10000); const r=await fetch('/tv/menu/previews.json?t='+Date.now(),{cache:'no-store',signal:ac.signal}); clearTimeout(t); const j=await r.json();
+      const changed=!!snapAt&&j._at!==snapAt; snapAt=j._at||snapAt; snapN={}; Object.keys(j).forEach(k=>{ if(k!=='_at') snapN[k]=(j[k]&&j[k].n)||1; }); ls.set('sig.snap',JSON.stringify({at:snapAt,n:snapN})); return changed; }
+    catch(e){ if(!snapAt){ try{ const c=JSON.parse(ls.get('sig.snap')||'null'); if(c){ snapAt=c.at; snapN=c.n||{}; } }catch(x){} } return false; } }
+  function snapOf(it){ if(!OLDTV||!it||it.kind!=='web'||!snapAt) return null; const m=/\/tv\/menu\/\?(?:[^#]*&)?b=([a-z0-9]+)/i.exec(it.url||''); if(!m) return null;
+    const b=m[1].toLowerCase(), n=snapN[b]||1, k=n>1?Math.floor(Date.now()/300000)%n:0;
+    return Object.assign({},it,{kind:'image',snap:true,url:'/tv/menu/preview-'+b+(k?'-'+(k+1):'')+'.jpg?t='+snapAt,duration:n>1?Math.min(+it.duration||300,300):(+it.duration||600)}); }
   let token=ls.get('sig.token'), feed=null, cur=null, idx=-1, timer=null, front='a', online=true;
   try{ feed=JSON.parse(ls.get('sig.feed')||'null'); }catch(e){}
 
@@ -87,11 +98,12 @@
     const L=activeItems();
     if(!L.length){ cur=null; $('a').classList.remove('on'); $('b').classList.remove('on'); $('idle').style.display='flex'; $('idlemsg').textContent=feed?`${feed.screen&&feed.screen.name||''} · nothing scheduled right now`:'Loading…'; timer=setTimeout(next,15000); return; }
     $('idle').style.display='none';
-    idx=(idx+1)%L.length; const it=L[idx]; cur=it;
+    idx=(idx+1)%L.length; let it=L[idx]; const sn=snapOf(it); if(sn) it=sn; cur=it;
+    if(it.snap){ const im=$(front)&&$(front).querySelector('img'); if(im&&im.getAttribute('src')===it.url&&$(front).classList.contains('on')){ timer=setTimeout(next,Math.max(5,+it.duration||300)*1000); return; } }
     // Same live page already on screen (e.g. a menu board that is the only item): leave it up. The page refreshes its own prices,
     // so reloading it every few minutes only made the TV blink (Rick, Dec 17 2026: "menus randomly turning on and off").
     if(it.kind==='web'){ const fr=$(front)&&$(front).querySelector('iframe'); if(fr&&fr.getAttribute('src')===it.url&&$(front).classList.contains('on')){ timer=setTimeout(next,Math.max(5,+it.duration||300)*1000); return; } }
-    const src=it.kind==='web'?it.url:await media(it.url); const back=front==='a'?'b':'a', el=$(back);
+    const src=(it.kind==='web'||it.snap)?it.url:await media(it.url); const back=front==='a'?'b':'a', el=$(back);
     el.querySelectorAll('video').forEach(v=>v.pause()); el.innerHTML='';
     let shown=false; const show=()=>{ if(shown) return; shown=true; swaps++; $(back).classList.add('on'); $(front).classList.remove('on'); const old=$(front); setTimeout(()=>{ old.querySelectorAll('video').forEach(v=>v.pause()); },800); setTimeout(()=>{ if(!old.classList.contains('on')) old.innerHTML=''; },2000); /* free the old page right away: two live pages at once can run a Fire Stick out of memory (Dec 17 2026) */ front=back; };
     if(it.kind==='video'){
@@ -135,10 +147,18 @@
 
   async function start(){ $('pair').style.display='none';
     try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
+    if(OLDTV) await snapInfo();
     if(feed) next(); await pull(true); if(!timer) next(); }
 
   // Re-check the schedule every minute (so time-of-day changes kick in even with one long slide), reload the player daily at 4 AM for updates.
   setInterval(()=>{ const n=nowLA(); if(n.time.slice(0,5)==='04:00'&&Date.now()-performance.timeOrigin>3600e3) location.reload(); },30000);
+  // The Fire Sticks sleep when the TVs turn off at night, so the 4 AM reload never ran (Dec 19 2026). When a stick wakes up after a long
+  // sleep before 11 AM opening and this page is from an earlier day, reload so it picks up the day's updates.
+  let lastTick=Date.now();
+  setInterval(()=>{ const t=Date.now(), slept=t-lastTick>20*60e3; lastTick=t; if(!slept) return; const n=nowLA(); const loadedDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date(performance.timeOrigin||t));
+    if(loadedDay!==n.date&&n.time<'11:00:00') setTimeout(()=>location.reload(),Math.random()*20000); },15000);
+  // New menu-board pictures (hourly): swap them in on the older Fire Sticks.
+  if(OLDTV) setInterval(async()=>{ if(await snapInfo()&&cur&&cur.snap){ idx=-1; next(); } },15*60e3);
   document.addEventListener('visibilitychange',()=>{ try{ if(!document.hidden&&navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){} });
   if('serviceWorker' in navigator) navigator.serviceWorker.register('/tv/sw.js',{scope:'/tv/'}).catch(()=>{});
   window.__sig={get feed(){return feed;}, activeItems, nowLA, ver:VER};

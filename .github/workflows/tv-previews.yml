@@ -1,5 +1,6 @@
 # Refreshes the TV menu-board preview pictures shown in Catch HQ → Screens (Rick, Dec 17 2026):
-# on every change to the boards, and every morning after the nightly Toast price pull (prices and holiday switch).
+# on every change to the boards, every morning after the nightly Toast price pull (prices and holiday switch), and hourly.
+# The older Fire Sticks (Android 7) show these pictures instead of the live boards (Dec 19 2026).
 name: TV menu previews
 on:
   push:
@@ -7,6 +8,8 @@ on:
     paths: ['tv/menu/**', 'brand/**', 'tools/tv_previews.py', '.github/workflows/tv-previews.yml', '!tv/menu/preview-*.jpg', '!tv/menu/previews.json']
   schedule:
     - cron: '40 12 * * *'
+    # every hour too: the older Fire Sticks show these pictures instead of the live boards (Dec 19 2026)
+    - cron: '20 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
