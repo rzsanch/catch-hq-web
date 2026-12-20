@@ -21,6 +21,11 @@ async def main():
                 name = f'tv/menu/preview-{bd}.jpg' if i == 0 else f'tv/menu/preview-{bd}-{i+1}.jpg'
                 await pg.screenshot(path=name, type='jpeg', quality=82)
             out[bd] = {'n': len(frames), 'q': frames}
+        # Weekday / weekend versions of boards that change on Sat & Sun (Rick, Dec 20 2026: TV 2 Family Catch card)
+        for bd in ['tv2']:
+            for v, we in (('wd', 0), ('we', 1)):
+                await pg.goto(f'{BASE}/tv/menu/?b={bd}&app=1&we={we}'); await pg.wait_for_timeout(4000)
+                await pg.screenshot(path=f'tv/menu/preview-{bd}-{v}.jpg', type='jpeg', quality=82)
         await b.close()
     out['_at'] = int(time.time())
     json.dump(out, open('tv/menu/previews.json', 'w'))
