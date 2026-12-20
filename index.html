@@ -3738,6 +3738,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       return `<section class="card drawer">
         <div class="t">${esc(x.name)} ${x.label?`<span>– ${esc(x.label)}</span>`:''}</div>
         ${open(x)?`<div class="note" style="color:var(--warn);margin:2px 0 6px"><b>Not closed in Toast</b>, so Toast has no deposit to match. Count what's in it and enter the deposit and bag below.</div>`:''}
+        ${open(x)&&x.cashSales?`<div class="row"><span>Cash taken while open</span><b style="color:var(--warn)">${money(x.cashSales)}</b></div>`:''}
         ${open(x)?dcRow(d.date,x.name,'dep','Cash deposit (counted)',null):dcRow(d.date,x.name,'dep','Cash deposit',x.deposit)}
         ${bagOf(x)!=null? dcRow(d.date,x.name,'bag',x.bag!=null?'Cash in bag':'Cash in bag (standard $300)',bagOf(x)) :''}
         ${x.tips!=null?`<div class="row"><span>Tips paid out</span><b>${money(x.tips)}</b></div>`:''}
