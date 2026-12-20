@@ -6642,10 +6642,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.dataset.dtvscan&&!S.tv.scanning) dtvScan(); });
   window.addEventListener('hashchange',()=>{ if(S.tv&&S.tv.chOpen&&location.hash!=='#tvs'){ S.tv.chOpen=false; tvChModal(); } });
   // TVs = House Entertainment (switch, DirecTV, music) + Marketing (the old Screens: menu boards, promo slides) (Rick, Dec 19 2026)
-  function tvTabCur(){ const T=[].concat(tvCan()?['house']:[]).concat(sigCan()?['mkt']:[]); let t=lsGet('hq.tvtab','house'); if(!T.includes(t)) t=T[0]||'house'; return t; }
-  function tvsView(){ const T=[].concat(tvCan()?[['house','House Entertainment']]:[]).concat(sigCan()?[['mkt','Marketing']]:[]); if(!T.length) return '<div class="empty">You don\'t have access to Screens & Sound.</div>';
+  function tvTabCur(){ const T=[].concat(tvCan()?['house']:[]).concat(sigCan()?['mkt']:[]).concat(tvCan()&&S.isOwner?['setup']:[]); let t=lsGet('hq.tvtab','house'); if(!T.includes(t)) t=T[0]||'house'; return t; }
+  function tvsView(){ const T=[].concat(tvCan()?[['house','House Entertainment']]:[]).concat(sigCan()?[['mkt','Marketing']]:[]).concat(tvCan()&&S.isOwner?[['setup','⚙ Setup']]:[]); if(!T.length) return '<div class="empty">You don\'t have access to Screens & Sound.</div>';
     const t=tvTabCur(); const bar=T.length>1?`<div class="seg" role="tablist" aria-label="Screens and Sound" style="margin:0 0 10px">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${t===k}" class="${t===k?'on':''}" data-tvtab="${k}">${l}</button>`).join('')}</div>`:'';
-    const sub=t==='mkt'?'Menu boards, promo slides and playlists on the restaurant screens.':'Pick what each TV shows, change DirecTV channels and control the music. Owners only for now.';
+    const sub=t==='mkt'?'Menu boards, promo slides and playlists on the restaurant screens.':t==='setup'?'TV switch, DirecTV boxes, names and scenes. Owners only.':'Pick what each TV shows, change DirecTV channels and control the music. Owners only for now.';
     const head=`<div><h1>Screens &amp; Sound</h1><div class="sub">${sub}</div></div>`;
     if(t==='mkt') return head+bar+screensView().replace(/<div><h1>Screens<\/h1>(<div class="sub">[^<]*<\/div>)?<\/div>/,'').replace(/<h1>Screens<\/h1>/,'');
     return head+bar+tvHouseView(); }
@@ -6682,7 +6682,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const lbl={route:'TV change',all:'All TVs',scene:'Scene',raw:'Command',status:'Status check',dtv:'DirecTV'};
     const log=`<section class="card"><h2>Recent changes</h2>${T.log.length?`<div class="scroll"><table class="wide"><thead><tr><th>When</th><th>What</th><th>Result</th><th>Sent by</th></tr></thead><tbody>${T.log.map(l=>`<tr><td>${tvAgo(l.created_at)}</td><td>${esc(lbl[l.kind]||l.kind)}${l.kind==='route'?': '+esc((c.outputs||[])[l.out_no-1]||'out '+l.out_no)+' → '+esc((c.inputs||[])[l.in_no-1]||'in '+l.in_no):l.kind==='all'?' → '+esc((c.inputs||[])[l.in_no-1]||'in '+l.in_no):l.kind==='scene'?' '+l.scene:l.kind==='raw'?': '+esc(l.raw):l.kind==='dtv'?' '+esc(((c.dtv||[])[l.box-1]||{}).name||l.box)+': '+(l.action==='tune'?'channel '+esc(l.arg):l.action==='key'?esc(l.arg)+' button':"what's on"):''}</td><td><span class="pill${l.status==='done'?' ok':l.status==='pending'||l.status==='working'?'':' bad'}">${esc(l.status)}</span>${l.result?` <span class="note">${esc(String(l.result).slice(0,80))}</span>`:''}</td><td class="note">${esc(l.via||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="note">Nothing yet.</div>'}</section>`;
     const v=(k,d)=>esc(c[k]??d??'');
-    const setup=S.isOwner?`<details class="card"${!c.host?' open':''}><summary><b>Setup</b> <span class="note">owners</span></summary>
+    const setup=S.isOwner?`<details class="card" open><summary><b>TV switch &amp; DirecTV setup</b> <span class="note">owners</span></summary>
       <div class="note">The switch must be plugged into the restaurant router (its TCP/IP port). Out of the box it answers at 192.168.0.100. Change its default logins (Admin/1234, User/1234) on its own page.</div>
       <div class="tvset" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px">
         <label>Switch address <input id="tv-host" value="${v('host')}" placeholder="192.168.0.100" inputmode="decimal"></label>
@@ -6739,7 +6739,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <section class="card"><div class="note"><span style="color:var(${live.length?'--good':'--warn'})">●</span> In-store iPad ${live.length?'online':'offline'}${lastB&&!live.length?' · last seen '+tvAgo(lastB.last_seen):''}<br>Switch: ${c.host?esc(c.host):'not set up'} · This device: ${here?'sends directly':lanOK()?'app ready':'goes through the iPad'}</div>
         ${c.confirmed?'':`<div class="note" style="color:var(--warn);margin-top:4px">Switch commands not confirmed yet.</div>`}</section></div>`;
     const dtvFull=boxes.length?`<details class="card"><summary><b>DirecTV remotes</b> <span class="note">tune by number, remote buttons</span></summary>${dtvCard.replace(/^<section class="card"><h2>DirecTV<\/h2>/,'').replace(/<\/section>$/,'')}</details>`:'';
-    return `${sceneBar}<div class="tvhouse"><div class="tvmain">${room}${detail}</div>${side}</div>${dtvFull}${setup}`; }
+    if(tvTabCur()==='setup') return `${status}${setup}`;
+    return `${sceneBar}<div class="tvhouse"><div class="tvmain">${room}${detail}</div>${side}</div>${dtvFull}`; }
   // Pop-up DirecTV remote (Rick, Dec 20 2026): tap a box to get every remote action in one place
   function tvRemote(){ let host=document.getElementById('tvrmhost'); const T=S.tv; const n=T&&T.rm;
     if(!(S.panel==='tvs'&&n&&!T.chOpen)){ if(host) host.remove(); return; }
