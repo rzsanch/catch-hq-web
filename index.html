@@ -5720,7 +5720,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Invoice popup (Rick, Dec 21 2026): tap a row in "Invoices entered" to see the whole invoice. Closes with ✕, outside tap or Esc.
   const IVCHG=/\b(crv|deliver(y|ed)?|delivery charge|freight|fuel|surcharge|deposit|keg|credit|chgs|fee|returned|return)\b/i;
   function ivInvModal(){ const I=S.ivm.inv; if(!I) return ''; const d=I.data, bar=I.coll==='ownerbarinv';
-    const shell=(t,body)=>`<div class="sbmodal no-print ivinvbg" role="dialog" aria-modal="true" aria-label="Invoice details"><div class="card sbedit sbprof"><div class="sbprofhd"><h2>${t}</h2><button type="button" class="mini" data-ivinvx="1" aria-label="Close">✕</button></div>${body}</div></div>`;
+    const shell=(t,body)=>`<div class="sbmodal no-print ivinvbg" role="dialog" aria-modal="true" aria-label="Invoice details" style="z-index:3000;padding-top:max(12px,env(safe-area-inset-top))"><div class="card sbedit sbprof" style="max-height:calc(100dvh - 40px);padding-top:0"><div class="sbprofhd" style="position:sticky;top:0;z-index:2;background:var(--surface);padding:12px 0 8px;margin-bottom:4px;border-bottom:1px solid var(--line)"><h2>${t}</h2><button type="button" class="mini" data-ivinvx="1" aria-label="Close">✕</button></div>${body}</div></div>`;
     if(I.err) return shell('Invoice',`<div class="note" style="color:var(--bad,#c62828)">${esc(I.err)}</div>`);
     if(!d) return shell('Invoice','<div class="note">Loading…</div>');
     const L=d.lines||[]; const nm=l=>(bar?l.n:l.d)||'';
@@ -5745,6 +5745,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <h3 class="vdh">Original invoice</h3>${d.pdf&&d.pdf.path?(I.pdfUrl?`<iframe src="${esc(I.pdfUrl)}" title="Invoice PDF" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe><div class="note"><a href="${esc(I.pdfUrl)}" target="_blank" rel="noopener">Open the PDF in a new tab</a> · ${esc(d.pdf.name||'')}</div>`:`<button type="button" class="btn go" data-ivinvpdf="1">📄 Open PDF</button> <span class="note">${esc(d.pdf.name||'')}</span>`):photos.length?`${I.urls?I.urls.map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Invoice photo page ${i+1}" style="width:100%;margin:6px 0;border-radius:6px"></a>`).join(''):`<button type="button" class="btn ghost" data-ivinvph="1">📷 View photo${photos.length>1?'s':''}</button>`}`:fname?`<div class="note">📄 PDF saved on the office computer: <b>${esc(fname)}</b> (Food Cost Analysis folder). It isn't in the cloud yet.</div>`:'<div class="note">No PDF or photo was saved for this invoice.</div>'}
       ${!(d.pdf&&d.pdf.path)?`<div class="bagbtns" style="margin-top:8px"><button type="button" class="btn ghost" data-ivinvatt="1" ${I.upBusy?'disabled':''}>📎 ${I.upBusy?'Uploading…':'Attach the PDF'}</button><input type="file" id="ivinvfile" accept="application/pdf,.pdf" hidden></div>${I.upMsg?`<div class="note" style="color:var(--bad,#c62828)">${esc(I.upMsg)}</div>`:''}`:''}`;
     return shell(`${esc(d.vendor||'Invoice')} · ${esc(d.invoice||'')}`,body); }
+  // Popup lives on <body> so the app header can't cover it (Rick, Dec 21 2026).
+  window.ivInvMount=()=>{ document.querySelectorAll('body>.ivinvbg').forEach(x=>x.remove()); const m=document.querySelector('.ivinvbg'); if(m) document.body.appendChild(m); };
   async function ivInvOpen(key){ const [coll,id]=key.split('|'); const M=S.ivm; M.inv={coll,id}; render();
     try{ const r=await window.__sb.rpc('owner_vendor_invoice',{p_coll:coll,p_id:id}); if(r.error) throw r.error; if(!r.data) throw new Error('That invoice could not be found.'); if(M.inv&&M.inv.id===id){ M.inv.data=r.data; render(); } }
     catch(e){ if(M.inv&&M.inv.id===id){ M.inv.err="Couldn't load this invoice: "+(e.message||e); render(); } } }
@@ -8457,7 +8459,7 @@ Dave and Rick</div></details></div>
     const a=document.activeElement; if(!a||!a.id||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     const id=a.id, st=a.selectionStart, en=a.selectionEnd, val=a.value;
     queueMicrotask(()=>{ const b=document.getElementById(id); if(!b||b===document.activeElement) return; if(b.tagName!=='SELECT'&&b.value!==val&&val) b.value=val; b.focus({preventScroll:true}); try{ if(st!=null&&b.setSelectionRange) b.setSelectionRange(st,en); }catch(e){} }); }
-  function render(){ setTimeout(()=>{ try{ window.evPopPaint&&window.evPopPaint(); }catch(_){} },0); keepTyping(); if(['inventory','drawers','tipouts'].includes(S.panel)) setTimeout(invGate,0);
+  function render(){ setTimeout(()=>{ try{ window.ivInvMount&&window.ivInvMount(); }catch(_){} },0); setTimeout(()=>{ try{ window.evPopPaint&&window.evPopPaint(); }catch(_){} },0); keepTyping(); if(['inventory','drawers','tipouts'].includes(S.panel)) setTimeout(invGate,0);
     document.getElementById('main').classList.toggle('mainwide',S.panel==='sched');
     document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current', (a.dataset.p===S.panel||(a.dataset.p==='audit'&&['drawers','tipouts','discounts'].includes(S.panel))||(a.dataset.p==='perf'&&['glance','promos','clockins','servers','promoads'].includes(S.panel))||(a.dataset.p==='dash'&&dashOn()&&['team','me','book'].includes(S.panel)))?'page':'false'));
     const daily=DAILY.includes(S.panel);
