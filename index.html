@@ -5726,7 +5726,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const sz=l=>bar?(l.s||''):(l.p||'');
     const sum=a=>a.reduce((t,l)=>t+(+l.a||0),0);
     const dLong=d.date?new Date(d.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}):'—';
-    const hd=[['Vendor',(typeof VNAME!=='undefined'&&VNAME[d.vendor])||d.vendor||'—'],['Invoice #',d.invoice||'—'],['Date',dLong],['Total',vmoney(d.total)],['Came in by',ivmSrc(d.src)+(d.src&&ivmSrc(d.src)!==d.src?` (${d.src})`:'')]];
+    const hd=[['Vendor',(typeof VNAME!=='undefined'&&VNAME[d.vendor])||d.vendor||'—'],['Invoice #',d.invoice||'—'],['Date',dLong],['Total',vmoney(d.total)],['Came in by',(()=>{ const k=ivmSrc(d.src), w=k.replace(/^\W+\s*/,''); return k+(d.src&&k!==d.src&&!new RegExp(w.split(' ')[0],'i').test(d.src)?` (${d.src})`:''); })()]];
     const lineRows=items.map(l=>`<tr><td>${esc(nm(l))}${l.i?`<div class="vsub2">#${esc(l.i)}</div>`:''}${l.x?`<div class="vsub2">${esc(l.x)}</div>`:''}</td><td>${esc(sz(l))}</td><td class="num">${esc(String(qty(l)))}</td><td class="num">${vmoney(l.a)}</td></tr>`).join('')||'<tr><td colspan="4" class="note">No item lines.</td></tr>';
     const chgRows=chg.map(l=>`<tr><td>${esc(nm(l))}${l.x?`<div class="vsub2">${esc(l.x)}</div>`:''}</td><td class="num">${vmoney(l.a)}</td></tr>`).join('');
     const photos=(d.photos||[]).concat(/^invoicephotos\//.test(d.file||'')?[d.file.replace(/^invoicephotos\//,'')]:[]).filter((x,i,a)=>a.indexOf(x)===i);
