@@ -56,6 +56,30 @@ public class MainActivity extends Activity {
         makeWeb();
         askOverlayOnce();
         h.postDelayed(watchdog, 90_000);
+        KeepAlive.schedule(this);
+        // Fresh start (Rick, Dec 22 2026): the old Fire Sticks ran out of memory after a few hours. Reloading the page wasn't
+        // enough, so the whole app restarts itself on a timer (every 2 h on old Fire OS, every 4 h on newer) and comes back in ~3 s.
+        h.postDelayed(freshStart, Build.VERSION.SDK_INT < 26 ? 2 * 3600_000L : 4 * 3600_000L);
+    }
+
+    private final Runnable freshStart = () -> restartApp(3000);
+
+    private void restartApp(long inMs) {
+        try {
+            Intent i = new Intent(getApplicationContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            PendingIntent pi = PendingIntent.getActivity(getApplicationContext(), 2, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_CANCEL_CURRENT);
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            am.set(AlarmManager.RTC, System.currentTimeMillis() + inMs, pi);
+        } catch (Exception ignored) {}
+        finishAndRemoveTask();
+        h.postDelayed(() -> { android.os.Process.killProcess(android.os.Process.myPid()); System.exit(0); }, 500);
+    }
+
+    // Fire OS warns before it kills an app for memory: start fresh ourselves first.
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level == TRIM_MEMORY_RUNNING_CRITICAL || level == TRIM_MEMORY_COMPLETE) restartApp(2000);
+        else if (level == TRIM_MEMORY_RUNNING_LOW && web != null) web.clearCache(false);
     }
 
     private void makeWeb() {
@@ -129,7 +153,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
-    @Override protected void onResume() { super.onResume(); immersive(); if (web != null) web.onResume(); }
+    @Override protected void onResume() { super.onResume(); KeepAlive.onScreen = true; KeepAlive.lastResumedAt = System.currentTimeMillis(); immersive(); if (web != null) web.onResume(); }
+    @Override protected void onPause() { KeepAlive.onScreen = false; super.onPause(); }
 
     // Remote: Back is ignored so a stray press doesn't close the screen. Press Back 5 times within 3 seconds to exit.
     @Override public boolean onKeyDown(int code, KeyEvent e) {
@@ -137,7 +162,7 @@ public class MainActivity extends Activity {
             long now = System.currentTimeMillis();
             backTimes[backIdx % 5] = now; backIdx++;
             long oldest = Long.MAX_VALUE; for (long t : backTimes) oldest = Math.min(oldest, t);
-            if (backIdx >= 5 && now - oldest < 3000) { finish(); }
+            if (backIdx >= 5 && now - oldest < 3000) { KeepAlive.pause(this, 30 * 60_000L); finish(); } // 30 min to use Fire TV settings
             return true;
         }
         if (code == KeyEvent.KEYCODE_MENU) { reload.run(); return true; } // Menu button = refresh
@@ -169,5 +194,5 @@ public class MainActivity extends Activity {
         });
     }
 
-    @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { KeepAlive.onScreen = false; h.removeCallbacksAndMessages(null); if (web != null) web.destroy(); super.onDestroy(); }
 }
