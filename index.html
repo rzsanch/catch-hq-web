@@ -4285,6 +4285,47 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${has? row('Reason', r.reason?`<b>${esc(r.reason)}</b>`:'<span style="color:var(--warn)">No reason entered</span>')+row('Comment', r.comment?esc(r.comment):'<span class="note">None</span>') : row('Reason','<span class="note">Not loaded for this day yet</span>')}
       ${why.length?row('Why amber',`<span style="color:var(--warn)">${why.map(esc).join(' · ')}</span>`):''}
       ${S.isOwner&&r.orderId?`<div class="dd-row"><span class="dd-l"></span><a class="dd-v" href="https://www.toasttab.com/restaurants/admin/reports/orderdetail?id=${encodeURIComponent(r.orderId)}" target="_blank" rel="noopener">Open check in Toast ↗</a></div>`:''}</div>`; }
+  // At a Glance › Today (Rick, Dec 22 2026): today so far from Toast, refreshed every 5 min in open hours (cron) or on demand.
+  // Comes from public.toast_live via live_today(); never mixed into the nightly tables, audits or emails.
+  const LIVE={data:null,loading:false,err:'',refreshing:false,msg:'',timer:null};
+  window.liveCan=()=>!!(S.isOwner||S.role==='gm'||(typeof gr==='function'&&gr('glance')));
+  async function liveLoad(){ if(LIVE.loading) return; LIVE.loading=true; const {data,error}=await window.__sb.rpc('live_today'); LIVE.loading=false; if(error){ LIVE.err=error.message; } else { LIVE.err=''; LIVE.data=data; } if(S.panel==='glance'&&lsGet('hq.glancetoday','0')==='1') render(); }
+  function liveTick(){ clearInterval(LIVE.timer); LIVE.timer=setInterval(()=>{ if(document.hidden||S.panel!=='glance'||lsGet('hq.glancetoday','0')!=='1') return; liveLoad(); },60000); }
+  async function liveRefresh(){ if(LIVE.refreshing) return; LIVE.refreshing=true; LIVE.msg='Asking Toast for fresh numbers…'; render(); const before=LIVE.data&&LIVE.data.as_of;
+    const {data,error}=await window.__sb.rpc('live_refresh'); if(error){ LIVE.refreshing=false; LIVE.msg="Couldn't refresh: "+error.message; return render(); }
+    if(data&&data.queued===false&&data.reason==='fresh'){ LIVE.refreshing=false; LIVE.msg='Already up to date (fetched under a minute ago).'; await liveLoad(); return render(); }
+    for(let i=0;i<25;i++){ await new Promise(r=>setTimeout(r,3000)); await liveLoad(); if(LIVE.data&&LIVE.data.as_of!==before&&!LIVE.data.fetching) break; }
+    LIVE.refreshing=false; LIVE.msg=(LIVE.data&&LIVE.data.as_of!==before)?'Updated from Toast.':'Toast is slow to answer; the numbers will update on their own shortly.'; render(); setTimeout(()=>{ LIVE.msg=''; if(S.panel==='glance') render(); },6000); }
+  const agoTxt=t=>{ const m=Math.max(0,Math.round((Date.now()-new Date(t))/60000)); return m<1?'just now':m===1?'1 min ago':m<60?m+' min ago':Math.floor(m/60)+' hr '+(m%60)+' min ago'; };
+  function liveView(){ if(!LIVE.data&&!LIVE.err){ setTimeout(liveLoad,0); liveTick(); return '<div><h1>Today so far</h1></div><div class="note">Loading…</div>'; }
+    if(!LIVE.timer) liveTick();
+    const L=LIVE.data||{}; const now=new Date(); const todayPT=now.toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+    const refreshBtn=`<button type="button" class="mini" data-liverefresh="1" ${LIVE.refreshing?'disabled':''} style="min-height:38px;padding:0 14px">${LIVE.refreshing?'Fetching…':'↻ Fetch fresh from Toast'}</button>`;
+    const head=`<div><h1>Today so far</h1><div class="sub">${L.date?longDay(L.date):''}${L.as_of?' · Toast numbers as of '+esc(ptTime(L.as_of))+' ('+agoTxt(L.as_of)+')':''}</div></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px">${refreshBtn}${LIVE.msg?`<span class="sub">${esc(LIVE.msg)}</span>`:''}${LIVE.err?`<span class="note" style="color:var(--warn)">${esc(LIVE.err)}</span>`:''}</div>`;
+    if(L.empty||!L.date) return head+'<div class="empty">No numbers for today yet. Tap Fetch fresh from Toast.</div>';
+    if(L.date!==todayPT) return head+`<div class="note">These are from ${esc(longDay(L.date))}. Today's first numbers arrive after opening, or tap Fetch fresh from Toast.</div>`;
+    const net=+L.net||0, lw=L.lw||{}, lwSo=+lw.net_so_far||0; const diff=lwSo?Math.round((net-lwSo)/lwSo*100):null;
+    const lab=L.labor; const target=(S.day&&S.day.glance&&S.day.glance.laborTarget)||24; const lp=lab&&net>0?lab.cost/net*100:null;
+    const lwName=lw.date?new Date(lw.date+'T12:00').toLocaleDateString('en-US',{weekday:'long'}):'';
+    const tiles=`<div class="tiles">
+      <div class="tile"><div class="k">Net sales so far</div><div class="n">${money(net,0)}</div><div class="sub">${lw.date?`${diff==null?'':(diff>=0?'▲ ':'▼ ')+Math.abs(diff)+'% '}vs ${money(lwSo,0)} last ${esc(lwName)} by now`:''}</div></div>
+      <div class="tile"><div class="k">Guests · checks</div><div class="n">${+L.guests||0} · ${+L.checks||0}</div><div class="sub">${L.guests?'Avg '+money(net/L.guests)+' a guest':''}</div></div>
+      ${lab?`<div class="tile"><div class="k">Labor so far vs ${target}% target</div><div class="n" style="color:var(${lp!=null&&lp<=target?'--good':'--warn'})">${lp==null?'—':lp.toFixed(1)+'%'}</div><div class="sub">${money(lab.cost,0)} · ${lab.hours} hrs · ${lab.on.length} clocked in</div></div>`:''}
+    </div>`;
+    const hrs=L.hours||[]; const mx=Math.max(1,...hrs.map(h=>+h.net||0)); const hl=h=>{ const a=h%12||12; return a+(h<12?'a':'p'); };
+    const chart=hrs.length?`<section class="card"><h2>Sales by hour</h2><div style="display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:6px" role="img" aria-label="Net sales by hour today">${hrs.map(h=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0"><div style="font-size:.7rem;color:var(--muted)">${money(+h.net,0)}</div><div style="width:100%;max-width:44px;background:var(--teal);border-radius:4px 4px 0 0;height:${Math.max(3,Math.round((+h.net)/mx*100))}px"></div><div style="font-size:.75rem;margin-top:3px">${hl(h.h)}</div></div>`).join('')}</div>
+      <div class="sub">Food ${money(+L.food||0,0)} · Bar ${money(+L.bar||0,0)}${lw.net_day?` · Last ${esc(lwName)} finished at ${money(+lw.net_day,0)}`:''}</div></section>`:'';
+    const op=L.open||{n:0,list:[]}; const ageMin=t=>Math.round((Date.now()-new Date(t))/60000);
+    const openC=`<section class="card"><h2>Open checks · ${op.n} · ${money(+op.amount||0)}</h2>${op.n?`<div class="scroll"><table><thead><tr><th>Check</th><th>Server</th><th>Table</th><th class="r">Amount</th><th class="r">Open</th></tr></thead><tbody>${op.list.map(c=>{ const a=ageMin(c.opened); return `<tr class="${a>=90?'hl':''}"><td>#${esc(c.check||'')}</td><td>${esc(c.server||'')}</td><td>${esc(c.tbl||'')}</td><td class="r">${money(+c.amount||0)}</td><td class="r">${a<60?a+' min':Math.floor(a/60)+' h '+(a%60)+' m'}</td></tr>`; }).join('')}</tbody></table></div><div class="note">Amber = open 90 minutes or more.</div>`:'<div class="sub">No open checks.</div>'}</section>`;
+    const onC=lab?`<section class="card"><h2>Clocked in now · ${lab.on.length}</h2>${lab.on.length?`<div class="scroll"><table><thead><tr><th>Name</th><th>Job</th><th class="r">Since</th></tr></thead><tbody>${lab.on.map(x=>`<tr><td>${esc(x.emp||'')}</td><td>${esc(x.job||'')}</td><td class="r">${esc(ptTime(x.in))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">Nobody clocked in.</div>'}</section>`:'';
+    const dv=`<section class="card"><h2>Discounts &amp; voids so far</h2><div class="tiles"><div class="tile"><div class="k">Discounts</div><div class="n">${money(+(L.disc&&L.disc.amount)||0)}</div><div class="sub">${+(L.disc&&L.disc.n)||0} applied</div></div><div class="tile"><div class="k">Voids</div><div class="n">${money(+(L.voids&&L.voids.amount)||0)}</div><div class="sub">${+(L.voids&&L.voids.n)||0} items</div></div></div></section>`;
+    const top=(L.top||[]).length?`<section class="card"><h2>Top sellers today</h2><div class="scroll"><table><thead><tr><th>Item</th><th class="r">Sold</th><th class="r">Sales</th></tr></thead><tbody>${L.top.map(t=>`<tr><td>${esc(t.item)}</td><td class="r">${+t.qty}</td><td class="r">${money(+t.net)}</td></tr>`).join('')}</tbody></table></div></section>`:'';
+    return head+tiles+chart+openC+onC+dv+top+`<div class="note">Numbers so far today; they keep changing until close (tips, refunds, late voids). They refresh every 5 minutes while open, or tap Fetch fresh from Toast. The day's final figures come from the overnight pull.</div>`; }
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-livetoday],[data-liverefresh]'); if(!t) return;
+    if(t.dataset.livetoday!==undefined){ lsSet('hq.glancetoday',t.dataset.livetoday); if(t.dataset.livetoday==='1'){ LIVE.data=null; } render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; return; }
+    if(t.dataset.liverefresh!==undefined) liveRefresh(); });
+  document.addEventListener('change',e=>{ if(e.target.matches&&e.target.matches('select[data-pick="day"]')&&S.panel==='glance') lsSet('hq.glancetoday','0'); },true);
   // Row details open in a pop-up (Rick, Dec 22 2026): Discounts and Voids. Mounted on <body> so the header never covers it.
   function detPop(title,html){ setTimeout(()=>{ document.querySelectorAll('body>.detpopbg').forEach(x=>x.remove()); const d=document.createElement('div'); d.className='sbmodal no-print detpopbg'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true'); d.setAttribute('aria-label',title); d.style.cssText='z-index:3000;padding-top:max(12px,env(safe-area-inset-top))';
       d.innerHTML=`<div class="card sbedit sbprof" style="max-height:calc(100dvh - 40px);padding-top:0;overflow:auto"><div class="sbprofhd" style="position:sticky;top:0;z-index:2;background:var(--surface);padding:12px 0 8px;margin-bottom:4px;border-bottom:1px solid var(--line)"><h2>${esc(title)}</h2><button type="button" class="btn" data-detx="1" style="flex:none;min-height:36px;padding:0 16px;font-weight:700">CLOSE</button></div>${html}</div>`;
@@ -8636,6 +8677,10 @@ Dave and Rick</div></details></div>
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? window.perfSel('day',S.days.map(d=>fmtDay(d)),S.idx,'Day') : '');
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
+    if(daily && S.panel==='glance' && window.liveCan && window.liveCan()){ const on=lsGet('hq.glancetoday','0')==='1';
+      const btn=`<button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button>`;
+      const bar=dbar.replace('<div class="perfpick" style="margin:0 0 12px">','<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">').replace(/<\/label><\/div>$/,'</label>'+btn+'</div>');
+      m.innerHTML = bar + (on? liveView() : glance(S.day)); return; }
     S.discInBar = daily && S.panel==='discounts';
     if(S.discInBar){ m.innerHTML = dbar.replace('<div class="perfpick" style="margin:0 0 12px">','<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">').replace(/<\/label><\/div>$/,'</label>'+discTabs(lsGet('hq.disctab','disc'))+'</div>') + discounts(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
