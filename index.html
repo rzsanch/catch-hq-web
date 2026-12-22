@@ -3699,7 +3699,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return `
     <div><h1>${(()=>{const y=new Date(); y.setDate(y.getDate()-1); const yi=y.toLocaleDateString('en-CA'); return d.date===yi?'Yesterday at a glance':new Date(d.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}).replace(',','')+' at a glance';})()}</h1><div class="sub">${longDay(d.date)}</div></div>
     <div class="tiles">
-      <div class="tile"><div class="k">Net sales</div><div class="n">${money(g.cur.net,0)}</div></div>
+      <button type="button" class="tile" data-salesdet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Net sales</div><div class="n">${money(g.cur.net,0)}</div><div class="sub" style="margin-top:4px">Tap for sales details ›</div></button>
       <div class="tile"><div class="k">Guests</div><div class="n">${g.cur.guests}</div></div>
       <button type="button" class="tile" data-labordet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${lab.toFixed(1)}%</div>
         <div class="meter" role="img" aria-label="Labor ${lab.toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div><div class="sub" style="margin-top:4px">Tap for labor details ›</div></button>
@@ -4328,7 +4328,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const lab=L.labor; const target=(S.day&&S.day.glance&&S.day.glance.laborTarget)||24; const lp=lab&&net>0?lab.cost/net*100:null;
     const lwName=lw.date?new Date(lw.date+'T12:00').toLocaleDateString('en-US',{weekday:'long'}):'';
     const tiles=`<div class="tiles">
-      <div class="tile"><div class="k">Net sales so far</div><div class="n">${money(net,0)}</div><div class="sub">${lw.date?`${diff==null?'':(diff>=0?'▲ ':'▼ ')+Math.abs(diff)+'% '}vs ${money(lwSo,0)} last ${esc(lwName)} by now`:''}</div></div>
+      <button type="button" class="tile" data-salesdet="${esc(L.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Net sales so far</div><div class="n">${money(net,0)}</div><div class="sub">${lw.date?`${diff==null?'':(diff>=0?'▲ ':'▼ ')+Math.abs(diff)+'% '}vs ${money(lwSo,0)} last ${esc(lwName)} by now`:''}</div><div class="sub" style="margin-top:4px">Tap for sales details ›</div></button>
       <div class="tile"><div class="k">Guests · checks</div><div class="n">${+L.guests||0} · ${+L.checks||0}</div><div class="sub">${L.guests?'Avg '+money(net/L.guests)+' a guest':''}</div></div>
       ${lab?`<button type="button" class="tile" data-labordet="${esc(L.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Labor so far vs ${target}% target</div><div class="n" style="color:var(${lp!=null&&lp<=target?'--good':'--warn'})">${lp==null?'—':lp.toFixed(1)+'%'}</div><div class="sub">${money(lab.cost,0)} · ${lab.hours} hrs · ${lab.on.length} clocked in</div><div class="sub" style="margin-top:4px">Tap for labor details ›</div></button>`:''}
     </div>`;
@@ -4342,6 +4342,36 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const dv=`<section class="card"><h2>Discounts &amp; voids so far</h2><div class="tiles">${tb('disc','Discounts',`<div class="k">Discounts</div><div class="n">${money(+(L.disc&&L.disc.amount)||0)}</div><div class="sub">${+(L.disc&&L.disc.n)||0} applied</div>`)}${tb('void','Voids',`<div class="k">Voids</div><div class="n">${money(+(L.voids&&L.voids.amount)||0)}</div><div class="sub">${+(L.voids&&L.voids.n)||0} items</div>`)}</div></section>`;
     const top=(L.top||[]).length?`<section class="card"><h2>Top sellers today</h2><div class="scroll"><table><thead><tr><th>Item</th><th class="r">Sold</th><th class="r">Sales</th></tr></thead><tbody>${L.top.map(t=>`<tr><td>${esc(t.item)}</td><td class="r">${+t.qty}</td><td class="r">${money(+t.net)}</td></tr>`).join('')}</tbody></table></div></section>`:'';
     return head+tiles+chart+openC+(staffCan()?staffCard(L.date,true):onC)+dv+top+`<div class="note">Numbers so far today; they keep changing until close (tips, refunds, late voids). They refresh every 5 minutes while open, or tap Fetch fresh from Toast. The day's final figures come from the overnight pull.</div>`; }
+  // Net sales pop-up (Rick, Dec 22 2026): like Toast's Net sales screen — tabs Day, Week, Daypart, Employee, Revenue center, Dining option.
+  async function salesPop(day){ detPop('Net sales','<div class="note">Loading…</div>');
+    const {data,error}=await window.__sb.rpc('sales_detail',{p_day:day}); if(error){ detPop('Net sales',`<div class="note">Couldn't load: ${esc(error.message)}</div>`); return; }
+    const c=data.cur||{}, lw=data.lw||{}, ly=data.ly||{}; const chg=(a,b)=>(+b>0?Math.round((+a-+b)/+b*100):null);
+    const ch=(v,lbl)=>v==null?'':`<span style="font-weight:700;color:var(${v>=0?'--good':'--warn'})">${v>=0?'↑':'↓'} ${Math.abs(v)}%</span> <span class="sub">${lbl}</span>`;
+    const wk=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+    const hl=h=>{ const a=h%12||12; return a+(h<12?' AM':' PM'); };
+    const bars=(H,key,lab)=>{ const mx=Math.max(1,...H.map(x=>+x[key]||0)); return `<div style="display:flex;align-items:flex-end;gap:4px;height:140px;margin:10px 0 4px" role="img" aria-label="${esc(lab)}">${H.map(x=>`<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:.66rem;color:var(--muted);white-space:nowrap">${money(+x[key]||0,0)}</div><div style="width:70%;max-width:30px;background:#f07a4f;border-radius:3px 3px 0 0;height:${Math.max(2,Math.round(Math.max(0,+x[key]||0)/mx*110))}px"></div><div style="font-size:.68rem;margin-top:3px;white-space:nowrap">${esc(x._l)}</div></div>`).join('')}</div>`; };
+    const list=(L,cols)=>L.length?`<div class="scroll"><table><thead><tr>${cols.map(([h,,r])=>`<th${r?' class="r"':''}>${h}</th>`).join('')}</tr></thead><tbody>${L.map(x=>`<tr>${cols.map(([,f,r])=>`<td${r?' class="r"':''}>${f(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="sub">Nothing yet.</div>';
+    const pctOf=n=>+c.net>0?Math.round(+n/+c.net*1000)/10+'%':'—';
+    const H=(c.by_hour||[]).map(x=>({...x,_l:hl(x.h).replace(' ','')}));
+    const W=(data.week||[]).map(x=>({...x,_l:new Date(x.date+'T12:00').toLocaleDateString('en-US',{weekday:'short'})}));
+    const T={
+      day: bars(H,'net','Net sales by hour')+list(c.by_hour||[],[['Hour',x=>hl(x.h)],['Net sales',x=>money(+x.net),1],['% of day',x=>pctOf(x.net),1]]),
+      week: bars(W,'net','Net sales, last 7 days')+list(W,[['Day',x=>esc(new Date(x.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))],['Net sales',x=>x.net==null?'—':money(+x.net),1],['Last year',x=>x.ly==null?'—':money(+x.ly),1],['Change',x=>{ const v=chg(x.net,x.ly); return v==null||x.date===data.day&&data.live?'—':`<span style="color:var(${v>=0?'--good':'--warn'})">${v>=0?'↑':'↓'} ${Math.abs(v)}%</span>`; },1]]),
+      daypart: list(c.by_daypart||[],[['Daypart',x=>esc(x.name)],['Net sales',x=>money(+x.net),1],['% of day',x=>pctOf(x.net),1]])+`<div class="note">Lunch is open to 3 PM (counter service); dinner is 3 PM to close (full service).</div>`,
+      emp: list(c.by_emp||[],[['Employee',x=>esc(x.name)],['Checks',x=>x.checks,1],['Net sales',x=>money(+x.net),1],['% of day',x=>pctOf(x.net),1]]),
+      rc: list(c.by_rc||[],[['Revenue center',x=>esc(x.name)],['Net sales',x=>money(+x.net),1],['% of day',x=>pctOf(x.net),1]])+`<h3 style="margin:14px 0 4px">Dining option</h3>`+list(c.by_dining||[],[['Dining option',x=>esc(x.name)],['Net sales',x=>money(+x.net),1],['% of day',x=>pctOf(x.net),1]])
+    };
+    const tabs=[['day','Day'],['week','Week'],['daypart','Daypart'],['emp','Employee'],['rc','Revenue center']];
+    detPop(`Net sales · ${data.live?'Today so far':esc(new Date(day+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))}`,
+      `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><div style="font-size:2rem;font-weight:800">${money(+c.net)}</div><div class="sub">${+c.checks||0} checks</div></div>
+      <div style="display:grid;gap:4px;margin:6px 0 10px">${lw.have?`<div>${ch(chg(c.net,lw.net),'vs '+esc(wk(lw.date))+(data.live?' at this time':''))} <span class="sub">(${money(+lw.net)})</span></div>`:''}${ly.net!=null?(data.live?`<div class="sub">Last year, ${esc(wk(ly.date))} (full day): ${money(+ly.net)}</div>`:`<div>${ch(chg(c.net,ly.net),'vs '+esc(wk(ly.date))+' (last year)')} <span class="sub">(${money(+ly.net)})</span></div>`):''}</div>
+      <div class="seg" role="tablist" aria-label="Net sales views" style="margin:0 0 6px">${tabs.map(([k,l],i)=>`<button type="button" role="tab" aria-selected="${i===3}" class="${i===3?'on':''}" data-nstab="${k}">${l}</button>`).join('')}</div>
+      ${tabs.map(([k],i)=>`<div data-nspane="${k}" ${i===3?'':'hidden'}>${T[k]}</div>`).join('')}
+      <div class="note" style="margin-top:8px">Net sales = item sales after discounts, before tax and tips; voids and gift-card sales left out.${data.live?' Today updates every 5 minutes (or Fetch fresh from Toast).':''}</div>`); }
+  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-salesdet]'); if(b) return salesPop(b.dataset.salesdet);
+    const t=e.target.closest&&e.target.closest('[data-nstab]'); if(!t) return; const box=t.closest('.detpopbg'); if(!box) return;
+    box.querySelectorAll('[data-nstab]').forEach(x=>{ const on=x===t; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); });
+    box.querySelectorAll('[data-nspane]').forEach(p=>p.hidden=p.dataset.nspane!==t.dataset.nstab); });
   // Labor details pop-up (Rick, Dec 22 2026): like Toast's Labor cost screen — by hour next to net sales, by job title, vs last week and last year.
   async function laborPop(day){ detPop('Labor cost','<div class="note">Loading…</div>');
     const {data,error}=await window.__sb.rpc('labor_detail',{p_day:day}); if(error){ detPop('Labor cost',`<div class="note">Couldn't load: ${esc(error.message)}</div>`); return; }
