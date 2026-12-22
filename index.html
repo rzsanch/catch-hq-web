@@ -8129,7 +8129,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="scrollx"><table class="tbl" style="width:100%;min-width:760px"><thead><tr><th>Server</th><th class="num">Hours</th><th class="num">Net sales</th><th class="num">Bar</th><th class="num">Food</th><th class="num">SPLH</th><th class="num">Bar / hr</th><th class="num">Food / hr</th><th>vs last week</th><th class="num">4-wk avg SPLH</th></tr></thead><tbody>${body}</tbody></table></div>
       <div class="note" style="margin-top:8px">SPLH = net sales ÷ hours worked. Bar = draft beer, bottled beer, wine and cocktails; food = everything else. Hours are from Toast time entries (kitchen jobs left out).</div></section>`+srvMore(rows,weeks,W,avg4,lab); }
   // Moved from Admin → Owners → Servers & mailer (Rick, Dec 22 2026): bar/food per hour vs 4-week average, 8-week trend, print and download.
-  function srvMore(rows,weeks,W,avg4,lab){ const P=S.perf; P.metric=P.metric||'bsplh';
+  function srvMore(rows,weeks,W,avg4,lab){ const P=S.perf; P.metric=P.metric||'bsplh'; rows=rows.filter(r=>!/^front counter/i.test(r.name||''));
     const n2=v=>v==null?'–':pm2(v), vs=(v,a)=>{ if(v==null||a==null||!a) return '–'; const p=(v-a)/a; return `<span style="color:var(${p>=0?'--good':'--warn'})"><b>${p>=0?'▲':'▼'} ${Math.abs(p*100).toFixed(0)}%</b></span>`; };
     const per=(r,k)=>r&&+r.hours>0?(+r[k])/(+r.hours):null;
     const cur=rows.filter(r=>r.week===W&&+r.hours>0).sort((a,b)=>(per(b,'bar')||0)-(per(a,'bar')||0));
