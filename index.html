@@ -3771,7 +3771,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     db.doc('ownerserverperf/weekly').onSnapshot(s=>{ S.sperf=s.exists?s.data():{}; rr(); },()=>{ S.sperf={}; rr(); });
     db.collection('ownerdocs').onSnapshot(s=>{ S.odocs=s.docs.map(d=>({id:d.id,...d.data()})); rr(); },()=>{ S.odocs=[]; rr(); });
     db.doc('ownermailer/summary').onSnapshot(s=>{ S.mailer=s.exists?s.data():{}; rr(); },()=>{ S.mailer={}; rr(); }); }
-  const COSTAREAS=[['margin','Margins'],['perf','Servers & mailer'],['week','Weekly report'],['docs','Documents']];
+  const COSTAREAS=[['margin','Margins'],['week','Weekly report'],['docs','Documents']]; /* Servers & mailer moved to Performance → Server Performance and Promotions & Ads (Rick, Dec 22 2026) */
   const cMD=d=>d?bohMD(d):'–';
   const pct1=v=>v==null||!isFinite(v)?'–':(v*100).toFixed(1)+'%';
   const m0=v=>money(v,0), m2=v=>money(v,2);
@@ -3786,7 +3786,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function costsView(embed){ const C=S.cost; if(!embed&&(C.area==='food'||C.area==='bar')) C.area='margin'; const bar=C.area==='bar';
     if(C.area==='week') return weeklyView();
     if(C.area==='margin') return marginView();
-    if(C.area==='perf') return perfView();
+    if(C.area==='perf'){ C.area='margin'; return marginView(); }
     if(C.area==='docs') return docsView();
     const tabs=[['sum','Summary'],['month','By month'],['inv','Invoices'],['price','Products & prices']];
     if(!tabs.some(t=>t[0]===C.tab)) C.tab=tabs[0][0];
@@ -6078,7 +6078,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['inventory','Products','Sidebar',false,'See bar and food products: inventory counts, recipes, menu prices (what they can change is set under Products actions)'],
     ['sched','Build Schedule','Sidebar',false,'See the Build Schedule tab (what they can do there is set under Scheduling actions)'],
     ['club',"Captain's Club",'Sidebar',false,"Look up Captain's Club guests and rewards"],
-    ['costs','Owners','Settings',true,'Owner reports: margins, servers & mailer, weekly report, documents (and food and bar cost)'],
+    ['costs','Owners','Settings',true,'Owner reports: margins, weekly report, documents (and food and bar cost)'],
     ['costs_fb','Food & bar cost','Products',true,'Products → Reporting: food cost, bar cost, bar count variance and daily bar usage (vendor invoices and prices)'],
     ['tvs','Screens & Sound → House Entertainment','Sidebar',true,'Pick what each TV shows through the OREI switch (read & write can change TVs). Owners only until it is set up at the restaurant'],
     ['screens','Screens & Sound → Marketing','Settings',false,'Screens & Sound → Marketing (was Screens): TV screens, playlists, slides and preview pictures (changing them is under Screens actions)'],
@@ -7960,35 +7960,83 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       </div>
       <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Day by day</summary><div class="scroll"><table><thead><tr><th>Day</th><th class="r">Labor</th><th class="r">Net sales</th><th class="r">Labor %</th></tr></thead><tbody>${days}</tbody></table></div></details>
       <div class="note">Labor % = hourly pay ÷ net sales (overtime at 1.5×). "Without early clock-ins" takes out each early minute at that person's hourly wage. ${L.partial?'Today is included so far and updates every few minutes.':''}</div></section>`; }
+  // Labor page Day / Week / Month / Year (Rick, Dec 22 2026)
+  const LABR={};
+  async function labRLoad(f,t,force){ const k=f+'|'+t; if(!force&&LABR[k]&&(LABR[k].loading||LABR[k].data)) return; LABR[k]={...(LABR[k]||{}),loading:true}; const {data,error}=await window.__sb.rpc('labor_range',{p_from:f,p_to:t}); LABR[k]={data:error?null:data,err:error?error.message:'',at:Date.now()}; if(S.panel==='clockins') render(); }
+  function rangeLaborCard(f,t,title){ if(!(S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm')||can('act_live_labor'))) return '';
+    const k=f+'|'+t, st=LABR[k]; if(!st||st.loading&&!st.data){ setTimeout(()=>labRLoad(f,t),0); return `<section class="card"><h2>${esc(title)}</h2><div class="note">Loading…</div></section>`; }
+    if(st.err) return `<section class="card"><h2>${esc(title)}</h2><div class="note">Couldn't load: ${esc(st.err)}</div></section>`;
+    const L=st.data; if(L.partial&&st.at&&Date.now()-st.at>120000) setTimeout(()=>labRLoad(f,t,true),0);
+    const tgt=24, ok=v=>v!=null&&v<=tgt; const thru=new Date(L.through+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+    const meter=v=>`<div class="meter" role="img" aria-label="Labor ${v==null?'':v.toFixed(1)} percent, target ${tgt} percent"><i style="width:${Math.min((v||0)/40*100,100)}%;background:var(${ok(v)?'--good':'--warn'})"></i><b style="left:${tgt/40*100}%"></b></div>`;
+    const pv=L.pct==null?null:+L.pct, pw=L.pct_without_early==null?null:+L.pct_without_early;
+    const D=L.days||[], byMonth=D.length>45; let rows=D.map(x=>({lbl:new Date(x.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'})+(x.live?' <span class="note">(so far)</span>':''),l:x.labor==null?null:+x.labor,n:x.net==null?null:+x.net}));
+    if(byMonth){ const g={}; D.forEach(x=>{ const m=x.date.slice(0,7); g[m]=g[m]||{l:0,n:0,live:false}; g[m].l+=+x.labor||0; g[m].n+=+x.net||0; if(x.live) g[m].live=true; }); rows=Object.keys(g).sort().map(m=>({lbl:new Date(m+'-15T12:00').toLocaleDateString('en-US',{month:'long'})+(g[m].live?' <span class="note">(so far)</span>':''),l:g[m].l,n:g[m].n})); }
+    const trs=rows.map(r=>{ const p=r.n?r.l/r.n*100:null; return `<tr><td>${r.lbl}</td><td class="r">${r.l==null?'—':money(r.l)}</td><td class="r">${r.n==null?'—':money(r.n)}</td><td class="r" style="color:var(${ok(p)?'--good':'--warn'})">${p==null?'—':p.toFixed(1)+'%'}</td></tr>`; }).join('');
+    const one=D.length<=1;
+    return `<section class="card"><h2>${esc(title)}${L.partial&&!one?' so far (through '+esc(thru)+')':L.partial?' so far':''}</h2>
+      <div class="tiles">
+        <div class="tile"><div class="k">Labor vs ${tgt}% target</div><div class="n" style="color:var(${ok(pv)?'--good':'--warn'})">${pv==null?'—':pv.toFixed(1)+'%'}</div>${meter(pv)}<div class="sub">${money(+L.labor,0)} labor on ${money(+L.net,0)} sales</div></div>
+        <div class="tile"><div class="k">Without early clock-ins</div><div class="n" style="color:var(${ok(pw)?'--good':'--warn'})">${pw==null?'—':pw.toFixed(1)+'%'}</div>${meter(pw)}<div class="sub">${pv!=null&&pw!=null?(pv-pw).toFixed(1)+' points lower':''}</div></div>
+        <div class="tile"><div class="k">Early clock-ins cost</div><div class="n" style="color:var(${+L.early_cost>0?'--warn':'--good'})">${money(+L.early_cost)}</div><div class="sub">${+L.early_min} min ≈ ${(+L.early_min/60).toFixed(1)} paid hours${+L.early_missing_wage?` · ${L.early_missing_wage} with no wage on file`:''}</div></div>
+      </div>
+      ${one?'':`<details style="margin-top:6px"${byMonth?' open':''}><summary class="sub" style="cursor:pointer">${byMonth?'Month by month':'Day by day'}</summary><div class="scroll"><table><thead><tr><th>${byMonth?'Month':'Day'}</th><th class="r">Labor</th><th class="r">Net sales</th><th class="r">Labor %</th></tr></thead><tbody>${trs}</tbody></table></div></details>`}
+      <div class="note">Labor % = hourly pay ÷ net sales (overtime at 1.5×). "Without early clock-ins" takes out each early minute at that person's hourly wage.${L.early_from&&f<L.early_from?` Early clock-in records start the week of ${esc(new Date(L.early_from+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}))}, so earlier dates count no early minutes.`:''} ${L.partial?'Today is included so far and updates every few minutes.':''}</div></section>`; }
   function clockins(){
-    const weeks=S.clock.slice().sort((a,b)=>b.week.localeCompare(a.week)); if(!weeks.length) return '<div><h1>Labor</h1></div><div class="empty">No clock-in data yet.</div>';
-    const i=Math.min(S.wk,weeks.length-1), w=weeks[i], early=w.early||[];
-    const mins=early.reduce((a,x)=>a+x.min,0);
+    const V=S.labv||(S.labv=lsGet('hq.labview','week'));
+    const vbar=`<div class="seg no-print" role="tablist" aria-label="Period" style="margin:0 0 12px">${[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${V===k}" class="${V===k?'on':''}" data-labv="${k}">${l}</button>`).join('')}</div>`;
+    const weeks=S.clock.slice().sort((a,b)=>b.week.localeCompare(a.week));
     const wkLabel=x=>{const s=new Date(x.week+'T12:00'), e=new Date(s); e.setDate(e.getDate()+6); const f=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); return `${f(s)}–${f(e)}`;};
+    const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+    const addD=(iso,n)=>{ const d=new Date(iso+'T12:00'); d.setDate(d.getDate()+n); return isoOf(d); };
+    let sub='', pick='', card='', early=[], unsched=[], check=[], trend=[], cur='', per='week';
+    if(V==='week'){
+      if(!weeks.length) return '<div><h1>Labor</h1></div>'+vbar+'<div class="empty">No clock-in data yet.</div>';
+      const i=Math.min(S.wk,weeks.length-1), w=weeks[i]; early=w.early||[]; unsched=w.unsched||[]; check=w.check||[];
+      sub=`Week of ${wkLabel(w)}${w.partial?' (so far)':''}`; pick=window.perfSel('wk',weeks.map(x=>wkLabel(x)+(x.partial?' (so far)':'')),i,'Week');
+      card=weekLaborCard(w.week); trend=weeks.slice(0,6).reverse(); cur=w.week;
+    } else {
+      let f,t,title;
+      if(V==='day'){ const opts=[...Array(14)].map((_,k)=>addD(today,-k)); if(!opts.includes(S.labDay)) S.labDay=today; f=t=S.labDay; per='day';
+        const lb=d=>d===today?'Today':d===addD(today,-1)?'Yesterday':new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+        pick=window.perfSel('labday',opts.map(lb),opts.indexOf(f),'Day',opts); title=f===today?'Labor today':'Labor for '+new Date(f+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}); sub=new Date(f+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})+(f===today?' (so far)':''); }
+      else if(V==='month'){ const opts=[]; let m=today.slice(0,7); while(m>='2025-01'){ opts.push(m); const d=new Date(m+'-15T12:00'); d.setMonth(d.getMonth()-1); m=isoOf(d).slice(0,7); } if(!opts.includes(S.labMon)) S.labMon=opts[0]; per='month';
+        const ml=m=>new Date(m+'-15T12:00').toLocaleDateString('en-US',{month:'long',year:'numeric'}); f=S.labMon+'-01'; const e=new Date(f+'T12:00'); e.setMonth(e.getMonth()+1); e.setDate(0); t=isoOf(e);
+        pick=window.perfSel('labmon',opts.map(m=>ml(m)+(m===today.slice(0,7)?' (so far)':'')),opts.indexOf(S.labMon),'Month',opts); title='Labor for '+ml(S.labMon); sub=ml(S.labMon)+(t>=today?' (so far)':''); }
+      else { const opts=[]; for(let y=+today.slice(0,4); y>=2025; y--) opts.push(String(y)); if(!opts.includes(S.labYr)) S.labYr=opts[0]; per='year'; f=S.labYr+'-01-01'; t=S.labYr+'-12-31';
+        pick=window.perfSel('labyr',opts.map(y=>y+(y===today.slice(0,4)?' (so far)':'')),opts.indexOf(S.labYr),'Year',opts); title='Labor for '+S.labYr; sub=S.labYr+(t>=today?' (so far)':''); }
+      card=rangeLaborCard(f,t,title);
+      const inR=x=>x.d>=f&&x.d<=t; weeks.forEach(w=>{ early=early.concat((w.early||[]).filter(inR)); unsched=unsched.concat((w.unsched||[]).filter(inR)); check=check.concat((w.check||[]).filter(inR)); });
+      early.sort((a,b)=>a.d.localeCompare(b.d)); unsched.sort((a,b)=>a.d.localeCompare(b.d)); check.sort((a,b)=>a.d.localeCompare(b.d));
+      if(V!=='day') trend=weeks.filter(w=>w.week<=t&&addD(w.week,6)>=f).reverse();
+    }
+    const mins=early.reduce((a,x)=>a+x.min,0);
     const by={}; early.forEach(x=>{by[x.name]=by[x.name]||{n:0,m:0,job:x.job}; by[x.name].n++; by[x.name].m+=x.min;});
-    const trend=weeks.slice(0,6).reverse();
     const maxN=Math.max(1,...trend.map(t=>(t.early||[]).length));
-    return `<div><h1>Labor</h1><div class="sub">Week of ${wkLabel(w)}${w.partial?' (so far)':''}</div></div>
-    ${window.perfSel('wk',weeks.map(x=>wkLabel(x)+(x.partial?' (so far)':'')),i,'Week')}
-    ${weekLaborCard(w.week)}
-    <h2 style="margin:14px 0 6px">Early clock-ins</h2>
+    const noRec=V!=='week'&&!weeks.length?'<div class="note">No early clock-in records yet.</div>':'';
+    return `<div><h1>Labor</h1><div class="sub">${sub}</div></div>
+    ${vbar}${pick}
+    ${card}
+    <h2 style="margin:14px 0 6px">Early clock-ins</h2>${noRec}
     <div class="tiles">
       <div class="tile"><div class="k">Early clock-ins</div><div class="n" style="color:var(${early.length?'--warn':'--good'})">${early.length}</div></div>
       <div class="tile"><div class="k">Minutes early</div><div class="n">${mins}</div><div class="note">≈ ${(mins/60).toFixed(1)} paid hours</div></div>
-      <div class="tile"><div class="k">No schedule</div><div class="n">${(w.unsched||[]).length}</div></div>
+      <div class="tile"><div class="k">No schedule</div><div class="n">${unsched.length}</div></div>
     </div>
-    <section class="card"><h2>Weekly trend</h2><div class="spark">${trend.map(t=>{const n=(t.early||[]).length;return `<div class="sb"><span class="sv">${n}</span><i class="${t.week===w.week?'last':''}" style="height:${Math.max(3,Math.round(n/maxN*56))}px;background:var(--warn)"></i><span class="sd">${new Date(t.week+'T12:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric'})}</span></div>`;}).join('')}</div></section>
+    ${trend.length>1?`<section class="card"><h2>Weekly trend</h2><div class="spark">${trend.map(t=>{const n=(t.early||[]).length;return `<div class="sb"><span class="sv">${n}</span><i class="${t.week===cur?'last':''}" style="height:${Math.max(3,Math.round(n/maxN*56))}px;background:var(--warn)"></i><span class="sd">${new Date(t.week+'T12:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric'})}</span></div>`;}).join('')}</div></section>`:''}
     <section class="card"><h2>By employee</h2><div class="scroll"><table>
       <thead><tr><th>Employee</th><th>Job</th><th class="r">Times</th><th class="r">Minutes</th><th class="r">% of total</th></tr></thead>
-      <tbody>${Object.entries(by).sort((a,b)=>b[1].m-a[1].m).map(([n,v])=>{ const pc=mins?v.m/mins*100:0; return `<tr><td>${esc(n)}</td><td>${esc(v.job)}</td><td class="r">${v.n}</td><td class="r"><b>${v.m}</b></td><td class="r"><b>${pc.toFixed(pc<10?1:0)}%</b></td></tr>`; }).join('')||'<tr><td colspan="5">None this week.</td></tr>'}</tbody>${early.length?`<tfoot><tr><th>Total</th><th></th><th class="r">${early.length}</th><th class="r">${mins}</th><th class="r">100%</th></tr></tfoot>`:''}</table></div><div class="note">% of total = each person's share of the week's early minutes.</div></section>
+      <tbody>${Object.entries(by).sort((a,b)=>b[1].m-a[1].m).map(([n,v])=>{ const pc=mins?v.m/mins*100:0; return `<tr><td>${esc(n)}</td><td>${esc(v.job)}</td><td class="r">${v.n}</td><td class="r"><b>${v.m}</b></td><td class="r"><b>${pc.toFixed(pc<10?1:0)}%</b></td></tr>`; }).join('')||`<tr><td colspan="5">None this ${per}.</td></tr>`}</tbody>${early.length?`<tfoot><tr><th>Total</th><th></th><th class="r">${early.length}</th><th class="r">${mins}</th><th class="r">100%</th></tr></tfoot>`:''}</table></div><div class="note">% of total = each person's share of the ${per}'s early minutes.</div></section>
     <section class="card"><h2>Every early clock-in</h2><div class="scroll"><table class="wide">
       <thead><tr><th>Day</th><th>Employee</th><th>Job</th><th>Clocked in</th><th>Scheduled</th><th class="r">Early</th></tr></thead>
       <tbody>${early.map(x=>`<tr><td>${fmtDay(x.d)}</td><td>${esc(x.name)}</td><td>${esc(x.job)}</td><td>${esc(x.in)}</td><td>${esc(x.sch)}</td><td class="r"><b>${x.min} min</b></td></tr>`).join('')||'<tr><td colspan="6">None.</td></tr>'}</tbody></table></div></section>
-    ${(w.unsched||[]).length||(w.check||[]).length?`<section class="card"><h2>Check with Julio</h2><div class="scroll"><table class="wide">
+    ${unsched.length||check.length?`<section class="card"><h2>Check with Julio</h2><div class="scroll"><table class="wide">
       <thead><tr><th>Day</th><th>Employee</th><th>Job</th><th>Punch</th><th>Issue</th></tr></thead>
-      <tbody>${(w.check||[]).map(x=>`<tr><td>${fmtDay(x.d)}</td><td>${esc(x.name)}</td><td>${esc(x.job)}</td><td>${esc(x.in)} (sch ${esc(x.sch)})</td><td>${x.min} min early</td></tr>`).join('')}${(w.unsched||[]).map(x=>`<tr><td>${fmtDay(x.d)}</td><td>${esc(x.name)}</td><td>${esc(x.job)}</td><td>${esc(x.in)}–${esc(x.out)}</td><td>No schedule</td></tr>`).join('')}</tbody></table></div></section>`:''}
-    <div class="note">Early = clocked in more than 5 min before schedule. Managers and Fernando excluded.</div>`;
+      <tbody>${check.map(x=>`<tr><td>${fmtDay(x.d)}</td><td>${esc(x.name)}</td><td>${esc(x.job)}</td><td>${esc(x.in)} (sch ${esc(x.sch)})</td><td>${x.min} min early</td></tr>`).join('')}${unsched.map(x=>`<tr><td>${fmtDay(x.d)}</td><td>${esc(x.name)}</td><td>${esc(x.job)}</td><td>${esc(x.in)}–${esc(x.out)}</td><td>No schedule</td></tr>`).join('')}</tbody></table></div></section>`:''}
+    <div class="note">Early = clocked in more than 5 min before schedule. Managers and Fernando excluded.${V==='day'&&S.labDay===today?' Today\u2019s early clock-ins show up after the overnight Toast pull.':''}</div>`;
   }
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-labv],[data-labday],[data-labmon],[data-labyr]'); if(!t) return; const d=t.dataset;
+    if(d.labv){ S.labv=d.labv; lsSet('hq.labview',d.labv); } if(d.labday) S.labDay=d.labday; if(d.labmon) S.labMon=d.labmon; if(d.labyr) S.labYr=d.labyr; render(); });
 
   // ---------- render & routing ----------
 
@@ -8062,7 +8110,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const pm=n=>n==null||isNaN(n)?'–':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
   const pm2=n=>n==null||isNaN(n)?'–':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const pctTxt=(a,b)=>{ if(a==null||b==null||!b) return '—'; const p=(a-b)/b*100; return `<b style="color:${p>=0?'var(--good)':'var(--bad,#c62828)'}">${p>=0?'Up':'Down'} ${Math.abs(p).toFixed(0)}%</b>`; };
-  async function perfSrvLoad(){ const P=S.perf; if(P.srvLoading||!window.__sb) return; P.srvLoading=true; const r=await window.__sb.rpc('perf_servers',{p_weeks:4}); P.srvLoading=false; P.srv=r.error?{err:r.error.message}:r.data; P.srvAt=Date.now(); if(S.panel==='servers') render(); }
+  async function perfSrvLoad(){ const P=S.perf; if(P.srvLoading||!window.__sb) return; P.srvLoading=true; const r=await window.__sb.rpc('perf_servers',{p_weeks:12}); P.srvLoading=false; P.srv=r.error?{err:r.error.message}:r.data; P.srvAt=Date.now(); if(S.panel==='servers') render(); }
   async function perfProLoad(){ const P=S.perf; if(P.proLoading||!window.__sb) return; P.proLoading=true; const r=await window.__sb.rpc('perf_promos'); P.proLoading=false; P.pro=r.error?{err:r.error.message}:r.data; P.proAt=Date.now(); if(S.panel==='promoads') render(); }
   function serversView(){ if(S.role&&!perfOwn('servers')) return '<div class="empty">Owners and GMs only (or turn it on for a role in Settings → Security).</div>'; const P=S.perf; if((!P.srv||Date.now()-P.srvAt>600000)&&!P.srvLoading) perfSrvLoad();
     const head=`<div><h1>Server Performance</h1><div class="sub">Sales per labor hour by server and week (Mon–Sun) from Toast, through yesterday. Excludes tax, tips and the Front Counter login.</div></div>`;
@@ -8079,7 +8127,27 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       return `<tr><td><b>${esc(r.name)}</b><div class="note">${esc(r.jobs||'no hours found')}</div></td><td class="num">${(+r.hours).toFixed(2)}</td><td class="num">${pm(r.net)}</td><td class="num">${pm(r.bar)}</td><td class="num">${pm(r.food)}</td><td class="num"><b>${pm2(splh)}</b></td><td class="num">${pm2(bs)}</td><td class="num">${pm2(fs)}</td><td>${pctTxt(splh,per(p,'net'))}</td><td class="num">${pm2(a4)}</td></tr>`; }).join('');
     return head+pick+`<section class="card"><div class="tiles" style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px"><div><div class="note">Hours</div><b style="font-size:20px">${tot.h.toFixed(1)}</b></div><div><div class="note">Net sales</div><b style="font-size:20px">${pm(tot.n)}</b></div><div><div class="note">Team SPLH</div><b style="font-size:20px">${pm2(tot.h?tot.n/tot.h:null)}</b></div><div><div class="note">Team bar per hour</div><b style="font-size:20px">${pm2(tot.h?tot.b/tot.h:null)}</b></div></div>
       <div class="scrollx"><table class="tbl" style="width:100%;min-width:760px"><thead><tr><th>Server</th><th class="num">Hours</th><th class="num">Net sales</th><th class="num">Bar</th><th class="num">Food</th><th class="num">SPLH</th><th class="num">Bar / hr</th><th class="num">Food / hr</th><th>vs last week</th><th class="num">4-wk avg SPLH</th></tr></thead><tbody>${body}</tbody></table></div>
-      <div class="note" style="margin-top:8px">SPLH = net sales ÷ hours worked. Bar = draft beer, bottled beer, wine and cocktails; food = everything else. Hours are from Toast time entries (kitchen jobs left out).</div></section>`; }
+      <div class="note" style="margin-top:8px">SPLH = net sales ÷ hours worked. Bar = draft beer, bottled beer, wine and cocktails; food = everything else. Hours are from Toast time entries (kitchen jobs left out).</div></section>`+srvMore(rows,weeks,W,avg4,lab); }
+  // Moved from Admin → Owners → Servers & mailer (Rick, Dec 22 2026): bar/food per hour vs 4-week average, 8-week trend, print and download.
+  function srvMore(rows,weeks,W,avg4,lab){ const P=S.perf; P.metric=P.metric||'bsplh';
+    const n2=v=>v==null?'–':pm2(v), vs=(v,a)=>{ if(v==null||a==null||!a) return '–'; const p=(v-a)/a; return `<span style="color:var(${p>=0?'--good':'--warn'})"><b>${p>=0?'▲':'▼'} ${Math.abs(p*100).toFixed(0)}%</b></span>`; };
+    const per=(r,k)=>r&&+r.hours>0?(+r[k])/(+r.hours):null;
+    const cur=rows.filter(r=>r.week===W&&+r.hours>0).sort((a,b)=>(per(b,'bar')||0)-(per(a,'bar')||0));
+    const glance=`<section class="card"><h2>Bar & food vs 4-week average · ${esc(lab(W))}</h2><div class="scrollx"><table class="tbl" style="width:100%;min-width:760px"><thead><tr><th>Server</th><th class="num">Hours</th><th class="num">BSPLH</th><th class="num">4-wk BSPLH</th><th>Bar vs avg</th><th class="num">FSPLH</th><th class="num">4-wk FSPLH</th><th>Food vs avg</th></tr></thead><tbody>
+      ${cur.map(r=>{ const low=+r.hours<5, b=per(r,'bar'), f=per(r,'food'), ab=avg4(r.name,'bar'), af=avg4(r.name,'food'); return `<tr><td><b>${esc(r.name)}</b></td><td class="num">${(+r.hours).toFixed(2)}</td><td class="num"><b>${n2(b)}</b></td><td class="num">${n2(ab)}</td><td>${low?'<span class="note">N/A</span>':vs(b,ab)}</td><td class="num"><b>${n2(f)}</b></td><td class="num">${n2(af)}</td><td>${low?'<span class="note">N/A</span>':vs(f,af)}</td></tr>`; }).join('')||'<tr><td colspan="8">No server hours this week.</td></tr>'}</tbody></table></div>
+      <div class="note" style="margin-top:6px">BSPLH = bar sales per labor hour; FSPLH = food sales per labor hour. 4-wk = the 4 weeks before this one. Vs avg is N/A under 5 hours. Bartenders naturally show lower FSPLH.</div></section>`;
+    const metrics=[['bsplh','BSPLH (bar per hour)'],['fsplh','FSPLH (food per hour)'],['splh','SPLH (all sales per hour)'],['hours','Hours'],['net','Net sales']];
+    const show=weeks.slice(0,8).reverse(); const val=(r,k)=>!r||!(+r.hours>0)?null:k==='hours'?+r.hours:k==='net'?+r.net:k==='bsplh'?per(r,'bar'):k==='fsplh'?per(r,'food'):per(r,'net');
+    const fmt=v=>v==null?'–':P.metric==='hours'?v.toFixed(1):money(v,0); const names=[...new Set(rows.filter(r=>show.includes(r.week)&&+r.hours>0).map(r=>r.name))].sort();
+    const thisWk=isoOf(new Date(Date.now()-6*864e5));
+    const trend=`<section class="card"><h2>Trend · last ${show.length} weeks</h2><div class="no-print" style="margin-bottom:8px"><select class="srvmetric" aria-label="Measure" style="font-size:15px;padding:6px 9px;border-radius:8px">${metrics.map(([k,l])=>`<option value="${k}"${k===P.metric?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="scrollx"><table class="tbl" style="width:100%;min-width:760px"><thead><tr><th>Server</th>${show.map(w=>`<th class="num">${new Date(w+'T12:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric'})}${w>=thisWk?'*':''}</th>`).join('')}</tr></thead><tbody>
+      ${names.map(n=>`<tr><td>${esc(n)}</td>${show.map(w=>`<td class="num">${fmt(val(rows.find(r=>r.name===n&&r.week===w),P.metric))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="note" style="margin-top:6px">Weeks start Monday. * = week still in progress.</div></section>`;
+    const btns=`<div class="bagbtns no-print" style="margin:4px 0 10px"><button type="button" class="mini" data-srvprint="1">Print</button><button type="button" class="mini" data-srvcsv="1">Download (Excel)</button></div>`;
+    return glance+trend+btns; }
+  document.addEventListener('change',e=>{ if(e.target.matches&&e.target.matches('.srvmetric')){ S.perf.metric=e.target.value; render(); } });
+  document.addEventListener('click',e=>{ if(!e.target.closest) return; if(e.target.closest('[data-srvprint]')){ window.print(); return; }
+    if(e.target.closest('[data-srvcsv]')){ const R=((S.perf.srv||{}).rows)||[]; const q=v=>{ const t=v==null?'':String(v); return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }; const pr=(r,k)=>+r.hours>0?((+r[k])/(+r.hours)).toFixed(2):''; taDownload('Server SPLH.csv',[['Server','Week of','Hours','Net sales','Bar sales','Food sales','SPLH','BSPLH','FSPLH'],...R.slice().sort((a,b)=>a.name.localeCompare(b.name)||a.week.localeCompare(b.week)).map(r=>[r.name,r.week,r.hours,r.net,r.bar,r.food,pr(r,'net'),pr(r,'bar'),pr(r,'food')])].map(r=>r.map(q).join(',')).join('\r\n')); } });
   function promoAdsView(){ if(S.role&&!perfOwn('promoads')) return '<div class="empty">Owners and GMs only (or turn it on for a role in Settings → Security).</div>'; const P=S.perf; if((!P.pro||Date.now()-P.proAt>600000)&&!P.proLoading) perfProLoad();
     const head=`<div><h1>Promotions & Ads</h1><div class="sub">How Taco Tuesday does with and without an ad, and what the local mailer coupons bring in. From Toast, through yesterday.</div></div>`;
     if(!P.pro) return head+'<div class="empty">Loading…</div>'; if(P.pro.err) return head+`<div class="empty">Couldn't load: ${esc(P.pro.err)}</div>`;
