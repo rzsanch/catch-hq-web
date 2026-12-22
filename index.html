@@ -3709,7 +3709,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <thead><tr><th></th><th class="r">${fmtDay(d.date)}</th><th class="lw">vs Last Week<span class="was">${esc(g.lwLabel)}</span></th><th class="ly">vs Last Year<span class="was">${esc(g.lyLabel)}</span></th></tr></thead>
       <tbody>${rows.map(([lbl,k,kind])=>{const c=val(g.cur,k),w=val(g.lw,k),y=val(g.ly,k);return `<tr><td class="m">${lbl}</td><td class="v">${fmtV(c,kind)}</td><td class="lw">${chg(c,w,kind==='pct'?'pct':'')}<span class="was">(${fmtV(w,kind)})</span></td><td class="ly">${chg(c,y,kind==='pct'?'pct':'')}<span class="was">(${fmtV(y,kind)})</span></td></tr>`}).join('')}</tbody>
     </table></div>
-    <div class="note">Green = better · amber = worse. Labor % = hourly pay ÷ net sales. Labor target = ${target}%.</div></section>`;
+    <div class="note">Green = better · amber = worse. Labor % = hourly pay ÷ net sales. Labor target = ${target}%.</div></section>${staffCard(d.date,false)}`;
   }
 
   const dcId=(date,drawer,kind)=>`${date}--${slug(drawer)}--${kind}`;
@@ -4285,6 +4285,25 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${has? row('Reason', r.reason?`<b>${esc(r.reason)}</b>`:'<span style="color:var(--warn)">No reason entered</span>')+row('Comment', r.comment?esc(r.comment):'<span class="note">None</span>') : row('Reason','<span class="note">Not loaded for this day yet</span>')}
       ${why.length?row('Why amber',`<span style="color:var(--warn)">${why.map(esc).join(' · ')}</span>`):''}
       ${S.isOwner&&r.orderId?`<div class="dd-row"><span class="dd-l"></span><a class="dd-v" href="https://www.toasttab.com/restaurants/admin/reports/orderdetail?id=${encodeURIComponent(r.orderId)}" target="_blank" rel="noopener">Open check in Toast ↗</a></div>`:''}</div>`; }
+  // At a Glance: hours worked and breaks per employee (Rick, Dec 22 2026). Same people who see labor (owners, GMs, or the Today: labor switch).
+  const STAFF={};
+  const staffCan=()=>!!(S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm')||can('act_live_labor'));
+  async function staffLoad(day,force){ if(!force&&STAFF[day]&&(STAFF[day].loading||STAFF[day].data)) return; STAFF[day]={...(STAFF[day]||{}),loading:true}; const {data,error}=await window.__sb.rpc('glance_staff',{p_day:day}); STAFF[day]={data:error?null:data,err:error?error.message:'',at:Date.now()}; if(S.panel==='glance') render(); }
+  function staffCard(day,live){ if(!staffCan()) return ''; const st=STAFF[day]; if(!st||st.loading&&!st.data){ setTimeout(()=>staffLoad(day),0); return '<section class="card"><h2>Hours &amp; breaks</h2><div class="note">Loading…</div></section>'; }
+    if(live&&st.at&&Date.now()-st.at>60000) setTimeout(()=>staffLoad(day,true),0);
+    if(st.err) return `<section class="card"><h2>Hours &amp; breaks</h2><div class="note">Couldn't load: ${esc(st.err)}</div></section>`;
+    const rows=(st.data&&st.data.rows)||[]; if(!rows.length) return `<section class="card"><h2>Hours &amp; breaks</h2><div class="sub">No time punches${live?' yet today':' for this day'}.</div></section>`;
+    const by={}; rows.forEach(r=>{ const k=r.emp||'?'; const b=by[k]=by[k]||{emp:k,jobs:[],hours:0,breaks:0,mins:0,missed:0,waived:0,first:r.in,last:r.out,on:false,onBreak:false};
+      if(r.job&&!b.jobs.includes(r.job)) b.jobs.push(r.job); b.hours+=+r.hours||0; b.breaks+=+r.breaks||0; b.mins+=+r.break_min||0; b.missed+=+r.missed||0; b.waived+=+r.waived||0;
+      if(r.in<b.first) b.first=r.in; if(!r.out){ b.on=true; if(r.on_break) b.onBreak=true; } else if(!b.on&&(!b.last||r.out>b.last)) b.last=r.out; });
+    const L=Object.values(by).sort((a,b)=>String(a.first).localeCompare(String(b.first)));
+    const tot=L.reduce((a,b)=>a+b.hours,0), totB=L.reduce((a,b)=>a+b.breaks,0);
+    const flag=b=>b.missed?'Missed break':(b.hours>5&&b.breaks===0&&!b.waived)||(b.hours>6&&b.breaks===0)?'Over 5 hrs, no break':'';
+    const nf=L.filter(flag).length;
+    return `<section class="card"><h2>Hours &amp; breaks · ${L.length} ${L.length===1?'person':'people'} · ${tot.toFixed(1)} hrs · ${totB} break${totB===1?'':'s'}</h2>
+      <div class="scroll"><table><thead><tr><th>Name</th><th>Job</th><th>In</th><th>Out</th><th class="r">Hours</th><th class="r">Breaks</th><th class="r">Break time</th></tr></thead><tbody>${L.map(b=>{ const f=flag(b); return `<tr class="${f?'hl':''}"><td>${esc(b.emp)}${f?`<div class="note" style="color:var(--warn)">${esc(f)}</div>`:''}</td><td>${esc(b.jobs.join(', '))}</td><td style="white-space:nowrap">${esc(ptTime(b.first))}</td><td style="white-space:nowrap">${b.on?(b.onBreak?'<b>On break</b>':'<b>On the clock</b>'):esc(ptTime(b.last))}</td><td class="r">${b.hours.toFixed(2)}</td><td class="r">${b.breaks}${b.waived?` <span class="note">(${b.waived} waived)</span>`:''}</td><td class="r">${b.mins?b.mins+' min':'—'}</td></tr>`; }).join('')}
+      <tr class="total"><td>Total</td><td></td><td></td><td></td><td class="r">${tot.toFixed(2)}</td><td class="r">${totB}</td><td></td></tr></tbody></table></div>
+      <div class="note">Hours are paid hours from Toast punches (unpaid breaks taken out). Amber = worked over 5 hours with no break recorded${nf?` (${nf} today)`:''}, or a break marked missed in Toast.</div></section>`; }
   // At a Glance › Today (Rick, Dec 22 2026): today so far from Toast, refreshed every 5 min in open hours (cron) or on demand.
   // Comes from public.toast_live via live_today(); never mixed into the nightly tables, audits or emails.
   const LIVE={data:null,loading:false,err:'',refreshing:false,msg:'',timer:null};
@@ -4321,7 +4340,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const onC=lab?`<section class="card"><h2>Clocked in now · ${lab.on.length}</h2>${lab.on.length?`<div class="scroll"><table><thead><tr><th>Name</th><th>Job</th><th class="r">Since</th></tr></thead><tbody>${lab.on.map(x=>`<tr><td>${esc(x.emp||'')}</td><td>${esc(x.job||'')}</td><td class="r">${esc(ptTime(x.in))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="sub">Nobody clocked in.</div>'}</section>`:'';
     const dv=`<section class="card"><h2>Discounts &amp; voids so far</h2><div class="tiles"><div class="tile"><div class="k">Discounts</div><div class="n">${money(+(L.disc&&L.disc.amount)||0)}</div><div class="sub">${+(L.disc&&L.disc.n)||0} applied</div></div><div class="tile"><div class="k">Voids</div><div class="n">${money(+(L.voids&&L.voids.amount)||0)}</div><div class="sub">${+(L.voids&&L.voids.n)||0} items</div></div></div></section>`;
     const top=(L.top||[]).length?`<section class="card"><h2>Top sellers today</h2><div class="scroll"><table><thead><tr><th>Item</th><th class="r">Sold</th><th class="r">Sales</th></tr></thead><tbody>${L.top.map(t=>`<tr><td>${esc(t.item)}</td><td class="r">${+t.qty}</td><td class="r">${money(+t.net)}</td></tr>`).join('')}</tbody></table></div></section>`:'';
-    return head+tiles+chart+openC+onC+dv+top+`<div class="note">Numbers so far today; they keep changing until close (tips, refunds, late voids). They refresh every 5 minutes while open, or tap Fetch fresh from Toast. The day's final figures come from the overnight pull.</div>`; }
+    return head+tiles+chart+openC+(staffCan()?staffCard(L.date,true):onC)+dv+top+`<div class="note">Numbers so far today; they keep changing until close (tips, refunds, late voids). They refresh every 5 minutes while open, or tap Fetch fresh from Toast. The day's final figures come from the overnight pull.</div>`; }
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-livetoday],[data-liverefresh]'); if(!t) return;
     if(t.dataset.livetoday!==undefined){ lsSet('hq.glancetoday',t.dataset.livetoday); if(t.dataset.livetoday==='1'){ LIVE.data=null; } render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; return; }
     if(t.dataset.liverefresh!==undefined) liveRefresh(); });
