@@ -6720,13 +6720,23 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.dataset.dtvscan&&!S.tv.scanning) dtvScan(); });
   window.addEventListener('hashchange',()=>{ if(S.tv&&S.tv.chOpen&&location.hash!=='#tvs'){ S.tv.chOpen=false; tvChModal(); } });
   // TVs = House Entertainment (switch, DirecTV, music) + Marketing (the old Screens: menu boards, promo slides) (Rick, Dec 19 2026)
-  function tvTabCur(){ const T=[].concat(tvCan()?['house']:[]).concat(sigCan()?['mkt']:[]).concat(tvCan()&&S.isOwner?['setup']:[]); let t=lsGet('hq.tvtab','house'); if(!T.includes(t)) t=T[0]||'house'; return t; }
-  function tvsView(){ const T=[].concat(tvCan()?[['house','House Entertainment']]:[]).concat(sigCan()?[['mkt','Marketing']]:[]).concat(tvCan()&&S.isOwner?[['setup','⚙ Setup']]:[]); if(!T.length) return '<div class="empty">You don\'t have access to Screens & Sound.</div>';
+  function tvTabCur(){ const T=[].concat(tvCan()?['house']:[]).concat(sigCan()?['mkt']:[]).concat(S.isOwner?['cams']:[]).concat(tvCan()&&S.isOwner?['setup']:[]); let t=lsGet('hq.tvtab','house'); if(!T.includes(t)) t=T[0]||'house'; return t; }
+  function tvsView(){ const T=[].concat(tvCan()?[['house','House Entertainment']]:[]).concat(sigCan()?[['mkt','Marketing']]:[]).concat(S.isOwner?[['cams','Security Cams']]:[]).concat(tvCan()&&S.isOwner?[['setup','⚙ Setup']]:[]); if(!T.length) return '<div class="empty">You don\'t have access to Screens & Sound.</div>';
     const t=tvTabCur(); const bar=T.length>1?`<div class="seg" role="tablist" aria-label="Screens and Sound" style="margin:0 0 10px">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${t===k}" class="${t===k?'on':''}" data-tvtab="${k}">${l}</button>`).join('')}</div>`:'';
-    const sub=t==='mkt'?'Menu boards, promo slides and playlists on the restaurant screens.':t==='setup'?'TV switch, DirecTV boxes, names and scenes. Owners only.':'Pick what each TV shows, change DirecTV channels and control the music. Owners only for now.';
+    const sub=t==='cams'?'Security cameras (AVYCON recorder). Owners only.':t==='mkt'?'Menu boards, promo slides and playlists on the restaurant screens.':t==='setup'?'TV switch, DirecTV boxes, names and scenes. Owners only.':'Pick what each TV shows, change DirecTV channels and control the music. Owners only for now.';
     const head=`<div><h1>Screens &amp; Sound</h1><div class="sub">${sub}</div></div>`;
     if(t==='mkt') return head+bar+screensView().replace(/<div><h1>Screens<\/h1>(<div class="sub">[^<]*<\/div>)?<\/div>/,'').replace(/<h1>Screens<\/h1>/,'');
+    if(t==='cams') return head+bar+camsView();
     return head+bar+tvHouseView(); }
+  // Security Cams tab (Rick, Dec 22 2026): owners only. Live view opens AVYCON ONE for now; snapshots and live tiles come after the recorder is set up.
+  function camsView(){ if(!S.isOwner) return '<div class="empty">Owners only.</div>';
+    const ua=navigator.userAgent||''; const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend' in document); const andr=/Android/.test(ua);
+    const href=ios?'https://apps.apple.com/us/app/avycon-one/id1560266844':andr?'intent://#Intent;package=com.avycon.spxmobile;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.avycon.spxmobile;end':'';
+    const btn=href?`<a class="btn" href="${href}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px">📹 Open AVYCON ONE</a>`:`<div class="note" style="margin-top:8px">On a computer, use the CMSONE app. On your phone, this button opens AVYCON ONE.</div>`;
+    const steps=[['Recorder streaming on + view-only user','Monday at the restaurant','todo'],['Snapshot alerts: after-hours motion with a photo, sent to you and Dave','After Monday','todo'],['Camera snapshot next to audit items (voids, big discounts, drawer shortages)','After Monday','todo'],['Live camera tiles here, through the switch Fire Stick','After a week of testing','todo']];
+    return `<section class="card"><h2>Live view</h2><div>Recorder: AVYCON AVR-DSV816H (16 channels).</div>${btn}${ios?'<div class="sub" style="margin-top:6px">Opens the App Store page; tap Open there.</div>':''}</section>
+    <section class="card"><h2>Coming to this tab</h2><table class="tbl" style="width:100%"><thead><tr><th style="text-align:left">Feature</th><th style="text-align:left">When</th></tr></thead><tbody>${steps.map(([f,w])=>`<tr><td>${esc(f)}</td><td>${esc(w)}</td></tr>`).join('')}</tbody></table>
+    <div class="sub" style="margin-top:8px">No router ports get opened for the cameras. Video only leaves the restaurant through an encrypted outbound connection, and only you and Dave can see this tab.</div></section>`; }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-tvtab]'); if(!b) return; lsSet('hq.tvtab',b.dataset.tvtab); if(S.tv) S.tv.chOpen=false; render(); tvChModal(); const m=document.getElementById('main'); if(m) m.scrollTop=0; });
   function tvHouseView(){ if(!S.tv) return ''; setTimeout(tvChModal,0); setTimeout(tvRemote,0); if(!tvCan()) return '<div class="empty">You don\'t have access to TVs.</div>'; const T=S.tv; if(!T.loaded){ setTimeout(tvLoad,0); return '<div class="note">Loading…</div>'; }
     const c=T.cfg||{};
