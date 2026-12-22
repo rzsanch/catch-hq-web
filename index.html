@@ -4289,11 +4289,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const VOID={}; 
   async function voidLoad(day){ if(VOID[day]&&(VOID[day].loading||VOID[day].data)) return; VOID[day]={loading:true}; const {data,error}=await window.__sb.rpc('audit_day_voids',{p_day:day}); VOID[day]={data:error?null:data,err:error?error.message:''}; if(S.panel==='discounts') render(); }
   const ptTime=t=>{ try{ return t?new Date(t).toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'}):''; }catch(_){ return ''; } };
-  function discTabs(t){ return `<div class="seg" role="tablist" aria-label="Discounts and Voids" style="margin:0 0 10px">${[['disc','Discounts'],['void','Voids']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${t===k}" class="${t===k?'on':''}" data-disctab="${k}">${l}</button>`).join('')}</div>`; }
-  function voidsView(d){ const v=VOID[d.date]; if(!v||v.loading){ setTimeout(()=>voidLoad(d.date),0); return `<div><h1>Voids</h1><div class="sub">${longDay(d.date)}</div></div>${discTabs('void')}<div class="note">Loading…</div>`; }
-    if(v.err) return `<div><h1>Voids</h1><div class="sub">${longDay(d.date)}</div></div>${discTabs('void')}<div class="note">Couldn't load voids: ${esc(v.err)}</div>`;
+  function discTabs(t){ return `<div class="seg" role="tablist" aria-label="Discounts and Voids" style="margin:0">${[['disc','Discounts'],['void','Voids']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${t===k}" class="${t===k?'on':''}" data-disctab="${k}">${l}</button>`).join('')}</div>`; }
+  function voidsView(d){ const v=VOID[d.date]; if(!v||v.loading){ setTimeout(()=>voidLoad(d.date),0); return `<div><h1>Voids</h1><div class="sub">${longDay(d.date)}</div></div>${S.discInBar?'':discTabs('void')}<div class="note">Loading…</div>`; }
+    if(v.err) return `<div><h1>Voids</h1><div class="sub">${longDay(d.date)}</div></div>${S.discInBar?'':discTabs('void')}<div class="note">Couldn't load voids: ${esc(v.err)}</div>`;
     const L=(v.data&&v.data.voids)||[]; const tot=L.reduce((a,r)=>a+(+r.amount||0),0); const sent=L.filter(r=>r.sent); const sentTot=sent.reduce((a,r)=>a+(+r.amount||0),0);
-    const head=`<div><h1>Voids</h1><div class="sub">${longDay(d.date)} · ${L.length} void${L.length===1?'':'s'} · ${money(tot)}</div></div>${discTabs('void')}`;
+    const head=`<div><h1>Voids</h1><div class="sub">${longDay(d.date)} · ${L.length} void${L.length===1?'':'s'} · ${money(tot)}</div></div>${S.discInBar?'':discTabs('void')}`;
     if(!v.data.covered) return head+`<div class="empty">No check detail from Toast for this day yet.</div>`;
     if(!L.length) return head+`<div class="empty">No voids this day.</div>`;
     const byS={}; L.forEach(r=>{ const k=r.server||'—'; byS[k]=byS[k]||{n:0,amt:0}; byS[k].n++; byS[k].amt+=(+r.amount||0); });
@@ -4304,7 +4304,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <td>${esc(r.item)}${+r.qty>1?' ×'+(+r.qty):''}${r.mods?`<div class="note">${esc(r.mods)}</div>`:''}${r.mins!=null?`<div class="note">${r.mins<1?'under a minute':Math.round(r.mins)+' min'} after it was rung in</div>`:''}</td>
       <td class="r">${money(r.amount)}</td><td>${r.whole?'Whole check':r.sent?'Sent':'Not sent'}</td><td>${esc(r.reason||'—')}</td></tr>`).join('')}</tbody></table></div></section>`; }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-disctab]'); if(!b) return; lsSet('hq.disctab',b.dataset.disctab); render(); });
-  function discounts(d){ if(lsGet('hq.disctab','disc')==='void') return voidsView(d); const h=discountsInner(d); const i=h.indexOf('</div></div>'); return i<0?discTabs('disc')+h:h.slice(0,i+12)+discTabs('disc')+h.slice(i+12); }
+  function discounts(d){ if(lsGet('hq.disctab','disc')==='void') return voidsView(d); const h=discountsInner(d); if(S.discInBar) return h; const i=h.indexOf('</div></div>'); return i<0?discTabs('disc')+h:h.slice(0,i+12)+discTabs('disc')+h.slice(i+12); }
   function discountsInner(d){
     const ds=d.discounts||[], gc=d.giftcards||[];
     const tot=ds.reduce((s,r)=>s+r.amount,0);
@@ -8618,6 +8618,8 @@ Dave and Rick</div></details></div>
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? window.perfSel('day',S.days.map(d=>fmtDay(d)),S.idx,'Day') : '');
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
+    S.discInBar = daily && S.panel==='discounts';
+    if(S.discInBar){ m.innerHTML = dbar.replace('<div class="perfpick" style="margin:0 0 12px">','<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">').replace(/<\/label><\/div>$/,'</label>'+discTabs(lsGet('hq.disctab','disc'))+'</div>') + discounts(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
     m.innerHTML = {msgs:msgsView,book:bookView,glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day),promos,events:eventsHub,team,sched:schedView,me:meView,dash:dashView,servers:serversView,promoads:promoAdsView,reservations,inventory,clockins,club,screens:screensView,settings,admin,tvs:tvsView}[S.panel]();
   }
