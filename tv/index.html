@@ -29,7 +29,7 @@
    Pairs once with a 6-digit code, then plays the screen's playlist on a loop. Everything is decided on the TV in Pacific time
    (item schedules, day/time playlist rules), and media are saved on the device, so it keeps playing if the internet drops. */
 (function(){
-  const VER='1.1.4', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  const VER='1.1.5', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
   const $=id=>document.getElementById(id);
   const ls={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
   const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
@@ -95,11 +95,20 @@
   function stopPlay(){ clearTimeout(timer); timer=null; ['a','b'].forEach(k=>{ const v=$(k).querySelector('video'); if(v){ v.pause(); } }); }
   // Fresh start every few hours (Rick, Dec 21 2026): the old Fire Sticks dropped off ~4 h after starting each day, the sign of memory
   // building up in the page. A clean reload at a slide change clears it; everything plays from the device cache so it's back in seconds.
-  const FRESH_MS=(OLDTV?90:240)*60e3; const upMs=()=>Date.now()-(performance.timeOrigin||Date.now());
-  setInterval(()=>{ if(upMs()>FRESH_MS+20*60e3) location.reload(); },60e3); /* backstop if a long slide never ends */
+  const FRESH_MS=((/CatchHQScreen\/1\.0\.[0-2]\b/.test(navigator.userAgent))?120:(OLDTV?90:240))*60e3; const upMs=()=>Date.now()-(performance.timeOrigin||Date.now());
+  // App 1.0.3+ restarts itself (whole app), so the page doesn't need to. Older app (1.0.2, still on the sticks until they're
+  // updated): a page reload alone didn't stop the drops (Dec 21 2026), so ask the app for a brand-new web view instead.
+  // The 1.0.2 app rebuilds its web view when the page stops answering its once-a-minute check six times, so the page goes
+  // quiet on purpose (it keeps playing) and the app swaps in a fresh one. Two quick blinks, about 7 minutes apart.
+  const APPV=(navigator.userAgent.match(/CatchHQScreen\/([\d.]+)/)||[])[1]||'';
+  const vnum=v=>v.split('.').reduce((a,x)=>a*1000+(+x||0),0);
+  const APP_SELF_RESTARTS=APPV&&vnum(APPV)>=vnum('1.0.3'), OLD_APP=APPV&&!APP_SELF_RESTARTS;
+  function deepRefresh(){ ls.set('sig.rebuild',JSON.stringify({at:Date.now(),loads:0})); try{ delete window.__sig; }catch(e){ window.__sig=undefined; } }
+  function freshNow(){ if(APP_SELF_RESTARTS) return false; if(OLD_APP){ if(!ls.get('sig.rebuild')) deepRefresh(); return false; } location.reload(); return true; }
+  setInterval(()=>{ if(upMs()>FRESH_MS+20*60e3) freshNow(); },60e3); /* backstop if a long slide never ends */
   async function next(){
     clearTimeout(timer);
-    if(upMs()>FRESH_MS&&feed){ location.reload(); return; }
+    if(upMs()>FRESH_MS&&feed&&freshNow()) return;
     const L=activeItems();
     if(!L.length){ cur=null; $('a').classList.remove('on'); $('b').classList.remove('on'); $('idle').style.display='flex'; $('idlemsg').textContent=feed?`${feed.screen&&feed.screen.name||''} · nothing scheduled right now`:'Loading…'; timer=setTimeout(next,15000); return; }
     $('idle').style.display='none';
@@ -166,7 +175,11 @@
   if(OLDTV) setInterval(async()=>{ if(await snapInfo()&&cur&&cur.snap){ idx=-1; next(); } },15*60e3);
   document.addEventListener('visibilitychange',()=>{ try{ if(!document.hidden&&navigator.wakeLock) navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){} });
   if('serviceWorker' in navigator) navigator.serviceWorker.register('/tv/sw.js',{scope:'/tv/'}).catch(()=>{});
-  window.__sig={get feed(){return feed;}, activeItems, nowLA, ver:VER};
+  const SIG={get feed(){return feed;}, activeItems, nowLA, ver:VER};
+  (function(){ let r=null; try{ r=JSON.parse(ls.get('sig.rebuild')||'null'); }catch(e){}
+    if(r&&Date.now()-r.at<15*60e3&&r.loads<3){ /* app 1.0.2 reloads the page at its 3rd, 4th and 5th missed check, then rebuilds at the 6th */ r.loads++; ls.set('sig.rebuild',JSON.stringify(r)); /* app reloaded the page: stay quiet until it rebuilds */
+      setTimeout(()=>{ ls.set('sig.rebuild',null); window.__sig=SIG; },12*60e3); return; } /* safety: answer again after 12 min whatever happens */
+    ls.set('sig.rebuild',null); window.__sig=SIG; })();
   token?start():pairLoop();
 })();
 </script>
