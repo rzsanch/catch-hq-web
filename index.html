@@ -6771,7 +6771,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div style="display:flex;gap:6px;flex-wrap:wrap">${chip('todo','To review')}${chip('void','Voids')}${chip('discount','Discounts')}${chip('chargeback','Chargebacks')}${chip('all','All')}</div>
       ${CAM.msg?`<div class="note">${esc(CAM.msg)}</div>`:''}</section>${add}
       <section class="card" style="padding:0;overflow:hidden">${rows||'<div class="empty" style="padding:16px">Nothing here.</div>'}</section>`; }
-  function camClipView(x){ const [kl,kc]=camKind[x.kind]||[x.kind,'#555']; const all=CAM.items; const idx=all.indexOf(x);
+  const camList=()=>{ const f=CAM.filter; return CAM.items.filter(x=>f==='all'?true:f==='todo'?(!x.review||x.kind+'|'+x.ref===CAM.open):x.kind===f); };
+  function camClipView(x){ const [kl,kc]=camKind[x.kind]||[x.kind,'#555']; const all=camList(); const idx=all.indexOf(x);
     const row=(k,v)=>v?`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)"><span class="sub">${k}</span><b style="text-align:right">${esc(String(v))}</b></div>`:'';
     const pt=camTime(x.at);
     return `<button type="button" class="mini" data-camopen="" style="justify-self:start">‹ Audit clips</button>
@@ -6793,11 +6794,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.dataset.camgo!==undefined){ CAM.view=t.dataset.camgo; CAM.open=null; CAM.msg=''; if(CAM.view!=='home') camLoad(); return go(); }
     if(t.dataset.camfilter!==undefined){ CAM.filter=t.dataset.camfilter; return render(); }
     if(t.dataset.camopen!==undefined){ CAM.open=t.dataset.camopen||null; return go(); }
-    if(t.dataset.camstep!==undefined){ const i=CAM.items.findIndex(x=>x.kind+'|'+x.ref===CAM.open)+(+t.dataset.camstep); const x=CAM.items[i]; if(x){ CAM.open=x.kind+'|'+x.ref; go(); } return; }
+    if(t.dataset.camstep!==undefined){ const L=camList(); const i=L.findIndex(x=>x.kind+'|'+x.ref===CAM.open)+(+t.dataset.camstep); const x=L[i]; if(x){ CAM.open=x.kind+'|'+x.ref; go(); } return; }
     if(t.dataset.camcbadd!==undefined){ CAM.addCb=t.dataset.camcbadd==='1'; return render(); }
     if(t.dataset.camrev!==undefined){ const x=CAM.items.find(y=>y.kind+'|'+y.ref===CAM.open); if(!x) return; const st=t.dataset.camrev||null;
       const {error}=await window.__sb.rpc('owner_cam_review',{p_kind:x.kind,p_ref:x.ref,p_status:st,p_note:null}); if(error){ alert("Couldn't save: "+error.message); return; }
-      x.review=st?{status:st,by:'you'}:null; if(st){ const nxt=CAM.items.find(y=>!y.review); CAM.open=nxt?nxt.kind+'|'+nxt.ref:null; } return go(); }
+      const L0=camList(); const at=L0.indexOf(x); x.review=st?{status:st,by:'you'}:null; if(st){ const nxt=L0.slice(at+1).find(y=>CAM.filter!=='todo'||!y.review); CAM.open=nxt?nxt.kind+'|'+nxt.ref:null; } return go(); }
     if(t.dataset.camcbsave!==undefined){ const v=id=>(document.getElementById(id)||{}).value||''; const amt=parseFloat(v('cbAmt'));
       if(!v('cbDay')||!v('cbCheck')||!(amt>0)){ CAM.msg='Business date, check # and amount are needed.'; return render(); }
       const {error}=await window.__sb.rpc('owner_cam_chargeback_add',{p_day:v('cbDay'),p_time:v('cbTime'),p_check:v('cbCheck').trim(),p_amount:amt,p_reason:v('cbReason')||null,p_deadline:v('cbDeadline')||null,p_note:v('cbNote')||null});
