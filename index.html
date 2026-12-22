@@ -4525,7 +4525,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const T=[...W.map((x,k)=>['sp'+k,short(x.name)]),...(own?[['ads','Ads'],['mailer','Local Mailer']]:[]),...(p?[['running','Running & paused']]:[])];
     if(!T.length) return '<div><h1>Promos</h1></div><div class="empty">Specials load here once they are set.</div>';
     let t=lsGet('hq.promotab',own?'mailer':'sp0'); if(!T.some(x=>x[0]===t)) t=T[0][0];
-    const seg=`<div class="seg no-print" role="tablist" aria-label="Promotion" style="margin:0;flex-wrap:wrap">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${t===k}" class="${t===k?'on':''}" data-promotab="${k}">${esc(l)}</button>`).join('')}</div>`;
+    const seg=window.perfSel('promotab',T.map(x=>x[1]),T.findIndex(x=>x[0]===t),'Promotion',T.map(x=>x[0])).replace('style="margin:0 0 12px"','style="margin:0" class="no-print"'); /* drop-down (Rick, Dec 22 2026) */
     const weekly=t.startsWith('sp')||t==='running';
     const bar=weekly&&wks.length? window.perfSel('pw',wks.map(w=>w.label||w.id),i,'Week').replace('style="margin:0 0 12px"','style="margin:0"') : '';
     const top=`<div><h1>Promos</h1>${weekly&&p&&p.updated?`<div class="sub">${esc(p.updated)}</div>`:''}</div><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px">${bar}${seg}</div>`;
