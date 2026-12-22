@@ -5756,7 +5756,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-sigrestart]'); if(!b) return; const id=b.dataset.sigrestart;
     S.sig=S.sig||{}; S.sig.rq=S.sig.rq||{}; S.sig.rq[id]='busy'; render();
     const r=await window.__sb.rpc('signage_restart',{p_screen:id});
-    S.sig.rq[id]=r.error?("Couldn't send: "+r.error.message):'Restart sent. The TV picks it up within 30 seconds if it is on and online. If it's off or asleep, it can't hear the restart: turn the TV on (or open the app) and it starts fresh.';
+    S.sig.rq[id]=r.error?("Couldn't send: "+r.error.message):'Restart sent. The TV picks it up within 30 seconds if it is on and online. If it is off or asleep, it cannot get the restart: turn the TV on (or open the app) and it starts fresh.';
     render(); setTimeout(()=>{ if(S.sig&&S.sig.rq) delete S.sig.rq[id]; render(); },60e3); });
   async function ivFidxLoad(){ const M=S.ivm; M.fidxLoading=true; try{ const r=await window.__sb.rpc('owner_invoice_file_index',{p_days:120}); if(!r.error){ M.fidx={}; (r.data||[]).forEach(x=>{ M.fidx[x.coll+'|'+x.id]=x; }); } }catch(e){} M.fidxLoading=false; if(S.panel==='settings') render(); }
   const ivPdfPath=(coll,id)=>`${coll==='ownerbarinv'?'bar':'food'}/${id}.pdf`;
