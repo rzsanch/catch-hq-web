@@ -6778,7 +6778,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return `<button type="button" class="mini" data-camopen="" style="justify-self:start">‹ Audit clips</button>
     <section class="card"><div style="font-size:.75rem;font-weight:800;color:${kc};letter-spacing:.5px">${kl.toUpperCase()}</div><h2 style="margin:0">${esc(x.item||'')} · Check #${esc(x.check||'?')}</h2>
       <div>${row('Amount',money(x.amount))}${row('When',pt)}${row('Server',x.server)}${row('Table',x.tbl)}${row('Details',x.detail)}</div></section>
-    <section class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.spot)} camera</b><span class="sub">30 sec before → after</span></div>
+    <section class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${x.cam?esc(x.cam.name)+' · CH '+String(x.cam.ch).padStart(2,'0'):esc(x.spot)+' camera'}</b><span class="sub">30 sec before → after</span></div>
       ${camScene('Snapshot coming','Pictures from '+x.spot+' at '+pt.replace(/^.*?, /,'')+' will show here once the recorder is connected.')}
       <div class="sub">Until then: open AVYCON ONE, pick the ${esc(x.spot)} camera, and go to ${esc(pt)}.</div><div>${camAvyBtn('Open AVYCON ONE')}</div></section>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -6789,6 +6789,44 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function camAlertsView(){ const rows=CAM.alerts.map(a=>`<div style="padding:10px 12px;border-bottom:1px solid var(--line)"><b>${esc(a.kind||'Motion')}</b> · CH ${esc(String(a.ch||''))}<div class="sub">${esc(camTime(a.at))}</div></div>`).join('');
     return `${camBack}<section class="card"><h2 style="margin:0">Camera alerts</h2><div class="sub">After-hours motion with a photo, sent to you and Dave. Starts once the recorder is set up to save snapshots.</div></section>
       <section class="card" style="padding:0;overflow:hidden">${rows||'<div class="empty" style="padding:16px">No alerts yet.</div>'}</section>`; }
+  // Setup › Security cameras (Rick, Dec 22 2026): name the 16 channels, which spots each covers (picks the camera for audit clips), alert hours, clip rules.
+  const CAMS={loaded:false,loading:false,cams:[],s:{},msg:''};
+  const CAM_SPOTS=['Front counter','Bar','Dining room','Patio'];
+  async function camSetupLoad(){ if(CAMS.loading) return; CAMS.loading=true; const {data,error}=await window.__sb.rpc('owner_cam_setup'); CAMS.loading=false; if(error){ CAMS.msg="Couldn't load: "+error.message; } else { CAMS.cams=data.cameras||[]; CAMS.s=data.settings||{}; CAMS.loaded=true; } if(S.panel==='tvs') render(); }
+  function camSetupView(){ if(!CAMS.loaded){ setTimeout(camSetupLoad,0); return '<section class="card"><h2 style="margin:0">Security cameras</h2><div class="note">Loading…</div></section>'; }
+    const st=CAMS.s; const cb=(id,on,dis)=>`<input type="checkbox" ${id} ${on?'checked':''} ${dis?'disabled':''} style="width:20px;height:20px;accent-color:var(--teal)">`;
+    const rows=CAMS.cams.map(c=>`<tr data-camrow="${c.ch}">
+      <td style="text-align:center">${cb('data-cf="enabled" aria-label="Camera '+c.ch+' in use"',c.enabled)}</td>
+      <td style="font-variant-numeric:tabular-nums">${String(c.ch).padStart(2,'0')}</td>
+      <td><input data-cf="name" value="${esc(c.name||'')}" maxlength="40" aria-label="Name for channel ${c.ch}" style="width:100%;min-width:130px"></td>
+      <td><div style="display:flex;gap:4px 10px;flex-wrap:wrap">${CAM_SPOTS.map(sp=>`<label style="display:inline-flex;gap:4px;align-items:center;white-space:nowrap;font-size:.85rem">${cb('data-cs="'+esc(sp)+'"',(c.covers||[]).includes(sp))}${esc(sp)}</label>`).join('')}</div></td>
+      <td style="text-align:center">${cb('data-cf="alerts" aria-label="After-hours alerts for channel '+c.ch+'"',c.alerts)}</td></tr>`).join('');
+    return `<section class="card" id="camSetup"><h2 style="margin:0">Security cameras</h2>
+      <div class="sub">Recorder: AVYCON AVR-DSV816H · not connected yet. Owners only.</div>
+      <label style="max-width:260px">Recorder firmware version<input id="camFw" value="${esc(st.firmware||'')}" placeholder="From Settings › System › Info"></label>
+      <h3 style="margin:6px 0 0">Cameras</h3>
+      <div class="sub">Tick the channels in use and name them as they show in AVYCON ONE. "Covers" picks which camera an audit clip uses: a bar-table void opens the camera that covers Bar.</div>
+      <div style="overflow-x:auto"><table class="tbl" style="width:100%;min-width:640px"><thead><tr><th>In use</th><th>CH</th><th style="text-align:left">Name</th><th style="text-align:left">Covers (for audit clips)</th><th>Alerts</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <h3 style="margin:6px 0 0">Audit clips</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
+        <label>Show voids from $<input id="camVmin" inputmode="decimal" value="${esc(String(st.void_min??0))}"></label>
+        <label>Show discounts from $<input id="camDmin" inputmode="decimal" value="${esc(String(st.discount_min??20))}"></label></div>
+      <div class="sub">Cash drawer shortages will be added from the morning Cash &amp; Tip Audit figures.</div>
+      <h3 style="margin:6px 0 0">After-hours alerts</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+        <label>From<input type="time" id="camA1" value="${esc(st.alert_start||'21:30')}"></label><label>Until<input type="time" id="camA2" value="${esc(st.alert_end||'09:00')}"></label></div>
+      <label style="display:flex;gap:8px;align-items:center">${cb('id="camPeople"',st.people_only!==false)} People only (skip cats, headlights and shadows)</label>
+      <label style="display:flex;gap:8px;align-items:center">${cb('id="camText"',st.text_too!==false)} Text as well as email (to you and Dave)</label>
+      <div class="sub">Alerts start once the recorder saves snapshots. Only the cameras ticked under Alerts send them.</div>
+      ${CAMS.msg?`<div class="note">${esc(CAMS.msg)}</div>`:''}
+      <div><button type="button" class="mini" data-camsetsave="1" style="background:var(--teal);color:var(--teal-ink);border-color:var(--teal);min-height:44px;padding:0 18px">Save camera setup</button></div></section>`; }
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-camsetsave]'); if(!t) return;
+    const num=(id,d)=>{ const v=parseFloat((document.getElementById(id)||{}).value); return isFinite(v)&&v>=0?v:d; }; const val=id=>(document.getElementById(id)||{}).value||''; const chk=id=>!!(document.getElementById(id)||{}).checked;
+    const cams=[...document.querySelectorAll('#camSetup [data-camrow]')].map(r=>({ch:+r.dataset.camrow,name:(r.querySelector('[data-cf="name"]')||{}).value||'',enabled:!!(r.querySelector('[data-cf="enabled"]')||{}).checked,alerts:!!(r.querySelector('[data-cf="alerts"]')||{}).checked,covers:[...r.querySelectorAll('[data-cs]')].filter(x=>x.checked).map(x=>x.dataset.cs)}));
+    const settings={firmware:val('camFw').slice(0,40),void_min:num('camVmin',0),discount_min:num('camDmin',20),alert_start:val('camA1')||'21:30',alert_end:val('camA2')||'09:00',people_only:chk('camPeople'),text_too:chk('camText')};
+    t.disabled=true; const {error}=await window.__sb.rpc('owner_cam_setup_save',{p_cameras:cams,p_settings:settings}); t.disabled=false;
+    if(error){ CAMS.msg="Couldn't save: "+error.message; } else { CAMS.msg='Saved.'; CAMS.cams=cams.map(c=>({...CAMS.cams.find(x=>x.ch===c.ch),...c})); CAMS.s={...CAMS.s,...settings}; CAM.items=null; }
+    render(); });
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-camgo],[data-camfilter],[data-camopen],[data-camrev],[data-camstep],[data-camcbadd],[data-camcbsave]'); if(!t) return;
     const go=()=>{ render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; };
     if(t.dataset.camgo!==undefined){ CAM.view=t.dataset.camgo; CAM.open=null; CAM.msg=''; if(CAM.view!=='home') camLoad(); return go(); }
@@ -6916,7 +6954,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <section class="card"><div class="note"><span style="color:var(${live.length?'--good':'--warn'})">●</span> In-store iPad ${live.length?'online':'offline'}${lastB&&!live.length?' · last seen '+tvAgo(lastB.last_seen):''}<br>Switch: ${c.host?esc(c.host):'not set up'} · This device: ${here?'sends directly':lanOK()?'app ready':'goes through the iPad'}</div>
         ${c.confirmed?'':`<div class="note" style="color:var(--warn);margin-top:4px">Switch commands not confirmed yet.</div>`}</section></div>`;
     const dtvFull=boxes.length?`<details class="card"><summary><b>DirecTV remotes</b> <span class="note">tune by number, remote buttons</span></summary>${dtvCard.replace(/^<section class="card"><h2>DirecTV<\/h2>/,'').replace(/<\/section>$/,'')}</details>`:'';
-    if(tvTabCur()==='setup') return `${status}${setup}`;
+    if(tvTabCur()==='setup') return `${status}${setup}${S.isOwner?camSetupView():''}`;
     return `${sceneBar}<div class="tvhouse"><div class="tvmain">${room}${detail}</div>${side}</div>`; }
   // Pop-up DirecTV remote (Rick, Dec 20 2026): tap a box to get every remote action in one place
   function tvRemote(){ let host=document.getElementById('tvrmhost'); const T=S.tv; const n=T&&T.rm;
