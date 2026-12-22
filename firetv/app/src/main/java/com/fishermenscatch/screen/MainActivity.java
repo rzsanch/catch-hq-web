@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private final Handler h = new Handler(Looper.getMainLooper());
     private int misses = 0;
+    private Updater updater;
     private long[] backTimes = new long[5];
     private int backIdx = 0;
 
@@ -57,12 +58,19 @@ public class MainActivity extends Activity {
         askOverlayOnce();
         h.postDelayed(watchdog, 90_000);
         KeepAlive.schedule(this);
+        updater = new Updater(this, root); updater.startChecks();
         // Fresh start (Rick, Dec 22 2026): the old Fire Sticks ran out of memory after a few hours. Reloading the page wasn't
         // enough, so the whole app restarts itself on a timer (every 2 h on old Fire OS, every 4 h on newer) and comes back in ~3 s.
         h.postDelayed(freshStart, Build.VERSION.SDK_INT < 26 ? 2 * 3600_000L : 4 * 3600_000L);
     }
 
     private final Runnable freshStart = () -> restartApp(3000);
+
+    /** Called from the player page (only our own site is ever loaded in this web view). */
+    class Bridge {
+        @android.webkit.JavascriptInterface public void restart() { h.post(() -> restartApp(1500)); }
+        @android.webkit.JavascriptInterface public String version() { return BuildConfigVersion(); }
+    }
 
     private void restartApp(long inMs) {
         try {
@@ -98,6 +106,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " CatchHQScreen/" + BuildConfigVersion());
         web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "CatchApp"); // page can ask for a full restart (Catch HQ Restart button)
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
@@ -158,6 +167,10 @@ public class MainActivity extends Activity {
 
     // Remote: Back is ignored so a stray press doesn't close the screen. Press Back 5 times within 3 seconds to exit.
     @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (updater != null && updater.showing()) {
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_BUTTON_A) { updater.install(); return true; }
+            if (code == KeyEvent.KEYCODE_BACK) { updater.later(); return true; }
+        }
         if (code == KeyEvent.KEYCODE_BACK) {
             long now = System.currentTimeMillis();
             backTimes[backIdx % 5] = now; backIdx++;
