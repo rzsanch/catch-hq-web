@@ -29,7 +29,7 @@
    Pairs once with a 6-digit code, then plays the screen's playlist on a loop. Everything is decided on the TV in Pacific time
    (item schedules, day/time playlist rules), and media are saved on the device, so it keeps playing if the internet drops. */
 (function(){
-  const VER='1.1.5', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  const VER='1.1.6', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
   const $=id=>document.getElementById(id);
   const ls={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
   const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
@@ -150,6 +150,8 @@
       online=true; $('dot').style.display='none';
       // New player published (feed says which version the TVs should run): reload to pick it up, at most once every 15 minutes (Dec 17 2026).
       if(f.ver&&f.ver!==VER){ const last=+(ls.get('sig.verReload')||0); if(Date.now()-last>15*60e3){ ls.set('sig.verReload',String(Date.now())); setTimeout(()=>location.reload(),Math.random()*30000); } }
+      // Restart button in Catch HQ (Rick, Dec 22 2026): app 1.0.4+ restarts the whole app; older apps reload the player page.
+      if(f.restart&&f.restart!==ls.get('sig.restartDone')){ ls.set('sig.restartDone',f.restart); if(!first&&Date.now()-Date.parse(f.restart)<10*60e3){ try{ if(window.CatchApp&&CatchApp.restart){ CatchApp.restart(); return; } }catch(e){} location.reload(); return; } }
       const s=JSON.stringify([f.default,f.rules,f.playlists,f.screen]);
       if(s!==sig){ sig=s; feed=f; ls.set('sig.feed',JSON.stringify(f));
         const keep=new Set(); Object.values(f.playlists||{}).forEach(l=>l.forEach(i=>{ if(i.kind!=='web') keep.add(i.url); })); prune(keep);

@@ -5563,7 +5563,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function sigScreens(){ const G=S.sig, plName=id=>(G.playlists.find(p=>p.id===id)||{}).name||'';
     const card=s=>{ const live=s.last_seen&&Date.now()-Date.parse(s.last_seen)<120e3; const st=!s.paired_at?'<span class="pill">Not connected</span>':live?'<span class="pill ok">Online</span>':`<span class="pill bad">Offline · last seen ${esc(sigAgo(s.last_seen))}</span>`;
       const rules=G.rules.filter(r=>r.screen_id===s.id);
-      return `<section class="card sigscreen"><div class="sigrow" style="justify-content:space-between"><h2 style="margin:0">${esc(s.name)}</h2>${st}</div>${s.note?`<div class="note">${esc(s.note)}</div>`:''}
+      const appv=((s.last_info&&s.last_info.ua||'').match(/CatchHQScreen\/([\d.]+)/)||[])[1]; const rq=(S.sig&&S.sig.rq||{})[s.id];
+      return `<section class="card sigscreen"><div class="sigrow" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">${esc(s.name)}</h2><span style="display:flex;gap:8px;align-items:center">${st}${s.paired_at?`<button type="button" class="btn ghost" data-sigrestart="${esc(s.id)}" ${rq==='busy'?'disabled':''} title="Restart the player on this TV">↻ ${rq==='busy'?'Restarting…':'Restart'}</button>`:''}</span></div>${rq&&rq!=='busy'?`<div class="note" role="status">${esc(rq)}</div>`:''}${appv?`<div class="note">App ${esc(appv)}${s.last_info&&s.last_info.ver?' · player '+esc(s.last_info.ver):''}</div>`:''}${s.note?`<div class="note">${esc(s.note)}</div>`:''}
         ${s.last_info&&s.last_info.item&&live?`<div class="note">Now showing: ${esc(s.last_info.item)}</div>`:''}
         ${sigPrevStrip(s)}
         ${sigSpecs(s)}
@@ -5752,6 +5753,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   async function ivInvOpen(key){ const [coll,id]=key.split('|'); const M=S.ivm; M.inv={coll,id}; render();
     try{ const r=await window.__sb.rpc('owner_vendor_invoice',{p_coll:coll,p_id:id}); if(r.error) throw r.error; if(!r.data) throw new Error('That invoice could not be found.'); if(M.inv&&M.inv.id===id){ M.inv.data=r.data; render(); } }
     catch(e){ if(M.inv&&M.inv.id===id){ M.inv.err="Couldn't load this invoice: "+(e.message||e); render(); } } }
+  document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-sigrestart]'); if(!b) return; const id=b.dataset.sigrestart;
+    S.sig=S.sig||{}; S.sig.rq=S.sig.rq||{}; S.sig.rq[id]='busy'; render();
+    const r=await window.__sb.rpc('signage_restart',{p_screen:id});
+    S.sig.rq[id]=r.error?("Couldn't send: "+r.error.message):'Restart sent. The TV picks it up within 30 seconds if it is on and online. If it's off or asleep, it can't hear the restart: turn the TV on (or open the app) and it starts fresh.';
+    render(); setTimeout(()=>{ if(S.sig&&S.sig.rq) delete S.sig.rq[id]; render(); },60e3); });
   async function ivFidxLoad(){ const M=S.ivm; M.fidxLoading=true; try{ const r=await window.__sb.rpc('owner_invoice_file_index',{p_days:120}); if(!r.error){ M.fidx={}; (r.data||[]).forEach(x=>{ M.fidx[x.coll+'|'+x.id]=x; }); } }catch(e){} M.fidxLoading=false; if(S.panel==='settings') render(); }
   const ivPdfPath=(coll,id)=>`${coll==='ownerbarinv'?'bar':'food'}/${id}.pdf`;
   async function ivPdfSave(coll,id,file){ if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf') throw new Error(file.name+' is not a PDF');
