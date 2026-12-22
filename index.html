@@ -6789,6 +6789,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function camAlertsView(){ const rows=CAM.alerts.map(a=>`<div style="padding:10px 12px;border-bottom:1px solid var(--line)"><b>${esc(a.kind||'Motion')}</b> · CH ${esc(String(a.ch||''))}<div class="sub">${esc(camTime(a.at))}</div></div>`).join('');
     return `${camBack}<section class="card"><h2 style="margin:0">Camera alerts</h2><div class="sub">After-hours motion with a photo, sent to you and Dave. Starts once the recorder is set up to save snapshots.</div></section>
       <section class="card" style="padding:0;overflow:hidden">${rows||'<div class="empty" style="padding:16px">No alerts yet.</div>'}</section>`; }
+  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-setuptab]'); if(!b) return; lsSet('hq.setuptab',b.dataset.setuptab); render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; });
   // Setup › Security cameras (Rick, Dec 22 2026): name the 16 channels, which spots each covers (picks the camera for audit clips), alert hours, clip rules.
   const CAMS={loaded:false,loading:false,cams:[],s:{},msg:''};
   const CAM_SPOTS=['Front counter','Bar','Dining room','Patio'];
@@ -6954,7 +6955,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <section class="card"><div class="note"><span style="color:var(${live.length?'--good':'--warn'})">●</span> In-store iPad ${live.length?'online':'offline'}${lastB&&!live.length?' · last seen '+tvAgo(lastB.last_seen):''}<br>Switch: ${c.host?esc(c.host):'not set up'} · This device: ${here?'sends directly':lanOK()?'app ready':'goes through the iPad'}</div>
         ${c.confirmed?'':`<div class="note" style="color:var(--warn);margin-top:4px">Switch commands not confirmed yet.</div>`}</section></div>`;
     const dtvFull=boxes.length?`<details class="card"><summary><b>DirecTV remotes</b> <span class="note">tune by number, remote buttons</span></summary>${dtvCard.replace(/^<section class="card"><h2>DirecTV<\/h2>/,'').replace(/<\/section>$/,'')}</details>`:'';
-    if(tvTabCur()==='setup') return `${status}${setup}${S.isOwner?camSetupView():''}`;
+    if(tvTabCur()==='setup'){ const st=S.isOwner?lsGet('hq.setuptab','tv'):'tv'; const sb=S.isOwner?`<div class="seg" role="tablist" aria-label="Setup" style="margin:0 0 10px">${[['tv','TVs &amp; Sound'],['sec','Security']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${st===k}" class="${st===k?'on':''}" data-setuptab="${k}">${l}</button>`).join('')}</div>`:'';
+      return st==='sec'?`${sb}${camSetupView()}`:`${sb}${status}${setup}`; }
     return `${sceneBar}<div class="tvhouse"><div class="tvmain">${room}${detail}</div>${side}</div>`; }
   // Pop-up DirecTV remote (Rick, Dec 20 2026): tap a box to get every remote action in one place
   function tvRemote(){ let host=document.getElementById('tvrmhost'); const T=S.tv; const n=T&&T.rm;
