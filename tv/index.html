@@ -29,7 +29,7 @@
    Pairs once with a 6-digit code, then plays the screen's playlist on a loop. Everything is decided on the TV in Pacific time
    (item schedules, day/time playlist rules), and media are saved on the device, so it keeps playing if the internet drops. */
 (function(){
-  const VER='1.1.3', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  const VER='1.1.4', SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
   const $=id=>document.getElementById(id);
   const ls={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
   const rpc=async(fn,args)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000);
@@ -93,8 +93,13 @@
 
   // ---------- playback ----------
   function stopPlay(){ clearTimeout(timer); timer=null; ['a','b'].forEach(k=>{ const v=$(k).querySelector('video'); if(v){ v.pause(); } }); }
+  // Fresh start every few hours (Rick, Dec 21 2026): the old Fire Sticks dropped off ~4 h after starting each day, the sign of memory
+  // building up in the page. A clean reload at a slide change clears it; everything plays from the device cache so it's back in seconds.
+  const FRESH_MS=(OLDTV?90:240)*60e3; const upMs=()=>Date.now()-(performance.timeOrigin||Date.now());
+  setInterval(()=>{ if(upMs()>FRESH_MS+20*60e3) location.reload(); },60e3); /* backstop if a long slide never ends */
   async function next(){
     clearTimeout(timer);
+    if(upMs()>FRESH_MS&&feed){ location.reload(); return; }
     const L=activeItems();
     if(!L.length){ cur=null; $('a').classList.remove('on'); $('b').classList.remove('on'); $('idle').style.display='flex'; $('idlemsg').textContent=feed?`${feed.screen&&feed.screen.name||''} · nothing scheduled right now`:'Loading…'; timer=setTimeout(next,15000); return; }
     $('idle').style.display='none';
