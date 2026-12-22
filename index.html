@@ -6728,15 +6728,81 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t==='mkt') return head+bar+screensView().replace(/<div><h1>Screens<\/h1>(<div class="sub">[^<]*<\/div>)?<\/div>/,'').replace(/<h1>Screens<\/h1>/,'');
     if(t==='cams') return head+bar+camsView();
     return head+bar+tvHouseView(); }
-  // Security Cams tab (Rick, Dec 22 2026): owners only. Live view opens AVYCON ONE for now; snapshots and live tiles come after the recorder is set up.
-  function camsView(){ if(!S.isOwner) return '<div class="empty">Owners only.</div>';
-    const ua=navigator.userAgent||''; const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend' in document); const andr=/Android/.test(ua);
+  // Security Cams tab (Rick, Dec 22 2026): owners only. Home = camera grid + Alerts + Audit clips; each drills in.
+  // Audit clips = voids, $20+ discounts and chargebacks at their exact moment (owner_cam_audit). Snapshots/live video switch on once the recorder is connected.
+  const CAM={view:'home',items:null,cams:[],alerts:[],loading:false,err:'',filter:'todo',open:null,addCb:false,msg:''};
+  async function camLoad(){ if(CAM.loading) return; CAM.loading=true; CAM.err=''; try{ const {data,error}=await window.__sb.rpc('owner_cam_audit',{p_days:21}); if(error) throw error; CAM.items=data.items||[]; CAM.cams=data.cameras||[]; CAM.alerts=data.alerts||[]; }catch(e){ CAM.err=e.message||String(e); CAM.items=CAM.items||[]; } CAM.loading=false; if(S.panel==='tvs') render(); }
+  const camTime=t=>{ try{ return new Date(t).toLocaleString('en-US',{timeZone:'America/Los_Angeles',weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}); }catch(_){ return ''; } };
+  const camKind={void:['Void','#b3261e'],discount:['Discount','#9a4d08'],chargeback:['Chargeback','#6a3fa0']};
+  function camAvyBtn(label){ const ua=navigator.userAgent||''; const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend' in document); const andr=/Android/.test(ua);
     const href=ios?'https://apps.apple.com/us/app/avycon-one/id1560266844':andr?'intent://#Intent;package=com.avycon.spxmobile;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.avycon.spxmobile;end':'';
-    const btn=href?`<a class="btn" href="${href}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px">📹 Open AVYCON ONE</a>`:`<div class="note" style="margin-top:8px">On a computer, use the CMSONE app. On your phone, this button opens AVYCON ONE.</div>`;
-    const steps=[['Recorder streaming on + view-only user','Monday at the restaurant','todo'],['Snapshot alerts: after-hours motion with a photo, sent to you and Dave','After Monday','todo'],['Camera snapshot next to audit items (voids, big discounts, drawer shortages)','After Monday','todo'],['Live camera tiles here, through the switch Fire Stick','After a week of testing','todo']];
-    return `<section class="card"><h2>Live view</h2><div>Recorder: AVYCON AVR-DSV816H (16 channels).</div>${btn}${ios?'<div class="sub" style="margin-top:6px">Opens the App Store page; tap Open there.</div>':''}</section>
-    <section class="card"><h2>Coming to this tab</h2><table class="tbl" style="width:100%"><thead><tr><th style="text-align:left">Feature</th><th style="text-align:left">When</th></tr></thead><tbody>${steps.map(([f,w])=>`<tr><td>${esc(f)}</td><td>${esc(w)}</td></tr>`).join('')}</tbody></table>
-    <div class="sub" style="margin-top:8px">No router ports get opened for the cameras. Video only leaves the restaurant through an encrypted outbound connection, and only you and Dave can see this tab.</div></section>`; }
+    return href?`<a class="mini" href="${href}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;min-height:40px;text-decoration:none">${esc(label||'Open AVYCON ONE')}</a>`:`<span class="sub">On a computer, open the CMSONE app.</span>`; }
+  const camBack=`<button type="button" class="mini" data-camgo="home" style="justify-self:start">‹ All cameras</button>`;
+  function camScene(label,sub){ return `<div style="position:relative;border-radius:10px;overflow:hidden;background:#1c2b30;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#e4eef0"><div><div style="font-weight:700">${esc(label)}</div><div style="font-size:.85rem;opacity:.85;margin-top:4px">${esc(sub)}</div></div></div>`; }
+  function camsView(){ if(!S.isOwner) return '<div class="empty">Owners only.</div>';
+    if(CAM.items===null){ setTimeout(camLoad,0); return '<div class="note">Loading…</div>'; }
+    if(CAM.view==='audit') return camAuditView();
+    if(CAM.view==='alerts') return camAlertsView();
+    const todo=CAM.items.filter(x=>!x.review).length; const newA=CAM.alerts.filter(a=>a.status==='new').length;
+    const grid=CAM.cams.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${CAM.cams.map(c=>camScene(c.name,'CH '+String(c.ch).padStart(2,'0')+' · live view coming')).join('')}</div>`
+      :`<div class="note">Live camera tiles show here once the recorder is set up and the camera bridge runs on the switch Fire Stick. Until then, use AVYCON ONE for live view.</div>`;
+    return `${CAM.err?`<div class="note" style="color:var(--warn)">${esc(CAM.err)}</div>`:''}
+    <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Cameras</h2><span class="sub">Recorder: AVYCON AVR-DSV816H · not connected yet</span></div>${grid}<div>${camAvyBtn()}</div></section>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+      <button type="button" data-camgo="alerts" style="text-align:left;font:inherit;cursor:pointer;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:12px 14px;min-height:64px;color:var(--ink)"><b>Alerts</b><br><span class="sub">${newA?newA+' new':'None yet'}</span></button>
+      <button type="button" data-camgo="audit" style="text-align:left;font:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:64px;color:var(--ink)"><b>Audit clips</b><br><span class="sub">Voids, discounts, chargebacks · ${todo} to review</span></button>
+    </div>`; }
+  function camAuditView(){ const f=CAM.filter; const all=CAM.items; const list=all.filter(x=>f==='all'?true:f==='todo'?!x.review:x.kind===f);
+    const chip=(k,l)=>`<button type="button" class="mini" data-camfilter="${k}" aria-pressed="${f===k}" style="${f===k?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">${l}</button>`;
+    const it=CAM.open!=null?all.find(x=>x.kind+'|'+x.ref===CAM.open):null;
+    if(it) return camClipView(it);
+    const rows=list.map(x=>{ const [kl,kc]=camKind[x.kind]||[x.kind,'#555']; const rv=x.review?`<span style="font-size:.78rem;font-weight:700;color:${x.review.status==='ok'?'var(--good)':'var(--warn)'}">${x.review.status==='ok'?'Looks fine':'Asked'}</span>`:'';
+      return `<button type="button" data-camopen="${esc(x.kind+'|'+x.ref)}" style="display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:0;border-bottom:1px solid var(--line);padding:10px 12px;cursor:pointer;width:100%">
+        <span><span style="font-size:.72rem;font-weight:800;color:${kc};letter-spacing:.4px">${kl.toUpperCase()}</span> <b>${esc(x.item||'')}</b></span><span style="font-weight:700;font-variant-numeric:tabular-nums">${money(x.amount)}</span>
+        <span class="sub">${esc(camTime(x.at))} · Check #${esc(x.check||'?')} · ${esc(x.server||'')} · ${esc(x.spot)}</span>${rv}</button>`; }).join('');
+    const add=CAM.addCb?`<section class="card"><h2 style="margin:0">Add a chargeback</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+        <label>Business date<input type="date" id="cbDay"></label><label>Time paid (PT)<input type="time" id="cbTime"></label>
+        <label>Check #<input id="cbCheck" inputmode="numeric"></label><label>Amount<input id="cbAmt" inputmode="decimal" placeholder="16.67"></label>
+        <label>Reason<input id="cbReason" placeholder="Incorrect amount"></label><label>Respond by<input type="date" id="cbDeadline"></label></div>
+      <label>Note<input id="cbNote"></label><div style="display:flex;gap:8px"><button type="button" class="mini" data-camcbsave="1" style="background:var(--teal);color:var(--teal-ink);border-color:var(--teal)">Save</button><button type="button" class="mini" data-camcbadd="0">Cancel</button></div></section>`:'';
+    return `${camBack}<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Audit clips</h2><button type="button" class="mini" data-camcbadd="1">+ Chargeback</button></div>
+      <div class="sub">Voids, discounts of $20 or more, and chargebacks from the last 3 weeks, each at the moment it happened.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${chip('todo','To review')}${chip('void','Voids')}${chip('discount','Discounts')}${chip('chargeback','Chargebacks')}${chip('all','All')}</div>
+      ${CAM.msg?`<div class="note">${esc(CAM.msg)}</div>`:''}</section>${add}
+      <section class="card" style="padding:0;overflow:hidden">${rows||'<div class="empty" style="padding:16px">Nothing here.</div>'}</section>`; }
+  function camClipView(x){ const [kl,kc]=camKind[x.kind]||[x.kind,'#555']; const all=CAM.items; const idx=all.indexOf(x);
+    const row=(k,v)=>v?`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)"><span class="sub">${k}</span><b style="text-align:right">${esc(String(v))}</b></div>`:'';
+    const pt=camTime(x.at);
+    return `<button type="button" class="mini" data-camopen="" style="justify-self:start">‹ Audit clips</button>
+    <section class="card"><div style="font-size:.75rem;font-weight:800;color:${kc};letter-spacing:.5px">${kl.toUpperCase()}</div><h2 style="margin:0">${esc(x.item||'')} · Check #${esc(x.check||'?')}</h2>
+      <div>${row('Amount',money(x.amount))}${row('When',pt)}${row('Server',x.server)}${row('Table',x.tbl)}${row('Details',x.detail)}</div></section>
+    <section class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.spot)} camera</b><span class="sub">30 sec before → after</span></div>
+      ${camScene('Snapshot coming','Pictures from '+x.spot+' at '+pt.replace(/^.*?, /,'')+' will show here once the recorder is connected.')}
+      <div class="sub">Until then: open AVYCON ONE, pick the ${esc(x.spot)} camera, and go to ${esc(pt)}.</div><div>${camAvyBtn('Open AVYCON ONE')}</div></section>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button type="button" data-camrev="ok" style="min-height:48px;border-radius:10px;border:0;background:var(--teal);color:var(--teal-ink);font:inherit;font-weight:700;cursor:pointer">${x.review&&x.review.status==='ok'?'✓ Looks fine':'Looks fine'}</button>
+      <button type="button" data-camrev="ask" style="min-height:48px;border-radius:10px;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn);font:inherit;font-weight:700;cursor:pointer">${x.review&&x.review.status==='ask'?'✓ Ask Julio':'Ask Julio'}</button></div>
+    ${x.review?`<div class="sub">Marked by ${esc(x.review.by||'')} · <button type="button" class="mini" data-camrev="">Undo</button></div>`:''}
+    <div style="display:flex;justify-content:space-between"><button type="button" class="mini" data-camstep="-1" ${idx<=0?'disabled':''}>‹ Newer</button><span class="sub">${idx+1} of ${all.length}</span><button type="button" class="mini" data-camstep="1" ${idx>=all.length-1?'disabled':''}>Older ›</button></div>`; }
+  function camAlertsView(){ const rows=CAM.alerts.map(a=>`<div style="padding:10px 12px;border-bottom:1px solid var(--line)"><b>${esc(a.kind||'Motion')}</b> · CH ${esc(String(a.ch||''))}<div class="sub">${esc(camTime(a.at))}</div></div>`).join('');
+    return `${camBack}<section class="card"><h2 style="margin:0">Camera alerts</h2><div class="sub">After-hours motion with a photo, sent to you and Dave. Starts once the recorder is set up to save snapshots.</div></section>
+      <section class="card" style="padding:0;overflow:hidden">${rows||'<div class="empty" style="padding:16px">No alerts yet.</div>'}</section>`; }
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-camgo],[data-camfilter],[data-camopen],[data-camrev],[data-camstep],[data-camcbadd],[data-camcbsave]'); if(!t) return;
+    const go=()=>{ render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; };
+    if(t.dataset.camgo!==undefined){ CAM.view=t.dataset.camgo; CAM.open=null; CAM.msg=''; if(CAM.view!=='home') camLoad(); return go(); }
+    if(t.dataset.camfilter!==undefined){ CAM.filter=t.dataset.camfilter; return render(); }
+    if(t.dataset.camopen!==undefined){ CAM.open=t.dataset.camopen||null; return go(); }
+    if(t.dataset.camstep!==undefined){ const i=CAM.items.findIndex(x=>x.kind+'|'+x.ref===CAM.open)+(+t.dataset.camstep); const x=CAM.items[i]; if(x){ CAM.open=x.kind+'|'+x.ref; go(); } return; }
+    if(t.dataset.camcbadd!==undefined){ CAM.addCb=t.dataset.camcbadd==='1'; return render(); }
+    if(t.dataset.camrev!==undefined){ const x=CAM.items.find(y=>y.kind+'|'+y.ref===CAM.open); if(!x) return; const st=t.dataset.camrev||null;
+      const {error}=await window.__sb.rpc('owner_cam_review',{p_kind:x.kind,p_ref:x.ref,p_status:st,p_note:null}); if(error){ alert("Couldn't save: "+error.message); return; }
+      x.review=st?{status:st,by:'you'}:null; if(st){ const nxt=CAM.items.find(y=>!y.review); CAM.open=nxt?nxt.kind+'|'+nxt.ref:null; } return go(); }
+    if(t.dataset.camcbsave!==undefined){ const v=id=>(document.getElementById(id)||{}).value||''; const amt=parseFloat(v('cbAmt'));
+      if(!v('cbDay')||!v('cbCheck')||!(amt>0)){ CAM.msg='Business date, check # and amount are needed.'; return render(); }
+      const {error}=await window.__sb.rpc('owner_cam_chargeback_add',{p_day:v('cbDay'),p_time:v('cbTime'),p_check:v('cbCheck').trim(),p_amount:amt,p_reason:v('cbReason')||null,p_deadline:v('cbDeadline')||null,p_note:v('cbNote')||null});
+      if(error){ CAM.msg="Couldn't save: "+error.message; return render(); } CAM.addCb=false; CAM.msg='Chargeback added.'; CAM.filter='chargeback'; CAM.items=null; camLoad(); return render(); }
+  });
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-tvtab]'); if(!b) return; lsSet('hq.tvtab',b.dataset.tvtab); if(S.tv) S.tv.chOpen=false; render(); tvChModal(); const m=document.getElementById('main'); if(m) m.scrollTop=0; });
   function tvHouseView(){ if(!S.tv) return ''; setTimeout(tvChModal,0); setTimeout(tvRemote,0); if(!tvCan()) return '<div class="empty">You don\'t have access to TVs.</div>'; const T=S.tv; if(!T.loaded){ setTimeout(tvLoad,0); return '<div class="note">Loading…</div>'; }
     const c=T.cfg||{};
