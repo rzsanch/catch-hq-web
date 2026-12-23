@@ -3599,7 +3599,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const set=(h,anim)=>{ const t=anim?'transform .2s, height .2s':'none'; main.style.transition=t; ptr.style.transition=anim?'height .2s':'none';
       main.style.transform=h?`translateY(${h}px)`:''; ptr.style.top=main.getBoundingClientRect().top-(h||0)+'px'; ptr.style.height=h+'px'; };
     const innerScrolled=t=>{ for(let n=t;n&&n!==main;n=n.parentElement){ if(n.scrollTop>0) return true; } return false; }; // Rick, Dec 10 2026: a box scrolled inside the page (schedule list/grid) scrolls back up instead of pulling to refresh
-    main.addEventListener('touchstart',e=>{ if(busy||e.touches.length!==1||main.scrollTop>0||innerScrolled(e.target)){ y0=null; return; } y0=e.touches[0].clientY; pull=0; },{passive:true});
+    main.addEventListener('touchstart',e=>{ if(busy||e.touches.length!==1||main.scrollTop>0||innerScrolled(e.target)||(e.target.closest&&e.target.closest('[data-fid],[data-fresize],svg[aria-label$="floor plan editor"],svg[aria-label$="floor plan"]'))){ y0=null; return; } y0=e.touches[0].clientY; pull=0; },{passive:true});
     main.addEventListener('touchmove',e=>{ if(y0==null) return;
       if(e.touches.length>1){ y0=null; set(0,true); return; }
       const dy=e.touches[0].clientY-y0;
@@ -5343,7 +5343,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const seatPrefArea=a=>/bar/i.test(a||'')?'Bar':/patio/i.test(a||'')?'Patio':/main|inside|dining/i.test(a||'')?'Inside':'';
   function seatPrep(){ const T=S.seat, D=T.data; if(!D||D.err) return;
     const ev={}; (D.events||[]).forEach(e=>{ ev[e.id]={...e,st:seatMin(e.start)||1080,en:seatEvEnd(e)}; }); T.ev=ev;
-    T.tbl={}; (D.floor||[]).filter(f=>f.t).forEach(f=>{ T.tbl[f.area+'|'+f.code]=f; }); T.band=!!D.band;
+    try{ fDraftApply(); }catch(_){} T.tbl={}; (D.floor||[]).filter(f=>f.t&&!f.removed).forEach(f=>{ T.tbl[f.area+'|'+f.code]=f; }); T.band=!!D.band;
     T.parties=(D.parties||[]).map(p=>{ const e=p.event?ev[p.event]:null, lay=e?e.layout:'restaurant';
       const st=seatMin(p.kind==='or'?or24(p.time):p.start)??(e?e.st:720), en=e?Math.max(e.en,st+60):st+(+p.dur||90);
       const raw=p.kind==='tb'?(p.tables||[]):String(p.table_name||'').split(/\s*(?:,|\+|&|\s-\s?)\s*/).filter(Boolean);
@@ -5410,7 +5410,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return `<svg viewBox="0 0 ${W*s} ${H*s}" style="width:100%;max-height:62vh;color:var(--ink,#203040);touch-action:manipulation" role="img" aria-label="${esc(area)} floor plan">${shapes}</svg>`; }
   // Floor plan editor (Rick, Dec 23 2026): owners drag tables to move them, drag the corner to resize, change shape and seats.
   const fItem=id=>(((S.seat.data||{}).floor)||[]).find(f=>String(f.id)===String(id));
-  const fDirty=id=>{ (S.seat.dirty=S.seat.dirty||new Set()).add(String(id)); };
+  const fDirty=id=>{ (S.seat.dirty=S.seat.dirty||new Set()).add(String(id)); fDraftSave(); };
+  // Unsaved layout edits live in a draft (Rick, Dec 23 2026: changes were lost before Save on the iPad); it survives refreshes until Save or Cancel.
+  function fDraftSave(){ const T=S.seat, D=T.data||{}, out={}; [...(T.dirty||[])].forEach(k=>{ if(String(k).startsWith('r')){ out[k]={restore:true}; return; } const f=fItem(k); if(f) out[k]={x:f.x,y:f.y,w:f.w,h:f.h,kind:f.kind,max:f.max,name:f.name,removed:!!f.removed}; }); try{ localStorage.setItem('hq.floordraft',JSON.stringify(out)); }catch(_){} }
+  function fDraftClear(){ try{ localStorage.removeItem('hq.floordraft'); }catch(_){} }
+  function fDraftApply(){ const T=S.seat; let d=null; try{ d=JSON.parse(localStorage.getItem('hq.floordraft')||'null'); }catch(_){} if(!d||!Object.keys(d).length||!S.isOwner) return;
+    T.dirty=new Set(); Object.entries(d).forEach(([k,v])=>{ if(v.restore){ (T.restore=T.restore||new Set()).add(k.slice(1)); T.dirty.add(k); return; } const f=fItem(k); if(!f) return; Object.assign(f,{x:v.x,y:v.y,w:v.w,h:v.h,kind:v.kind,max:v.max,name:v.name,removed:!!v.removed}); T.dirty.add(String(k)); });
+    if(T.dirty.size){ T.edit=true; if(!T.msg) T.msg=`You have ${T.dirty.size} unsaved layout change${T.dirty.size===1?'':'s'}. Tap Save layout to keep them or Cancel to throw them away.`; } }
   function seatFloorEdit(area){ const T=S.seat, F=((T.data||{}).floor||[]).filter(f=>f.area===area&&!f.removed); const s=10;
     const W=Math.max(80,...F.map(f=>f.x+f.w))+6, H=Math.max(30,...F.map(f=>f.y+f.h))+6;
     const grid=`<defs><pattern id="fgrid" width="${s}" height="${s}" patternUnits="userSpaceOnUse"><path d="M ${s} 0 L 0 0 0 ${s}" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-width="1"/></pattern></defs><rect x="0" y="0" width="${W*s}" height="${H*s}" fill="url(#fgrid)"/>`;
@@ -5442,12 +5448,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-fedit],[data-fsave],[data-fcancel],[data-fnudge],[data-fdel],[data-frestore]'); if(!t) return; const T=S.seat, d=t.dataset;
     if(d.fdel){ if(T.delAsk!==d.fdel){ T.delAsk=d.fdel; render(); return; } const f=fItem(d.fdel); if(f){ f.removed=true; fDirty(f.id); T.efid=null; T.delAsk=null; T.msg=`${f.t?'Table '+f.code:'Item'} will be deleted when you save. Tap ↩ to bring it back.`; } render(); return; }
     if(d.frestore){ const f=fItem(d.frestore); if(f&&f.removed){ f.removed=false; fDirty(f.id); } else { (T.restore=T.restore||new Set()).add(String(d.frestore)); (T.dirty=T.dirty||new Set()).add('r'+d.frestore); } T.msg='It will come back when you save.'; render(); return; }
-    if(d.fedit!==undefined){ seatSyncLoad(); T.edit=true; T.efid=null; T.dirty=new Set(); T.sel=null; T.msg='Editing the layout. Drag tables to move them; drag the orange corner to resize.'; render(); return; }
-    if(d.fcancel!==undefined){ T.edit=false; T.efid=null; T.dirty=new Set(); T.msg='Layout changes thrown away.'; seatLoad(true); return; }
+    if(d.fedit!==undefined){ seatSyncLoad(); T.edit=true; T.efid=null; T.dirty=T.dirty||new Set(); T.sel=null; T.msg='Editing the layout. Drag tables to move them; drag the orange corner to resize.'; render(); return; }
+    if(d.fcancel!==undefined){ fDraftClear(); T.edit=false; T.efid=null; T.dirty=new Set(); T.restore=new Set(); T.msg='Layout changes thrown away.'; seatLoad(true); return; }
     if(d.fnudge){ const f=fItem(T.efid); if(!f) return; const [k,v]=d.fnudge.split(':'); f[k]=Math.max(k==='w'||k==='h'?1:0,(+f[k]||0)+(+v)); fDirty(f.id); render(); return; }
     if(d.fsave!==undefined){ const ds=[...(T.dirty||[])]; const L=ds.filter(x=>!String(x).startsWith('r')).map(fItem).filter(Boolean).map(f=>({id:f.id,x:f.x,y:f.y,w:f.w,h:f.h,kind:f.kind,max:f.t?f.max:null,remove:!!f.removed,name:f.t||f.kind==='label'?(f.name||''):''}));
       ds.filter(x=>String(x).startsWith('r')).forEach(x=>{ const r=(((T.data||{}).removed)||[]).find(z=>String(z.id)===String(x).slice(1)); if(r) L.push({id:r.id,x:null,y:null,w:null,h:null,remove:false,restoreOnly:true}); }); if(!L.length){ T.edit=false; render(); return; }
-      const r=await window.__sb.rpc('floor_save',{p:L}); if(r.error){ T.msg="Couldn't save the layout: "+r.error.message; render(); return; } T.edit=false; T.efid=null; T.dirty=new Set(); T.msg=`Layout saved (${L.length} change${L.length===1?'':'s'}). Claude will copy ${L.length===1?'it':'them'} into Toast for you to Publish.`; seatSyncLoad(); seatLoad(true); } });
+      const r=await window.__sb.rpc('floor_save',{p:L}); if(r.error){ T.msg="Couldn't save the layout: "+r.error.message; render(); return; } fDraftClear(); T.edit=false; T.efid=null; T.dirty=new Set(); T.restore=new Set(); T.msg=`Layout saved (${L.length} change${L.length===1?'':'s'}). Claude will copy ${L.length===1?'it':'them'} into Toast for you to Publish.`; seatSyncLoad(); seatLoad(true); } });
   async function seatSyncLoad(){ if(!S.isOwner||!window.__sb) return; const r=await window.__sb.rpc('floor_sync_pending'); S.seat.syncN=r.error?0:+r.data||0; render(); }
   document.addEventListener('change',e=>{ const t=e.target, T=S.seat; if(!t.matches||!T.edit) return; const f=fItem(T.efid); if(!f) return;
     if(t.matches('[data-fshape]')){ f.kind=t.value; fDirty(f.id); render(); }
