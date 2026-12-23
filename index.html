@@ -5348,7 +5348,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       const st=seatMin(p.start)??(e?e.st:720), en=e?Math.max(e.en,st+60):st+(+p.dur||90);
       const raw=p.kind==='tb'?(p.tables||[]):(String(p.table_name||'').match(/[BP]?\s*\d+/gi)||[]);
       const tables=raw.map(c=>String(c).replace(/\s+/g,'').toUpperCase()).filter(Boolean).map(c=>({area:seatAreaOf(c,lay),code:c}));
-      return {...p,key:p.kind+':'+p.id,lay,st,en,tables,pref:p.kind==='tb'?seatPrefArea(p.area):''}; });
+      return {...p,key:p.kind+':'+p.id,lay,st,en,tables,pref:p.kind==='tb'?seatPrefArea(p.area):seatPrefArea((String(p.notes||'').match(/^(Bar|Patio|Main Dining Room|Inside)\b/i)||[])[1])}; });
     seatCheck(); }
   const seatTk=t=>t.area+'|'+t.code;
   function seatCap(tabs){ const T=S.seat; const codes=tabs.map(t=>t.code).sort().join(','); const cb=((T.data||{}).combos||[]).find(c=>tabs.length>1&&c.codes.slice().sort().join(',')===codes&&tabs.every(t=>t.area===c.area)); if(cb) return cb.max; return tabs.reduce((a,t)=>a+(((T.tbl||{})[seatTk(t)]||{}).max||0),0); }
