@@ -5411,7 +5411,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Floor plan editor (Rick, Dec 23 2026): owners drag tables to move them, drag the corner to resize, change shape and seats.
   const fItem=id=>(((S.seat.data||{}).floor)||[]).find(f=>String(f.id)===String(id));
   const fDirty=id=>{ (S.seat.dirty=S.seat.dirty||new Set()).add(String(id)); };
-  function seatFloorEdit(area){ const T=S.seat, F=((T.data||{}).floor||[]).filter(f=>f.area===area); const s=10;
+  function seatFloorEdit(area){ const T=S.seat, F=((T.data||{}).floor||[]).filter(f=>f.area===area&&!f.removed); const s=10;
     const W=Math.max(80,...F.map(f=>f.x+f.w))+6, H=Math.max(30,...F.map(f=>f.y+f.h))+6;
     const grid=`<defs><pattern id="fgrid" width="${s}" height="${s}" patternUnits="userSpaceOnUse"><path d="M ${s} 0 L 0 0 0 ${s}" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-width="1"/></pattern></defs><rect x="0" y="0" width="${W*s}" height="${H*s}" fill="url(#fgrid)"/>`;
     const items=F.map(f=>{ const X=f.x*s, Y=f.y*s, w=f.w*s, h=f.h*s, on=String(T.efid)===String(f.id), stroke=on?'#e9a23b':'currentColor';
@@ -5421,12 +5421,15 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       return `<g data-fid="${f.id}" style="cursor:move">${shape} fill="${fill}" stroke="${stroke}" stroke-width="${on?4:2}" ${f.kind==='label'?'stroke-dasharray="5 4"':''}/>${lbl?`<text x="${X+w/2}" y="${Y+h/2}" text-anchor="middle" dominant-baseline="central" font-size="${Math.max(11,Math.min(16,w/4))}" font-weight="700" fill="currentColor" style="pointer-events:none">${esc(lbl)}</text>`:''}${on?`<rect data-fresize="${f.id}" x="${X+w-9}" y="${Y+h-9}" width="18" height="18" rx="3" fill="#e9a23b" stroke="#fff" stroke-width="2" style="cursor:nwse-resize"/>`:''}</g>`; }).join('');
     return `<svg viewBox="0 0 ${W*s} ${H*s}" style="width:100%;max-height:62vh;color:var(--ink,#203040);touch-action:none;user-select:none" role="img" aria-label="${esc(area)} floor plan editor">${grid}${items}</svg>`; }
   function seatEditPanel(){ const T=S.seat, f=fItem(T.efid); const nd=(k,v,l)=>`<button type="button" class="mini" data-fnudge="${k}:${v}" aria-label="${l}">${l}</button>`;
-    if(!f||f.area!==T.area) return '<div class="note" style="margin-top:8px">Tap a table or wall to pick it. Drag to move it; drag the orange corner to resize.</div>';
+    const gone=(((T.data||{}).removed)||[]).filter(r=>r.area===T.area&&!(T.restore||new Set()).has(String(r.id))).concat((((T.data||{}).floor)||[]).filter(x=>x.area===T.area&&x.removed));
+    const restore=gone.length?`<div class="note" style="margin-top:8px">Deleted: ${gone.map(r=>`<button type="button" class="mini" data-frestore="${r.id}">↩ ${esc(r.code||r.name||'item')}</button>`).join(' ')}</div>`:'';
+    if(!f||f.area!==T.area||f.removed) return '<div class="note" style="margin-top:8px">Tap a table or wall to pick it. Drag to move it; drag the orange corner to resize.</div>'+restore;
     return `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>${f.t?'Table '+esc(f.code):f.kind==='label'?'Label '+esc(f.name||''):'Wall / counter'}</b>
       ${f.t?`<label class="note">Shape <select data-fshape style="font-size:15px;padding:5px 8px;border-radius:8px">${[['square','Square'],['round','Round'],['diamond','Diamond']].map(([k,l])=>`<option value="${k}"${f.kind===k?' selected':''}>${l}</option>`).join('')}</select></label>
       <label class="note">Seats <input type="number" data-fseats min="1" max="30" value="${+f.max||1}" style="width:64px;font-size:15px;padding:5px 8px;border-radius:8px"></label>`:''}
       <span class="note">Move ${nd('x',-1,'←')}${nd('x',1,'→')}${nd('y',-1,'↑')}${nd('y',1,'↓')}</span>
-      <span class="note">Size ${nd('w',-1,'Narrower')}${nd('w',1,'Wider')}${nd('h',-1,'Shorter')}${nd('h',1,'Taller')}</span></div>`; }
+      <span class="note">Size ${nd('w',-1,'Narrower')}${nd('w',1,'Wider')}${nd('h',-1,'Shorter')}${nd('h',1,'Taller')}</span>
+      <button type="button" class="mini" data-fdel="${f.id}" style="color:#c0392b;border-color:#c0392b">${T.delAsk===String(f.id)?'Tap again to delete':'🗑 Delete '+(f.t?'table':'item')}</button></div>${restore}`; }
   let FD=null; const fPt=(svg,e)=>{ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
   document.addEventListener('pointerdown',e=>{ const T=S.seat; if(!T.edit||!e.target.closest) return; const hd=e.target.closest('[data-fresize]'), g=e.target.closest('[data-fid]'); if(!hd&&!g) return; const svg=e.target.closest('svg'); const id=hd?hd.dataset.fresize:g.dataset.fid; const f=fItem(id); if(!f) return; e.preventDefault();
     T.efid=String(f.id); FD={id:f.id,mode:hd?'size':'move',svg,el:svg.querySelector(`[data-fid="${f.id}"]`),p0:fPt(svg,e),o:{x:f.x,y:f.y,w:f.w,h:f.h},moved:false}; try{ svg.setPointerCapture(e.pointerId); }catch(_){} });
@@ -5435,11 +5438,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     else { f.w=Math.max(2,FD.o.w+dx); f.h=Math.max(1,FD.o.h+dy); const X=FD.o.x*10, Y=FD.o.y*10; FD.el.setAttribute('transform',`translate(${X},${Y}) scale(${f.w/FD.o.w},${f.h/FD.o.h}) translate(${-X},${-Y})`); }
     if(f.x!==FD.o.x||f.y!==FD.o.y||f.w!==FD.o.w||f.h!==FD.o.h) FD.moved=true; });
   document.addEventListener('pointerup',()=>{ if(!FD) return; const d=FD; FD=null; if(d.moved) fDirty(d.id); render(); });
-  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-fedit],[data-fsave],[data-fcancel],[data-fnudge]'); if(!t) return; const T=S.seat, d=t.dataset;
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-fedit],[data-fsave],[data-fcancel],[data-fnudge],[data-fdel],[data-frestore]'); if(!t) return; const T=S.seat, d=t.dataset;
+    if(d.fdel){ if(T.delAsk!==d.fdel){ T.delAsk=d.fdel; render(); return; } const f=fItem(d.fdel); if(f){ f.removed=true; fDirty(f.id); T.efid=null; T.delAsk=null; T.msg=`${f.t?'Table '+f.code:'Item'} will be deleted when you save. Tap ↩ to bring it back.`; } render(); return; }
+    if(d.frestore){ const f=fItem(d.frestore); if(f&&f.removed){ f.removed=false; fDirty(f.id); } else { (T.restore=T.restore||new Set()).add(String(d.frestore)); (T.dirty=T.dirty||new Set()).add('r'+d.frestore); } T.msg='It will come back when you save.'; render(); return; }
     if(d.fedit!==undefined){ T.edit=true; T.efid=null; T.dirty=new Set(); T.sel=null; T.msg='Editing the layout. Drag tables to move them; drag the orange corner to resize.'; render(); return; }
     if(d.fcancel!==undefined){ T.edit=false; T.efid=null; T.dirty=new Set(); T.msg='Layout changes thrown away.'; seatLoad(true); return; }
     if(d.fnudge){ const f=fItem(T.efid); if(!f) return; const [k,v]=d.fnudge.split(':'); f[k]=Math.max(k==='w'||k==='h'?1:0,(+f[k]||0)+(+v)); fDirty(f.id); render(); return; }
-    if(d.fsave!==undefined){ const L=[...(T.dirty||[])].map(fItem).filter(Boolean).map(f=>({id:f.id,x:f.x,y:f.y,w:f.w,h:f.h,kind:f.kind,max:f.t?f.max:null})); if(!L.length){ T.edit=false; render(); return; }
+    if(d.fsave!==undefined){ const ds=[...(T.dirty||[])]; const L=ds.filter(x=>!String(x).startsWith('r')).map(fItem).filter(Boolean).map(f=>({id:f.id,x:f.x,y:f.y,w:f.w,h:f.h,kind:f.kind,max:f.t?f.max:null,remove:!!f.removed}));
+      ds.filter(x=>String(x).startsWith('r')).forEach(x=>{ const r=(((T.data||{}).removed)||[]).find(z=>String(z.id)===String(x).slice(1)); if(r) L.push({id:r.id,x:null,y:null,w:null,h:null,remove:false,restoreOnly:true}); }); if(!L.length){ T.edit=false; render(); return; }
       const r=await window.__sb.rpc('floor_save',{p:L}); if(r.error){ T.msg="Couldn't save the layout: "+r.error.message; render(); return; } T.edit=false; T.efid=null; T.dirty=new Set(); T.msg=`Layout saved (${L.length} change${L.length===1?'':'s'}).`; seatLoad(true); } });
   document.addEventListener('change',e=>{ const t=e.target, T=S.seat; if(!t.matches||!T.edit) return; const f=fItem(T.efid); if(!f) return;
     if(t.matches('[data-fshape]')){ f.kind=t.value; fDirty(f.id); render(); }
