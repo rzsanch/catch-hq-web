@@ -5339,14 +5339,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const seatMin=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); return m?(+m[1])*60+(+m[2]):null; };
   const seatHm=m=>{ const h=Math.floor(m/60)%24, mm=m%60; return `${h%12||12}${mm?':'+String(mm).padStart(2,'0'):''} ${h<12?'AM':'PM'}`; };
   function seatEvEnd(ev){ const t=String(ev.time||''), parts=t.split(/[–-]/), last=(parts[1]||'').trim(); const m=last.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i); const st=seatMin(ev.start)||1080; if(!m) return st+240; let h=(+m[1])%12; if(/pm/i.test(m[3]||t)) h+=12; const e=h*60+(+m[2]||0); return e>st?e:st+240; }
-  const seatAreaOf=(code,lay)=>lay==='pairing'?'Wine Pairing':/^B/i.test(code)?'Bar':/^P/i.test(code)?'Patio':'Inside';
+  const seatAreaOf=(code,lay)=>{ if(lay==='pairing') return 'Wine Pairing'; const hit=['Inside','Bar','Patio'].find(a=>(S.seat.tbl||{})[a+'|'+code]); return hit||(/^B/i.test(code)?'Bar':/^P/i.test(code)?'Patio':'Inside'); }; /* tables can be renamed, so look the name up on the floor plan */
   const seatPrefArea=a=>/bar/i.test(a||'')?'Bar':/patio/i.test(a||'')?'Patio':/main|inside|dining/i.test(a||'')?'Inside':'';
   function seatPrep(){ const T=S.seat, D=T.data; if(!D||D.err) return;
     const ev={}; (D.events||[]).forEach(e=>{ ev[e.id]={...e,st:seatMin(e.start)||1080,en:seatEvEnd(e)}; }); T.ev=ev;
     T.tbl={}; (D.floor||[]).filter(f=>f.t).forEach(f=>{ T.tbl[f.area+'|'+f.code]=f; }); T.band=!!D.band;
     T.parties=(D.parties||[]).map(p=>{ const e=p.event?ev[p.event]:null, lay=e?e.layout:'restaurant';
       const st=seatMin(p.kind==='or'?or24(p.time):p.start)??(e?e.st:720), en=e?Math.max(e.en,st+60):st+(+p.dur||90);
-      const raw=p.kind==='tb'?(p.tables||[]):(String(p.table_name||'').match(/[BP]?\s*\d+/gi)||[]);
+      const raw=p.kind==='tb'?(p.tables||[]):String(p.table_name||'').split(/\s*(?:,|\+|&|\s-\s?)\s*/).filter(Boolean);
       const tables=raw.map(c=>String(c).replace(/\s+/g,'').toUpperCase()).filter(Boolean).map(c=>({area:seatAreaOf(c,lay),code:c}));
       const mt=(D.meta||{})[p.kind+':'+p.id]||{};
       return {...p,key:p.kind+':'+p.id,grp:mt.grp||'',hold:+mt.hold||0,lay,st,en,tables,pref:p.kind==='tb'||p.kind==='or'?seatPrefArea(p.area):seatPrefArea((String(p.notes||'').match(/^(Bar|Patio|Main Dining Room|Inside)\b/i)||[])[1])}; });
@@ -5356,11 +5356,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const seatMates=p=>p.grp?(S.seat.parties||[]).filter(q=>q.grp===p.grp):[p];
   const seatNeed=p=>seatMates(p).reduce((a,q)=>a+(+q.party||0)+(+q.hold||0),0);
   const seatSame=(a,b)=>a.grp&&a.grp===b.grp;
-  const SEAT_BAND=['Inside|1']; const seatBlocked=k=>S.seat.band&&SEAT_BAND.includes(k); /* band plays where Table 1 is (Rick, Dec 23 2026) */
+  const seatBlocked=k=>S.seat.band&&!!((S.seat.tbl||{})[k]||{}).band; /* band plays where Table 1 is (Rick, Dec 23 2026) */
   function seatCombo(tabs){ const codes=tabs.map(t=>t.code).sort().join(','); return ((S.seat.data||{}).combos||[]).find(c=>tabs.length>1&&c.codes.slice().sort().join(',')===codes&&tabs.every(t=>t.area===c.area)); }
   function seatCap(tabs){ const T=S.seat, cb=seatCombo(tabs); if(cb) return cb.max; return tabs.reduce((a,t)=>a+(((T.tbl||{})[seatTk(t)]||{}).max||0),0); }
   const seatMergeOf=t=>{ const f=(S.seat.tbl||{})[seatTk(t)]; if(!f||!f.merge) return null; return Object.values(S.seat.tbl||{}).filter(x=>x.area===f.area&&x.merge===f.merge).map(x=>({area:x.area,code:x.code})); };
-  const seatTblName=tabs=>{ if(!tabs.length) return ''; const m=seatMergeOf(tabs[0]); if(m&&m.length===tabs.length&&tabs.every(t=>m.some(x=>seatTk(x)===seatTk(t)))) return ((S.seat.tbl||{})[seatTk(tabs[0])]||{}).merge; return 'Table '+tabs.map(t=>t.code).join(' + '); };
+  const seatTblName=tabs=>{ if(!tabs.length) return ''; const m=seatMergeOf(tabs[0]); if(m&&m.length===tabs.length&&tabs.every(t=>m.some(x=>seatTk(x)===seatTk(t)))) return ((S.seat.tbl||{})[seatTk(tabs[0])]||{}).merge; return 'Table '+tabs.map(t=>((S.seat.tbl||{})[seatTk(t)]||{}).name||t.code).join(' + '); };
   const seatSqueeze=tabs=>{ const cb=seatCombo(tabs); return cb&&cb.squeeze?cb.squeeze:seatCap(tabs); }; /* 7 + 8 seat 10, can squeeze 12, no more (Rick, Dec 23 2026) */
   function seatCheck(){ const P=S.seat.parties||[]; P.forEach(p=>{ p.clash=[]; p.small=p.tables.length>0&&seatSqueeze(p.tables)<seatNeed(p); p.tight=!p.small&&p.tables.length>0&&seatCap(p.tables)<seatNeed(p); p.unknown=p.tables.filter(t=>!(S.seat.tbl||{})[seatTk(t)]).map(t=>t.code); p.band=p.tables.some(t=>seatBlocked(seatTk(t))); });
     for(let i=0;i<P.length;i++) for(let j=i+1;j<P.length;j++){ const a=P[i], b=P[j]; if(seatSame(a,b)) continue; if(a.st<b.en&&b.st<a.en&&a.tables.some(t=>b.tables.some(u=>seatTk(u)===seatTk(t)))){ a.clash.push(b.name); b.clash.push(a.name); } } }
@@ -5384,7 +5384,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     seatCheck(); T.msg=`Auto seated ${done.length} part${done.length===1?'y':'ies'}.${miss.length?` No free table for ${miss.map(p=>p.name+' ('+seatNeed(p)+')').join(', ')}.`:''} Move anyone by tapping them, then a table.`;
     if(done.length) seatSave(done,T.msg); else render(); }
   function seatTap(area,code){ const T=S.seat, P=T.parties||[]; const k=area+'|'+code;
-    if(seatBlocked(k)){ T.msg='Table 1 is the band area today. Switch to No band to use it.'; render(); return; }
+    if(seatBlocked(k)){ T.msg='That table is the band area today. Switch to No band to use it.'; render(); return; }
     if(!T.sel){ const at=seatAtMin(); const q=P.find(p=>p.tables.some(t=>seatTk(t)===k)&&(at==null||(p.st<=at&&at<p.en))); if(q){ T.sel=q.key; render(); } return; }
     const p=P.find(x=>x.key===T.sel); if(!p) return; const mg=seatMergeOf({area,code});
     if(mg){ const has=p.tables.some(t=>mg.some(x=>seatTk(x)===seatTk(t))); p.tables=has?p.tables.filter(t=>!mg.some(x=>seatTk(x)===seatTk(t))):mg.map(x=>({...x})); const ms=seatMates(p); ms.forEach(q=>{ if(q!==p) q.tables=p.tables.map(t=>({...t})); }); seatCheck(); seatSave(ms,''); return; }
@@ -5405,7 +5405,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       const shape=f.kind==='diamond'?`<polygon points="${X+w/2},${Y} ${X+w},${Y+h/2} ${X+w/2},${Y+h} ${X},${Y+h/2}"`:f.kind==='round'?`<ellipse cx="${X+w/2}" cy="${Y+h/2}" rx="${w/2}" ry="${h/2}"`:`<rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="6"`;
       const fs=Math.max(11,Math.min(16,w/4.2));
       return `<g class="seattbl" data-seattbl="${esc(k)}" style="cursor:pointer" role="button" aria-label="Table ${esc(f.code)}, ${f.max} seats${on.length?', '+esc(on.map(p=>p.name+' party of '+p.party).join(' and ')):', open'}">${shape} fill="${fill}" stroke="${stroke}" stroke-width="${mine?4:2}" ${on.length?'':'fill-opacity="0"'}/>
-        <text x="${X+w/2}" y="${Y+h/2-(h>55?fs*.7:0)}" text-anchor="middle" dominant-baseline="central" font-size="${f.label?Math.min(fs,15):fs}" font-weight="700" fill="${txt}">${esc(f.label||f.code)}</text>
+        <text x="${X+w/2}" y="${Y+h/2-(h>55?fs*.7:0)}" text-anchor="middle" dominant-baseline="central" font-size="${f.label?Math.min(fs,15):fs}" font-weight="700" fill="${txt}">${esc(f.label||f.name||f.code)}</text>
         ${h>55?`<text x="${X+w/2}" y="${Y+h/2+fs*.6}" text-anchor="middle" dominant-baseline="central" font-size="${fs*.8}" fill="${txt}">${esc(nm||sub)}</text>${nm?`<text x="${X+w/2}" y="${Y+h/2+fs*1.6}" text-anchor="middle" dominant-baseline="central" font-size="${fs*.75}" fill="${txt}">${esc(String(sub))}</text>`:''}`:''}</g>`; }).join('');
     return `<svg viewBox="0 0 ${W*s} ${H*s}" style="width:100%;max-height:62vh;color:var(--ink,#203040);touch-action:manipulation" role="img" aria-label="${esc(area)} floor plan">${shapes}</svg>`; }
   // Floor plan editor (Rick, Dec 23 2026): owners drag tables to move them, drag the corner to resize, change shape and seats.
@@ -5417,14 +5417,15 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const items=F.map(f=>{ const X=f.x*s, Y=f.y*s, w=f.w*s, h=f.h*s, on=String(T.efid)===String(f.id), stroke=on?'#e9a23b':'currentColor';
       const shape=f.kind==='diamond'?`<polygon points="${X+w/2},${Y} ${X+w},${Y+h/2} ${X+w/2},${Y+h} ${X},${Y+h/2}"`:f.kind==='round'?`<ellipse cx="${X+w/2}" cy="${Y+h/2}" rx="${w/2}" ry="${h/2}"`:`<rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="${f.t?6:2}"`;
       const fill=f.t?(on?'rgba(233,162,59,.25)':'rgba(47,143,131,.18)'):f.kind==='label'?'transparent':'rgba(128,128,128,.35)';
-      const lbl=f.t?f.code:f.kind==='label'?(f.name||''):'';
+      const lbl=f.t?(f.name||f.code):f.kind==='label'?(f.name||''):'';
       return `<g data-fid="${f.id}" style="cursor:move">${shape} fill="${fill}" stroke="${stroke}" stroke-width="${on?4:2}" ${f.kind==='label'?'stroke-dasharray="5 4"':''}/>${lbl?`<text x="${X+w/2}" y="${Y+h/2}" text-anchor="middle" dominant-baseline="central" font-size="${Math.max(11,Math.min(16,w/4))}" font-weight="700" fill="currentColor" style="pointer-events:none">${esc(lbl)}</text>`:''}${on?`<rect data-fresize="${f.id}" x="${X+w-9}" y="${Y+h-9}" width="18" height="18" rx="3" fill="#e9a23b" stroke="#fff" stroke-width="2" style="cursor:nwse-resize"/>`:''}</g>`; }).join('');
     return `<svg viewBox="0 0 ${W*s} ${H*s}" style="width:100%;max-height:62vh;color:var(--ink,#203040);touch-action:none;user-select:none" role="img" aria-label="${esc(area)} floor plan editor">${grid}${items}</svg>`; }
   function seatEditPanel(){ const T=S.seat, f=fItem(T.efid); const nd=(k,v,l)=>`<button type="button" class="mini" data-fnudge="${k}:${v}" aria-label="${l}">${l}</button>`;
     const gone=(((T.data||{}).removed)||[]).filter(r=>r.area===T.area&&!(T.restore||new Set()).has(String(r.id))).concat((((T.data||{}).floor)||[]).filter(x=>x.area===T.area&&x.removed));
     const restore=gone.length?`<div class="note" style="margin-top:8px">Deleted: ${gone.map(r=>`<button type="button" class="mini" data-frestore="${r.id}">↩ ${esc(r.code||r.name||'item')}</button>`).join(' ')}</div>`:'';
     if(!f||f.area!==T.area||f.removed) return '<div class="note" style="margin-top:8px">Tap a table or wall to pick it. Drag to move it; drag the orange corner to resize.</div>'+restore;
-    return `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>${f.t?'Table '+esc(f.code):f.kind==='label'?'Label '+esc(f.name||''):'Wall / counter'}</b>
+    return `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>${f.t?'Table':f.kind==='label'?'Label':'Wall / counter'}</b>
+      ${f.t||f.kind==='label'?`<label class="note">${f.t?'Name / number':'Text'} <input type="text" data-fname maxlength="24" value="${esc(f.name||f.code||'')}" style="width:110px;font-size:15px;padding:5px 8px;border-radius:8px"></label>`:''}
       ${f.t?`<label class="note">Shape <select data-fshape style="font-size:15px;padding:5px 8px;border-radius:8px">${[['square','Square'],['round','Round'],['diamond','Diamond']].map(([k,l])=>`<option value="${k}"${f.kind===k?' selected':''}>${l}</option>`).join('')}</select></label>
       <label class="note">Seats <input type="number" data-fseats min="1" max="30" value="${+f.max||1}" style="width:64px;font-size:15px;padding:5px 8px;border-radius:8px"></label>`:''}
       <span class="note">Move ${nd('x',-1,'←')}${nd('x',1,'→')}${nd('y',-1,'↑')}${nd('y',1,'↓')}</span>
@@ -5444,12 +5445,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(d.fedit!==undefined){ seatSyncLoad(); T.edit=true; T.efid=null; T.dirty=new Set(); T.sel=null; T.msg='Editing the layout. Drag tables to move them; drag the orange corner to resize.'; render(); return; }
     if(d.fcancel!==undefined){ T.edit=false; T.efid=null; T.dirty=new Set(); T.msg='Layout changes thrown away.'; seatLoad(true); return; }
     if(d.fnudge){ const f=fItem(T.efid); if(!f) return; const [k,v]=d.fnudge.split(':'); f[k]=Math.max(k==='w'||k==='h'?1:0,(+f[k]||0)+(+v)); fDirty(f.id); render(); return; }
-    if(d.fsave!==undefined){ const ds=[...(T.dirty||[])]; const L=ds.filter(x=>!String(x).startsWith('r')).map(fItem).filter(Boolean).map(f=>({id:f.id,x:f.x,y:f.y,w:f.w,h:f.h,kind:f.kind,max:f.t?f.max:null,remove:!!f.removed}));
+    if(d.fsave!==undefined){ const ds=[...(T.dirty||[])]; const L=ds.filter(x=>!String(x).startsWith('r')).map(fItem).filter(Boolean).map(f=>({id:f.id,x:f.x,y:f.y,w:f.w,h:f.h,kind:f.kind,max:f.t?f.max:null,remove:!!f.removed,name:f.t||f.kind==='label'?(f.name||''):''}));
       ds.filter(x=>String(x).startsWith('r')).forEach(x=>{ const r=(((T.data||{}).removed)||[]).find(z=>String(z.id)===String(x).slice(1)); if(r) L.push({id:r.id,x:null,y:null,w:null,h:null,remove:false,restoreOnly:true}); }); if(!L.length){ T.edit=false; render(); return; }
       const r=await window.__sb.rpc('floor_save',{p:L}); if(r.error){ T.msg="Couldn't save the layout: "+r.error.message; render(); return; } T.edit=false; T.efid=null; T.dirty=new Set(); T.msg=`Layout saved (${L.length} change${L.length===1?'':'s'}). Claude will copy ${L.length===1?'it':'them'} into Toast for you to Publish.`; seatSyncLoad(); seatLoad(true); } });
   async function seatSyncLoad(){ if(!S.isOwner||!window.__sb) return; const r=await window.__sb.rpc('floor_sync_pending'); S.seat.syncN=r.error?0:+r.data||0; render(); }
   document.addEventListener('change',e=>{ const t=e.target, T=S.seat; if(!t.matches||!T.edit) return; const f=fItem(T.efid); if(!f) return;
     if(t.matches('[data-fshape]')){ f.kind=t.value; fDirty(f.id); render(); }
+    else if(t.matches('[data-fname]')){ const v=t.value.trim(); if(!v){ t.value=f.name||f.code||''; return; } f.name=v; fDirty(f.id); T.msg=f.t?'Bookings on this table will move to the new name when you save.':''; render(); }
     else if(t.matches('[data-fseats]')){ f.max=Math.max(1,Math.min(30,+t.value||1)); fDirty(f.id); seatCheck(); render(); } });
   function seatView(){ const T=S.seat; if(T.syncN===undefined){ T.syncN=0; setTimeout(seatSyncLoad,0); } if(!T.date) T.date=lsGet('hq.seatday','')||isoOf(new Date()); if(!T.data||T.data.date!==T.date){ if(!T.loading) setTimeout(()=>seatLoad(),0); }
     const day=new Date(T.date+'T12:00'); const head=`<div><h1>Seating</h1><div class="sub">Tap a guest, then a table. Auto seat fills everyone who doesn't have a table yet.</div></div>`;
@@ -5466,7 +5468,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${times.length>1?`<label class="note">Floor at <select class="seatat" style="font-size:15px;padding:5px 8px;border-radius:8px"><option value="">All day</option>${times.map(m=>`<option value="${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}"${seatMin(T.at)===m?' selected':''}>${seatHm(m)}</option>`).join('')}</select></label>`:''}
       ${evs.length&&tbCan()?evs.filter(e=>e.cat!=='Live music').map(e=>`<label class="note">${esc(e.name.split('·')[0].trim())}: <select data-seatlay="${esc(e.id)}" style="font-size:15px;padding:5px 8px;border-radius:8px"><option value="restaurant"${e.layout!=='pairing'?' selected':''}>Restaurant tables</option><option value="pairing"${e.layout==='pairing'?' selected':''}>Pairing dinner grid</option></select></label>`).join(''):''}</div>
       ${T.msg?`<div class="note" role="status" style="margin:-4px 0 10px;color:var(--good)">${esc(T.msg)}</div>`:''}`;
-    const list=P.length?P.map(p=>{ const on=T.sel===p.key; const warn=p.band?`<div class="note" style="color:#7b5ea7">⚠ Table 1 is the band area today</div>`:p.clash.length?`<div class="note" style="color:#c0392b">⚠ Same table as ${esc(p.clash.join(', '))}</div>`:p.small?`<div class="note" style="color:#b07d12">⚠ Table${p.tables.length>1?'s seat':' seats'} ${seatSqueeze(p.tables)} at most, party of ${seatNeed(p)}</div>`:p.tight?`<div class="note" style="color:#b07d12">Tight fit: ${esc(p.tables.map(t=>t.code).join(' + '))} seats ${seatCap(p.tables)}, squeezing ${seatNeed(p)}</div>`:p.unknown.length?`<div class="note">Not on the floor plan: ${esc(p.unknown.join(', '))}</div>`:'';
+    const list=P.length?P.map(p=>{ const on=T.sel===p.key; const warn=p.band?`<div class="note" style="color:#7b5ea7">⚠ Their table is the band area today</div>`:p.clash.length?`<div class="note" style="color:#c0392b">⚠ Same table as ${esc(p.clash.join(', '))}</div>`:p.small?`<div class="note" style="color:#b07d12">⚠ Table${p.tables.length>1?'s seat':' seats'} ${seatSqueeze(p.tables)} at most, party of ${seatNeed(p)}</div>`:p.tight?`<div class="note" style="color:#b07d12">Tight fit: ${esc(p.tables.map(t=>t.code).join(' + '))} seats ${seatCap(p.tables)}, squeezing ${seatNeed(p)}</div>`:p.unknown.length?`<div class="note">Not on the floor plan: ${esc(p.unknown.join(', '))}</div>`:'';
       return `<li style="padding:8px 10px;border-radius:10px;margin:0 0 6px;border:2px solid ${on?'#e9a23b':'var(--line,#d9e0e7)'};background:${on?'rgba(233,162,59,.12)':'transparent'};cursor:pointer" data-seatsel="${esc(p.key)}" role="button" aria-pressed="${on}">
         <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(seatHm(p.st))} · ${esc(p.name)}</b><span class="pill${p.tables.length?' ok':''}">${p.party}</span></div>
         <div class="note">${p.tables.length?esc(seatTblName(p.tables))+' · '+esc(p.tables[0].area):'<i>No table yet</i>'}${p.event&&T.ev[p.event]?' · '+esc(T.ev[p.event].name.split('·')[0].trim()):p.kind==='tb'?' · General booking':p.kind==='or'?' · Toast reservation':''}${p.kind==='xg'||p.kind==='or'?' <span class="pill" style="font-size:11px">Toast</span>':''}</div>${warn}
