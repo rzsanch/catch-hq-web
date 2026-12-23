@@ -5327,12 +5327,105 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function eventsHub(){ const L=evTabsFor(), t=evTabCur();
     const split=html=>{ const m=html.match(/^<div><h1>[^<]*<\/h1><div class="sub">([\s\S]*?)<\/div><\/div>/); return m?[m[1],html.slice(m[0].length)]:['',html]; };
     /* Book Reservation = Events (Experiences guest lists) + General Bookings (table reservations), one tab (Rick, Dec 17 2026) */
-    const bk=lsGet('hq.booktab','events')==='general'?'general':'events';
-    const bkBar=`<div class="sbfold bkbar" role="tablist" style="margin:2px 0 10px">${[['events','Events'],['general','General Bookings']].map(([k,l])=>`<a href="#events" role="tab" aria-selected="${bk===k}" class="sbftab${bk===k?' on':''}" data-booktab="${k}" style="text-decoration:none">${l}</a>`).join('')}</div>`;
-    const [sub,body]=t==='book'?(()=>{ const [a,b]=split(bk==='general'?tbView():reservations()); return [a,bkBar+b]; })():t==='posts'?['Stories for Facebook & Instagram',camCard()+evMediaCard()+(camCan()&&!S.media?'<div class="note">Loading…</div>':'')]:split(events());
+    const bk0=lsGet('hq.booktab','events'), bk=bk0==='general'?'general':bk0==='seating'&&tbCan()?'seating':'events';
+    const bkBar=`<div class="sbfold bkbar" role="tablist" style="margin:2px 0 10px">${[['events','Events'],['general','General Bookings'],...(tbCan()?[['seating','Seating']]:[])].map(([k,l])=>`<a href="#events" role="tab" aria-selected="${bk===k}" class="sbftab${bk===k?' on':''}" data-booktab="${k}" style="text-decoration:none">${l}</a>`).join('')}</div>`;
+    const [sub,body]=t==='book'?(()=>{ const [a,b]=split(bk==='general'?tbView():bk==='seating'?seatView():reservations()); return [a,bkBar+b]; })():t==='posts'?['Stories for Facebook & Instagram',camCard()+evMediaCard()+(camCan()&&!S.media?'<div class="note">Loading…</div>':'')]:split(events());
     return `<div><h1>Events</h1><div class="sub">${sub}</div></div>${L.length>1?`<div class="sbfoldbody evhubtabs" style="margin-bottom:6px">${foldTabs(L,t,'data-evtab')}</div>`:''}${body}`; }
   document.addEventListener('click',e=>{ const k=e.target.closest&&e.target.closest('[data-booktab]'); if(k){ e.preventDefault(); e.stopPropagation(); lsSet('hq.booktab',k.dataset.booktab); if(k.dataset.booktab==='general') tbLoad(true); render(); return; } }, true);
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-evtab]'); if(!b) return; lsSet('hq.evtab',b.dataset.evtab); render(); document.getElementById('main').scrollTop=0; if(b.dataset.evtab==='posts') evMediaLoad(true); if(b.dataset.evtab==='book') tbLoad(true); });
+  // ===== Seating chart (Rick, Dec 23 2026): table bookings + event guests on the Toast floor plan, tap a guest then a table; Auto seat fills the rest. =====
+  S.seat={date:'',data:null,loading:false,sel:null,area:'',at:'',msg:'',busy:false};
+  const SEAT_AREAS=['Inside','Bar','Patio'];
+  const seatMin=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})/); return m?(+m[1])*60+(+m[2]):null; };
+  const seatHm=m=>{ const h=Math.floor(m/60)%24, mm=m%60; return `${h%12||12}${mm?':'+String(mm).padStart(2,'0'):''} ${h<12?'AM':'PM'}`; };
+  function seatEvEnd(ev){ const t=String(ev.time||''), parts=t.split(/[–-]/), last=(parts[1]||'').trim(); const m=last.match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i); const st=seatMin(ev.start)||1080; if(!m) return st+240; let h=(+m[1])%12; if(/pm/i.test(m[3]||t)) h+=12; const e=h*60+(+m[2]||0); return e>st?e:st+240; }
+  const seatAreaOf=(code,lay)=>lay==='pairing'?'Wine Pairing':/^B/i.test(code)?'Bar':/^P/i.test(code)?'Patio':'Inside';
+  const seatPrefArea=a=>/bar/i.test(a||'')?'Bar':/patio/i.test(a||'')?'Patio':/main|inside|dining/i.test(a||'')?'Inside':'';
+  function seatPrep(){ const T=S.seat, D=T.data; if(!D||D.err) return;
+    const ev={}; (D.events||[]).forEach(e=>{ ev[e.id]={...e,st:seatMin(e.start)||1080,en:seatEvEnd(e)}; }); T.ev=ev;
+    T.tbl={}; (D.floor||[]).filter(f=>f.t).forEach(f=>{ T.tbl[f.area+'|'+f.code]=f; });
+    T.parties=(D.parties||[]).map(p=>{ const e=p.event?ev[p.event]:null, lay=e?e.layout:'restaurant';
+      const st=seatMin(p.start)??(e?e.st:720), en=e?Math.max(e.en,st+60):st+(+p.dur||90);
+      const raw=p.kind==='tb'?(p.tables||[]):(String(p.table_name||'').match(/[BP]?\s*\d+/gi)||[]);
+      const tables=raw.map(c=>String(c).replace(/\s+/g,'').toUpperCase()).filter(Boolean).map(c=>({area:seatAreaOf(c,lay),code:c}));
+      return {...p,key:p.kind+':'+p.id,lay,st,en,tables,pref:p.kind==='tb'?seatPrefArea(p.area):''}; });
+    seatCheck(); }
+  const seatTk=t=>t.area+'|'+t.code;
+  function seatCap(tabs){ const T=S.seat; const codes=tabs.map(t=>t.code).sort().join(','); const cb=((T.data||{}).combos||[]).find(c=>tabs.length>1&&c.codes.slice().sort().join(',')===codes&&tabs.every(t=>t.area===c.area)); if(cb) return cb.max; return tabs.reduce((a,t)=>a+(((T.tbl||{})[seatTk(t)]||{}).max||0),0); }
+  function seatCheck(){ const P=S.seat.parties||[]; P.forEach(p=>{ p.clash=[]; p.small=p.tables.length>0&&seatCap(p.tables)<p.party; p.unknown=p.tables.filter(t=>!(S.seat.tbl||{})[seatTk(t)]).map(t=>t.code); });
+    for(let i=0;i<P.length;i++) for(let j=i+1;j<P.length;j++){ const a=P[i], b=P[j]; if(a.st<b.en&&b.st<a.en&&a.tables.some(t=>b.tables.some(u=>seatTk(u)===seatTk(t)))){ a.clash.push(b.name); b.clash.push(a.name); } } }
+  async function seatLoad(force){ const T=S.seat; if(!T.date) T.date=lsGet('hq.seatday','')||isoOf(new Date()); if(T.loading) return; if(!force&&T.data&&T.data.date===T.date) return; T.loading=true; const {data,error}=await window.__sb.rpc('seat_day',{p_date:T.date}); T.loading=false; T.data=error?{err:error.message}:data; T.sel=null; seatPrep(); render(); }
+  async function seatSave(list,msg){ const T=S.seat; T.busy=true; const {error}=await window.__sb.rpc('seat_save',{p:list.map(p=>({kind:p.kind,id:p.id,tables:p.tables.map(t=>t.code),area:(p.tables[0]||{}).area||null}))}); T.busy=false; T.msg=error?"Couldn't save: "+error.message:(msg||''); if(error) await seatLoad(true); else { seatCheck(); render(); } }
+  // Auto seat: biggest parties first; each gets the smallest free table, combo or group of neighbouring tables that fits, in its own area first.
+  function seatGroups(area){ const T=S.seat; const L=Object.values(T.tbl||{}).filter(f=>f.area===area); const near=(a,b)=>{ const gx=Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w), gy=Math.max(a.y,b.y)-Math.min(a.y+a.h,b.y+b.h); return (gx<=4&&gy<=-2)||(gy<=4&&gx<=-2); };
+    const seen=new Set(), out=[]; const grow=g=>{ const k=g.map(f=>f.code).sort().join(','); if(seen.has(k)) return; seen.add(k); out.push(g); if(g.length>=4) return; L.forEach(f=>{ if(!g.includes(f)&&g.some(x=>near(x,f))) grow(g.concat(f)); }); };
+    L.forEach(f=>grow([f])); return out.map(g=>g.map(f=>({area,code:f.code}))); }
+  function seatAuto(){ const T=S.seat, P=T.parties||[]; const todo=P.filter(p=>!p.tables.length).sort((a,b)=>b.party-a.party||a.st-b.st); if(!todo.length){ T.msg='Everyone already has a table.'; render(); return; }
+    const grp={}; const groupsFor=a=>grp[a]||(grp[a]=seatGroups(a));
+    const busy=(tabs,p)=>P.some(q=>q!==p&&q.tables.length&&q.st<p.en&&p.st<q.en&&q.tables.some(t=>tabs.some(u=>seatTk(u)===seatTk(t))));
+    const done=[], miss=[];
+    todo.forEach(p=>{ const areas=p.lay==='pairing'?['Wine Pairing']:[...new Set([p.pref,'Inside','Bar','Patio'].filter(Boolean))].filter(a=>a===p.pref||(T.useAreas||{Inside:true,Bar:true,Patio:false})[a]);
+      let best=null; areas.forEach((a,ai)=>groupsFor(a).forEach(g=>{ const cap=seatCap(g); if(cap<p.party||busy(g,p)) return; const sc=ai*1000+(cap-p.party)*10+(g.length-1)*6; if(!best||sc<best.sc) best={g,sc}; }));
+      if(best){ p.tables=best.g; done.push(p); } else miss.push(p); });
+    seatCheck(); T.msg=`Auto seated ${done.length} part${done.length===1?'y':'ies'}.${miss.length?` No free table for ${miss.map(p=>p.name+' ('+p.party+')').join(', ')}.`:''} Move anyone by tapping them, then a table.`;
+    if(done.length) seatSave(done,T.msg); else render(); }
+  function seatTap(area,code){ const T=S.seat, P=T.parties||[]; const k=area+'|'+code;
+    if(!T.sel){ const at=seatAtMin(); const q=P.find(p=>p.tables.some(t=>seatTk(t)===k)&&(at==null||(p.st<=at&&at<p.en))); if(q){ T.sel=q.key; render(); } return; }
+    const p=P.find(x=>x.key===T.sel); if(!p) return; const i=p.tables.findIndex(t=>seatTk(t)===k);
+    if(i>=0) p.tables.splice(i,1); else if(!p.tables.length||p.tables[0].area!==area||seatCap(p.tables)>=p.party) p.tables=[{area,code}]; else p.tables.push({area,code});
+    seatCheck(); seatSave([p],''); }
+  const seatAtMin=()=>S.seat.at?seatMin(S.seat.at):null;
+  function seatFloor(area){ const T=S.seat, F=((T.data||{}).floor||[]).filter(f=>f.area===area); const P=T.parties||[], at=seatAtMin(), sel=P.find(p=>p.key===T.sel);
+    const W=Math.max(80,...F.map(f=>f.x+f.w))+1, H=Math.max(30,...F.map(f=>f.y+f.h))+1, s=10;
+    const shapes=F.map(f=>{ const X=f.x*s, Y=f.y*s, w=f.w*s, h=f.h*s;
+      if(!f.t) return f.kind==='label'?'':`<rect x="${X}" y="${Y}" width="${w}" height="${h}" fill="currentColor" opacity=".22"/>`;
+      const k=area+'|'+f.code, on=P.filter(p=>p.tables.some(t=>seatTk(t)===k)&&(at==null||(p.st<=at&&at<p.en)));
+      const mine=sel&&sel.tables.some(t=>seatTk(t)===k), clash=on.length>1||on.some(p=>p.clash.length&&(at!=null||p.clash.length)), small=sel&&!mine&&f.max<sel.party&&sel.party>1;
+      const fill=mine?'#e9a23b':on.length?(clash?'#e05a4f':'#2f8f83'):'transparent', stroke=mine?'#b8791c':on.length?(clash?'#a3322b':'#1f6b61'):(small?'#c9a14a':'currentColor');
+      const txt=on.length?'#fff':'currentColor', nm=on.length?(on.length>1?on.length+' parties':on[0].name.split(' ')[0].slice(0,10)):'', sub=on.length===1?on[0].party+(on[0].tables.length>1?'⁺':''):`${f.max} seat${f.max===1?'':'s'}`;
+      const shape=f.kind==='diamond'?`<polygon points="${X+w/2},${Y} ${X+w},${Y+h/2} ${X+w/2},${Y+h} ${X},${Y+h/2}"`:`<rect x="${X}" y="${Y}" width="${w}" height="${h}" rx="6"`;
+      const fs=Math.max(11,Math.min(16,w/4.2));
+      return `<g class="seattbl" data-seattbl="${esc(k)}" style="cursor:pointer" role="button" aria-label="Table ${esc(f.code)}, ${f.max} seats${on.length?', '+esc(on.map(p=>p.name+' party of '+p.party).join(' and ')):', open'}">${shape} fill="${fill}" stroke="${stroke}" stroke-width="${mine?4:2}" ${on.length?'':'fill-opacity="0"'}/>
+        <text x="${X+w/2}" y="${Y+h/2-(h>55?fs*.7:0)}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="700" fill="${txt}">${esc(f.code)}</text>
+        ${h>55?`<text x="${X+w/2}" y="${Y+h/2+fs*.6}" text-anchor="middle" dominant-baseline="central" font-size="${fs*.8}" fill="${txt}">${esc(nm||sub)}</text>${nm?`<text x="${X+w/2}" y="${Y+h/2+fs*1.6}" text-anchor="middle" dominant-baseline="central" font-size="${fs*.75}" fill="${txt}">${esc(String(sub))}</text>`:''}`:''}</g>`; }).join('');
+    return `<svg viewBox="0 0 ${W*s} ${H*s}" style="width:100%;max-height:62vh;color:var(--ink,#203040);touch-action:manipulation" role="img" aria-label="${esc(area)} floor plan">${shapes}</svg>`; }
+  function seatView(){ const T=S.seat; if(!T.date) T.date=lsGet('hq.seatday','')||isoOf(new Date()); if(!T.data||T.data.date!==T.date){ if(!T.loading) setTimeout(()=>seatLoad(),0); }
+    const day=new Date(T.date+'T12:00'); const head=`<div><h1>Seating</h1><div class="sub">Tap a guest, then a table. Auto seat fills everyone who doesn't have a table yet.</div></div>`;
+    const bar=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px"><button type="button" class="mini" data-seatday="-1" aria-label="Previous day">‹</button><input type="date" class="seatdate" value="${esc(T.date)}" style="font-size:16px;padding:6px 8px;border-radius:8px"><button type="button" class="mini" data-seatday="1" aria-label="Next day">›</button><b>${esc(day.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}))}</b></div>`;
+    if(!T.data||T.data.date!==T.date) return head+bar+'<div class="empty">Loading…</div>'; if(T.data.err) return head+bar+`<div class="empty">Couldn't load: ${esc(T.data.err)}</div>`;
+    const P=T.parties||[], evs=Object.values(T.ev||{}); const pair=P.some(p=>p.lay==='pairing'); const areas=pair&&!P.some(p=>p.lay!=='pairing')?['Wine Pairing']:pair?['Wine Pairing',...SEAT_AREAS]:SEAT_AREAS;
+    if(!areas.includes(T.area)) T.area=areas[0]; const ua=T.useAreas||(T.useAreas={Inside:true,Bar:true,Patio:false});
+    const times=[...new Set(P.map(p=>p.st))].sort((a,b)=>a-b); if(T.at&&!times.includes(seatMin(T.at))) T.at='';
+    const guests=P.reduce((a,p)=>a+(+p.party||0),0), seated=P.filter(p=>p.tables.length).length, issues=P.filter(p=>p.clash.length||p.small).length;
+    const tools=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 10px">
+      ${tbCan()?`<button type="button" class="btn" data-seatauto="1" ${T.busy?'disabled':''}>✨ Auto seat</button>`:''}
+      ${pair?'':`<span class="note">Auto seat uses: ${SEAT_AREAS.map(a=>`<label style="margin-right:8px"><input type="checkbox" data-seatuse="${a}" ${ua[a]?'checked':''}> ${a}</label>`).join('')}</span>`}
+      ${times.length>1?`<label class="note">Floor at <select class="seatat" style="font-size:15px;padding:5px 8px;border-radius:8px"><option value="">All day</option>${times.map(m=>`<option value="${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}"${seatMin(T.at)===m?' selected':''}>${seatHm(m)}</option>`).join('')}</select></label>`:''}
+      ${evs.length&&tbCan()?evs.map(e=>`<label class="note">${esc(e.name.split('·')[0].trim())}: <select data-seatlay="${esc(e.id)}" style="font-size:15px;padding:5px 8px;border-radius:8px"><option value="restaurant"${e.layout!=='pairing'?' selected':''}>Restaurant tables</option><option value="pairing"${e.layout==='pairing'?' selected':''}>Pairing dinner grid</option></select></label>`).join(''):''}</div>
+      ${T.msg?`<div class="note" role="status" style="margin:-4px 0 10px;color:var(--good)">${esc(T.msg)}</div>`:''}`;
+    const list=P.length?P.map(p=>{ const on=T.sel===p.key; const warn=p.clash.length?`<div class="note" style="color:#c0392b">⚠ Same table as ${esc(p.clash.join(', '))}</div>`:p.small?`<div class="note" style="color:#b07d12">⚠ Table${p.tables.length>1?'s seat':' seats'} ${seatCap(p.tables)}, party of ${p.party}</div>`:p.unknown.length?`<div class="note">Not on the floor plan: ${esc(p.unknown.join(', '))}</div>`:'';
+      return `<li style="padding:8px 10px;border-radius:10px;margin:0 0 6px;border:2px solid ${on?'#e9a23b':'var(--line,#d9e0e7)'};background:${on?'rgba(233,162,59,.12)':'transparent'};cursor:pointer" data-seatsel="${esc(p.key)}" role="button" aria-pressed="${on}">
+        <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(seatHm(p.st))} · ${esc(p.name)}</b><span class="pill${p.tables.length?' ok':''}">${p.party}</span></div>
+        <div class="note">${p.tables.length?'Table '+esc(p.tables.map(t=>t.code).join(' + '))+' · '+esc(p.tables[0].area):'<i>No table yet</i>'}${p.event&&T.ev[p.event]?' · '+esc(T.ev[p.event].name.split('·')[0].trim()):p.kind==='tb'?' · General booking':''}</div>${warn}
+        ${on&&p.tables.length&&tbCan()?`<button type="button" class="mini" data-seatclr="${esc(p.key)}" style="margin-top:4px">Clear table</button>`:''}</li>`; }).join(''):'<li class="note">No bookings or event guests on this day.</li>';
+    const tabs=`<div class="seg" role="tablist" aria-label="Area" style="margin:0 0 8px">${areas.map(a=>`<button type="button" role="tab" aria-selected="${T.area===a}" class="${T.area===a?'on':''}" data-seatarea="${esc(a)}">${esc(a)}</button>`).join('')}</div>`;
+    const sel=P.find(p=>p.key===T.sel);
+    return head+bar+tools+`<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
+      <section class="card" style="flex:1 1 260px;max-width:380px"><h2>${P.length} parties · ${guests} guests</h2><div class="note" style="margin:-4px 0 8px">${seated} of ${P.length} seated${issues?` · <b style="color:#c0392b">${issues} to fix</b>`:''}</div><ul style="list-style:none;margin:0;padding:0">${list}</ul></section>
+      <section class="card" style="flex:3 1 420px">${tabs}${sel?`<div class="note" style="margin:0 0 6px">Seating <b>${esc(sel.name)}</b> (${sel.party}). Tap a table${sel.party>4?', or tap more tables to join them':''}. Tap their table again to take it off.</div>`:'<div class="note" style="margin:0 0 6px">Tap a guest on the left, then a table.</div>'}
+      ${seatFloor(T.area)}<div class="note" style="margin-top:6px">Teal = seated · orange = guest you picked · red = two parties on one table${T.at?'':' at the same time'} · numbers under a table = seats. Layout and seats come from Toast.</div></section></div>`; }
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-seattbl],[data-seatsel],[data-seatclr],[data-seatauto],[data-seatarea],[data-seatday]'); if(!t) return; const T=S.seat, d=t.dataset;
+    if(d.seatclr){ e.stopPropagation(); const p=(T.parties||[]).find(x=>x.key===d.seatclr); if(p){ p.tables=[]; seatCheck(); seatSave([p],'Table cleared for '+p.name+'.'); } return; }
+    if(d.seatsel){ T.sel=T.sel===d.seatsel?null:d.seatsel; const p=(T.parties||[]).find(x=>x.key===T.sel); if(p&&p.tables.length) T.area=p.tables[0].area; T.msg=''; render(); return; }
+    if(d.seattbl){ if(!tbCan()) return; const [a,c]=d.seattbl.split('|'); seatTap(a,c); return; }
+    if(d.seatauto){ seatAuto(); return; }
+    if(d.seatarea){ T.area=d.seatarea; render(); return; }
+    if(d.seatday){ const x=new Date(T.date+'T12:00'); x.setDate(x.getDate()+(+d.seatday)); T.date=isoOf(x); lsSet('hq.seatday',T.date); T.msg=''; T.at=''; seatLoad(true); render(); } });
+  document.addEventListener('change',async e=>{ const t=e.target, T=S.seat; if(!t.matches) return;
+    if(t.matches('.seatdate')&&t.value){ T.date=t.value; lsSet('hq.seatday',T.date); T.msg=''; T.at=''; seatLoad(true); render(); }
+    else if(t.matches('.seatat')){ T.at=t.value; render(); }
+    else if(t.matches('[data-seatuse]')){ (T.useAreas=T.useAreas||{})[t.dataset.seatuse]=t.checked; }
+    else if(t.matches('[data-seatlay]')){ await window.__sb.rpc('seat_layout_set',{p_event:t.dataset.seatlay,p_layout:t.value}); T.msg=t.value==='pairing'?'Using the pairing dinner grid for this event.':'Using the restaurant tables for this event.'; seatLoad(true); } });
   // ===== Book Reservation (Rick, Dec 15 2026): our own table bookings. Tables, areas, hours (8 AM–10 PM), 15-minute slots and
   // turn times come from Toast Tables (saved in reservations/layout). Bookings live in public.table_bookings; tb_save refuses a table
   // that is already booked for an overlapping time. Required: name, party, phone. Email, occasion and notes are optional. =====
