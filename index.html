@@ -5358,10 +5358,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const seatSame=(a,b)=>a.grp&&a.grp===b.grp;
   const seatBlocked=k=>S.seat.band&&!!((S.seat.tbl||{})[k]||{}).band; /* band plays where Table 1 is (Rick, Dec 23 2026) */
   function seatCombo(tabs){ const codes=tabs.map(t=>t.code).sort().join(','); return ((S.seat.data||{}).combos||[]).find(c=>tabs.length>1&&c.codes.slice().sort().join(',')===codes&&tabs.every(t=>t.area===c.area)); }
-  function seatCap(tabs){ const T=S.seat, cb=seatCombo(tabs); if(cb) return cb.max; const jm=seatJoinMax(tabs); if(jm) return jm; return tabs.reduce((a,t)=>a+(((T.tbl||{})[seatTk(t)]||{}).max||0),0); }
+  function seatCap(tabs){ const T=S.seat, cb=seatCombo(tabs); if(cb) return cb.max; const jm=seatJoinMax(tabs); if(jm) return jm; if(tabs.some(t=>((T.tbl||{})[seatTk(t)]||{}).merge)) return seatGroups(tabs).reduce((a,g)=>a+g.cap,0); return tabs.reduce((a,t)=>a+(((T.tbl||{})[seatTk(t)]||{}).max||0),0); }
   const seatMergeOf=t=>{ const f=(S.seat.tbl||{})[seatTk(t)]; if(!f||!f.merge) return null; return Object.values(S.seat.tbl||{}).filter(x=>x.area===f.area&&x.merge===f.merge).map(x=>({area:x.area,code:x.code})); };
-  const seatTblName=tabs=>{ if(!tabs.length) return ''; const m=seatMergeOf(tabs[0]); if(m&&m.length===tabs.length&&tabs.every(t=>m.some(x=>seatTk(x)===seatTk(t)))) return ((S.seat.tbl||{})[seatTk(tabs[0])]||{}).merge; return 'Table '+tabs.map(t=>((S.seat.tbl||{})[seatTk(t)]||{}).name||t.code).join(' + '); };
+  const seatTblName=tabs=>{ if(!tabs.length) return ''; const m=seatMergeOf(tabs[0]); if(m&&m.length===tabs.length&&tabs.every(t=>m.some(x=>seatTk(x)===seatTk(t)))) return ((S.seat.tbl||{})[seatTk(tabs[0])]||{}).merge; if(tabs.some(t=>((S.seat.tbl||{})[seatTk(t)]||{}).merge)) return seatGroups(tabs).map(g=>g.name).join(' + '); return 'Table '+tabs.map(t=>((S.seat.tbl||{})[seatTk(t)]||{}).name||t.code).join(' + '); };
   const seatJoinMax=tabs=>{ if(!tabs.length) return 0; const m=seatMergeOf(tabs[0]); if(!m||m.length!==tabs.length||!tabs.every(t=>m.some(x=>seatTk(x)===seatTk(t)))) return 0; return +(((S.seat.tbl||{})[seatTk(tabs[0])]||{}).mmax)||0; };
+  function seatGroups(tabs){ const out=[], seen=new Set(); tabs.forEach(t=>{ const k=seatTk(t); if(seen.has(k)) return; const f=(S.seat.tbl||{})[k]||{}; const m=f.merge?seatMergeOf(t):null;
+      if(m&&m.every(x=>tabs.some(y=>seatTk(y)===seatTk(x)))){ m.forEach(x=>seen.add(seatTk(x))); out.push({name:f.merge,cap:+f.mmax||m.reduce((a,x)=>a+(((S.seat.tbl||{})[seatTk(x)]||{}).max||0),0)}); }
+      else { seen.add(k); out.push({name:'Table '+(f.name||t.code),cap:+f.max||0}); } }); return out; }
   const seatSqueeze=tabs=>{ const cb=seatCombo(tabs); return cb&&cb.squeeze?cb.squeeze:seatCap(tabs); }; /* 7 + 8 seat 10, can squeeze 12, no more (Rick, Dec 23 2026) */
   function seatCheck(){ const P=S.seat.parties||[]; P.forEach(p=>{ p.clash=[]; p.small=p.tables.length>0&&seatSqueeze(p.tables)<seatNeed(p); p.tight=!p.small&&p.tables.length>0&&seatCap(p.tables)<seatNeed(p); p.unknown=p.tables.filter(t=>!(S.seat.tbl||{})[seatTk(t)]).map(t=>t.code); p.band=p.tables.some(t=>seatBlocked(seatTk(t))); });
     for(let i=0;i<P.length;i++) for(let j=i+1;j<P.length;j++){ const a=P[i], b=P[j]; if(seatSame(a,b)) continue; if(a.st<b.en&&b.st<a.en&&a.tables.some(t=>b.tables.some(u=>seatTk(u)===seatTk(t)))){ a.clash.push(b.name); b.clash.push(a.name); } } }
@@ -5393,7 +5396,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(seatBlocked(k)){ T.msg='That table is the band area today. Switch to No band to use it.'; render(); return; }
     if(!T.sel){ const at=seatAtMin(); const q=P.find(p=>p.tables.some(t=>seatTk(t)===k)&&(at==null||(p.st<=at&&at<p.en))); if(q){ T.sel=q.key; render(); } return; }
     const p=P.find(x=>x.key===T.sel); if(!p) return; const mg=seatMergeOf({area,code});
-    if(mg){ const has=p.tables.some(t=>mg.some(x=>seatTk(x)===seatTk(t))); p.tables=has?p.tables.filter(t=>!mg.some(x=>seatTk(x)===seatTk(t))):mg.map(x=>({...x})); const ms=seatMates(p); ms.forEach(q=>{ if(q!==p) q.tables=p.tables.map(t=>({...t})); }); seatCheck(); seatSave(ms,''); return; }
+    if(mg){ const has=p.tables.some(t=>mg.some(x=>seatTk(x)===seatTk(t))); p.tables=has?p.tables.filter(t=>!mg.some(x=>seatTk(x)===seatTk(t))):(!p.tables.length||p.tables[0].area!==area||seatCap(p.tables)>=seatNeed(p))?mg.map(x=>({...x})):p.tables.concat(mg.map(x=>({...x}))); const ms=seatMates(p); ms.forEach(q=>{ if(q!==p) q.tables=p.tables.map(t=>({...t})); }); seatCheck(); seatSave(ms,''); return; }
     const i=p.tables.findIndex(t=>seatTk(t)===k);
     if(i>=0) p.tables.splice(i,1); else if(!p.tables.length||p.tables[0].area!==area||seatCap(p.tables)>=seatNeed(p)) p.tables=[{area,code}]; else p.tables.push({area,code});
     const ms=seatMates(p); ms.forEach(q=>{ if(q!==p) q.tables=p.tables.map(t=>({...t})); }); seatCheck(); seatSave(ms,''); }
