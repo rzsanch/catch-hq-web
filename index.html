@@ -8347,11 +8347,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const { error } = await window.__sb.rpc('emp_set_notify_prefs',{p_email_on:f.em.checked,p_phone:ph,p_sms_on:sms,p_consent_text:txt});
     M.msg=error?(error.message||"Couldn't save. Try again."):'Notifications saved.'; await meLoad(); });
   // ===== My Dashboard for employees (Rick, Dec 17 2026): Overview + My Schedule + My Availability + Handbook =====
-  function dashOn(){ /* everyone incl. owners and GMs (Rick, Dec 17 2026); not the shared in-store login */ return !!S.role&&!S.mimic&&!(window.__hqMe&&window.__hqMe.instore)&&(!S.limited||limitedTabs().includes('dash')); }
+  function dashOn(){ /* everyone incl. owners and GMs (Rick, Dec 17 2026); not the shared in-store login */ return !!S.role&&!(window.__hqMe&&window.__hqMe.instore)&&(!S.limited||limitedTabs().includes('dash')); }
   const dashMe=()=>isEmp()||S.linkedEmp;
   const perfOwn=el=>!S.mimic&&(S.isOwner||(!S.limited&&S.role==='gm')||(!!el&&gr(el))); // Server Performance + Promotions & Ads: owners, GMs, or granted in Security (Dec 17 2026)
   S.dash={shifts:null,at:0,loading:false};
-  async function dashLoad(){ if(S.dash.loading||!window.__sb) return; S.dash.loading=true; try{ const {data}=await window.__sb.rpc('my_upcoming_shifts'); S.dash.shifts=data||[]; S.dash.at=Date.now(); }catch(e){ S.dash.shifts=S.dash.shifts||[]; } S.dash.loading=false; if(S.panel==='dash') render(); }
+  async function dashLoad(){ if(S.dash.loading||!window.__sb) return; S.dash.loading=true; try{ const who=S.mimic&&S.mimic.guid||''; const {data}=who?await window.__sb.rpc('owner_upcoming_shifts',{p_guid:who}):await window.__sb.rpc('my_upcoming_shifts'); S.dash.shifts=data||[]; S.dash.at=Date.now(); S.dash.who=who; /* View As loads that person's shifts (Rick, Dec 24 2026) */ }catch(e){ S.dash.shifts=S.dash.shifts||[]; } S.dash.loading=false; if(S.panel==='dash') render(); }
   // ===== Performance: Server Performance + Promotions & Ads (Rick, Dec 17 2026). Owners and GMs; numbers from the nightly Toast tables. =====
   S.perf={srv:null,srvAt:0,srvLoading:false,wk:0,pro:null,proAt:0,proLoading:false,msg:''};
   const pm=n=>n==null||isNaN(n)?'–':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
@@ -8447,8 +8447,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return head+tues+mail+adNote; }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-perfwk]'); if(!b) return; S.perf.wk=+b.dataset.perfwk; render(); });
   document.addEventListener('change',async e=>{ const c=e.target.closest&&e.target.closest('[data-perfad]'); if(!c) return; const d=c.dataset.perfad, on=c.checked; const r=await window.__sb.rpc('perf_set_ad',{p_date:d,p_ad:on}); S.perf.msg=r.error?"Couldn't save. Try again.":`Saved: ${new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})} ${on?'had':'had no'} ad.`; S.perf.pro=null; await perfProLoad(); render(); });
-  function dashView(){ const D=S.dash; if((!D.shifts||Date.now()-D.at>300000)&&!D.loading) dashLoad(); if(S.hb&&!S.hb.loaded&&!S.hb.loading) try{ hbLoad(); }catch(_){}
-    const T=v=>{ const [h,m]=String(v||'').slice(0,5).split(':').map(Number); return isNaN(h)?'':`${h%12||12}:${String(m||0).padStart(2,'0')} ${h<12?'AM':'PM'}`; }; const me=window.__hqMe||{}; const first=String(me.name||'').split(' ')[0];
+  function dashView(){ const D=S.dash; const who=S.mimic&&S.mimic.guid||''; if(D.who!==who&&!D.loading){ D.shifts=null; } if((!D.shifts||Date.now()-D.at>300000)&&!D.loading) dashLoad(); if(S.hb&&!S.hb.loaded&&!S.hb.loading) try{ hbLoad(); }catch(_){}
+    const T=v=>{ const [h,m]=String(v||'').slice(0,5).split(':').map(Number); return isNaN(h)?'':`${h%12||12}:${String(m||0).padStart(2,'0')} ${h<12?'AM':'PM'}`; }; const me=window.__hqMe||{}; const first=String(S.mimic?S.mimic.name:(me.name||'')).split(' ')[0];
     const today=isoOf(new Date()); const L=(D.shifts||[]).filter(x=>x.shift_date>=today).sort((a,b)=>(a.shift_date+a.start_time).localeCompare(b.shift_date+b.start_time));
     const dlab=x=>x.shift_date===today?'Today':new Date(x.shift_date+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
     const hrs=x=>{ const t=v=>{ const [h,m]=String(v).split(':').map(Number); return h*60+(m||0); }; let d=t(x.end_time)-t(x.start_time); if(d<0) d+=1440; return d/60; };
@@ -8458,11 +8458,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const hb=S.hb&&S.hb.cur; const hbCard=`<section class="card dcard"><h2>Employee Handbook</h2>${!hb?'<div class="note">Loading…</div>':hb.signed?'<div style="color:var(--good);font-weight:700">✓ You\'ve signed the current handbook</div>':'<div style="color:var(--bad,#c62828);font-weight:700">Please read and sign the handbook</div>'}<a class="btn ${hb&&!hb.signed?'go':'ghost'}" href="#book" style="margin-top:10px;display:block;text-align:center">${hb&&!hb.signed?'Read & sign':'Open the handbook'}</a></section>`;
     const un=((S.msg&&S.msg.inbox)||[]).reduce((a,c)=>a+(c.muted?0:(+c.unread||0)),0);
     const msgCard=`<section class="card dcard"><h2>Messages</h2><div style="font-size:18px">${un?`<b>${un}</b> unread ${un===1?'message':'messages'}`:'You\'re all caught up'}</div><a class="btn ghost" href="#msgs" style="margin-top:10px;display:block;text-align:center">Open messages</a></section>`;
+    const hbC=S.mimic?`<section class="card dcard"><h2>Employee Handbook</h2><div class="note">View As preview: their signed status shows on their own login.</div></section>`:hbCard; const msgC=S.mimic?`<section class="card dcard"><h2>Messages</h2><div class="note">View As preview: their unread messages show on their own login.</div></section>`:msgCard; /* Rick, Dec 24 2026 */
     const tom=(()=>{ const d=new Date(); d.setDate(d.getDate()+1); return isoOf(d); })();
     const ev=(S.events||[]).filter(e=>(e.date===today||e.date===tom)&&!/^hours/.test(String(e.id||''))).sort((a,b)=>(a.date+(a.sort||'')).localeCompare(b.date+(b.sort||''))).slice(0,4);
     const evCardD=ev.length?`<section class="card dcard"><h2>Today & Tomorrow</h2>${ev.map(e=>`<div style="padding:4px 0"><b>${esc(e.name)}</b><div class="note">${e.date===today?'Today':'Tomorrow'}${e.time?' · '+esc(e.time):''}</div></div>`).join('')}<a class="btn ghost" href="#events" style="margin-top:10px;display:block;text-align:center">See events</a></section>`:'';
     const avCard=!dashMe()?'':`<section class="card dcard"><h2>Availability & Time Off</h2><div class="note">Update the days you can work, ask for time off, or turn on schedule texts.</div><a class="btn ghost" href="#me" style="margin-top:10px;display:block;text-align:center">My availability</a></section>`;
-    return `<div><h1>${first?'Hi '+esc(first)+'!':'My Dashboard'}</h1><div class="sub">${esc(new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}))}</div></div><div class="dgrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">${shiftCard}${hbCard}${msgCard}${evCardD}${avCard}</div>`; }
+    return `<div><h1>${first?'Hi '+esc(first)+'!':'My Dashboard'}</h1><div class="sub">${esc(new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}))}</div></div><div class="dgrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">${shiftCard}${hbC}${msgC}${evCardD}${avCard}</div>`; }
   (function dashBar(){ const m=document.getElementById('main'); if(!m) return setTimeout(dashBar,300);
     const put=()=>{ if(!dashOn()||!['dash','team','me','book'].includes(S.panel)) return; if(m.firstElementChild&&m.firstElementChild.classList.contains('dashbar')) return;
       const L=[['dash','Overview'],['team','My Schedule']].concat(dashMe()?[['me','My Availability']]:[]).concat([['book','Handbook']]);
@@ -9542,7 +9543,7 @@ Dave and Rick</div></details></div>
         va.classList.toggle('on',r!=='owner'||inst); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=true;
         S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance';
         // View as an employee (Rick, Dec 11 2026: the screen didn't change): go to a page they can see, show everyone's shifts with theirs highlighted, and redraw.
-        if(emp){ S.tmWho=''; const cur=(location.hash.slice(1)||'').split('/')[0]; const nav=document.querySelector(`a[data-p="${cur}"]`); if(!nav||nav.hidden) location.hash='team'; }
+        if(emp){ S.tmWho=''; const cur=(location.hash.slice(1)||'').split('/')[0]; const nav=document.querySelector(`a[data-p="${cur}"]`); if(!nav||nav.hidden||['dash','team','me','book'].includes(cur)) location.hash=dashOn()?'dash':'team'; if(cur==='dash') render(); }
         route(); render(); }); } }
   applyTabs();
   { const want=S.reqHash; S.reqHash=''; if(location.hash==='#admin'||location.hash==='#costs') route(); else if(['admin','costs','sched'].includes(want)){ try{ history.replaceState(null,'','#'+want); }catch(x){} route(); } } // re-open the requested tab once the sign-in role is known (Rick, Dec 9 2026: Build landed on Glance after a refresh and its tab link stopped working)
