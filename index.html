@@ -6089,10 +6089,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(S.acc&&S.acc.grants&&['act_ev_edit','act_ev_delete','act_ev_checkin','act_band_costs','act_ev_media','act_ev_media_auto','act_area'].some(k=>S.acc.grants[k])) extra.push('events');
     if(S.acc&&S.acc.grants&&S.acc.grants.act_screens) extra.push('screens');
     if(S.acc&&S.acc.grants&&(S.acc.grants.cams||S.acc.grants.act_cams_setup)) extra.push('tvs');
-    if(S.acc&&S.acc.builtin===false) return [...new Set([...extra,'msgs','book'])];
+    if(S.acc&&S.acc.builtin===false) return [...new Set(['dash',...extra,'msgs','book','team','me'])]; /* custom roles get My Dashboard too (Rick, Dec 24 2026) */
     return [...new Set([...baseLimitedTabs(),...extra])]; };
   const baseLimitedTabs=()=>{ const t=baseTabsFor(S.role); (S.extra||[]).forEach(r=>{ if(r!==S.role) baseTabsFor(r).forEach(x=>t.includes(x)||t.push(x)); }); return t; };
-  const baseTabsFor=role=>role==='employee'?(window.__hqMe&&window.__hqMe.instore?['team','msgs','book','events','reservations','club']:window.__hqMe&&window.__hqMe.demo?['dash','team','me','msgs','book','events','reservations']:['dash','team','me','msgs','book','events','reservations','club']):['inventory','team','msgs','book']; // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
+  const baseTabsFor=role=>role==='employee'?(window.__hqMe&&window.__hqMe.instore?['team','msgs','book','events','reservations','club']:window.__hqMe&&window.__hqMe.demo?['dash','team','me','msgs','book','events','reservations']:['dash','team','me','msgs','book','events','reservations','club']):['dash','inventory','team','me','msgs','book']; /* every login but the shared in-store one gets My Dashboard (Rick, Dec 24 2026) */ // first one = where that login opens (Rick, Dec 8 2026: employees open on Team Schedule)
   const getHidden=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const setHidden=a=>{ S.hiddenTabs=a; try{localStorage.setItem('hq.hidden',JSON.stringify(a));}catch(e){} if(window.__prefDoc) window.__prefDoc('tabs').set({hidden:a,updatedAt:new Date().toISOString()}).catch(()=>{}); };
   // Build Schedule is owners-only for now (Rick, Dec 11 2026: until we're ready to publish from Catch HQ). Set true to give GMs Build again.
