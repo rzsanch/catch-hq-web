@@ -9152,18 +9152,20 @@ Dave and Rick</div></details></div>
     $('prev').disabled = !daily || S.idx>=S.days.length-1; $('next').disabled = !daily || S.idx<=0;
     $('dlabel').textContent = daily ? (S.day? fmtDay(S.day.date)+(S.day.partial?' · so far'+(S.day.asOf?' ('+S.day.asOf+')':''):'') : (S.ok?'No data':'Loading…')) : 'Upcoming';
     const m=$('main');
-    if(daily && !S.day){ m.innerHTML = `<div class="empty">${S.ok?'The first daily report lands here after the 5:23 AM audit.':'Loading the latest day…'}</div>`; return; }
+    if(daily && !S.day){ const lv=S.ok && S.panel==='glance' && window.liveCan && window.liveCan(); const on=lv && lsGet('hq.glancetoday','0')==='1';
+      m.innerHTML = (lv? `<div class="perfpick" style="margin:0 0 12px"><button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button></div>` : '') + (on? liveView() : `<div class="empty">${S.ok?'The first daily report lands here after the 5:23 AM audit.':'Loading the latest day…'}</div>`); return; }
     if(S.panel==='tipouts' && S.tipView==='week'){ m.innerHTML = tipSwitch() + tipWeek(); return; }
     if(S.panel==='tipouts' && S.tipView==='boh' && can('act_boh_pool')){ m.innerHTML = tipSwitch() + bohView(); return; }
     if(S.panel==='tipouts' && S.tipView==='audit' && can('act_tip_audit')){ m.innerHTML = tipSwitch() + tipAudit(); return; }
     if(S.panel==='costs'){ if(!gr('costs')){ m.innerHTML='<div class="empty">Owners only.</div>'; return; } costSub(); m.innerHTML = costsView(); return; }
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? window.perfSel('day',S.days.map(d=>fmtDay(d)),S.idx,'Day') : '');
-    if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
+    // The ● Today button shows even when the previous day was closed or had no sales (Rick, Dec 26 2026).
     if(daily && S.panel==='glance' && window.liveCan && window.liveCan()){ const on=lsGet('hq.glancetoday','0')==='1';
       const btn=`<button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button>`;
       const bar=dbar.replace('<div class="perfpick" style="margin:0 0 12px">','<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">').replace(/<\/label><\/div>$/,'</label>'+btn+'</div>');
-      m.innerHTML = bar + (on? liveView() : glance(S.day)); return; }
+      m.innerHTML = bar + (on? liveView() : isClosedDay(S.day)? closedDay(S.day) : glance(S.day)); return; }
+    if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
     S.discInBar = daily && S.panel==='discounts';
     if(S.discInBar){ m.innerHTML = dbar.replace('<div class="perfpick" style="margin:0 0 12px">','<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">').replace(/<\/label><\/div>$/,'</label>'+discTabs(lsGet('hq.disctab','disc'))+'</div>') + discounts(S.day); return; }
     if(daily){ m.innerHTML = dbar + {glance:()=>glance(S.day),drawers:()=>drawers(S.day),tipouts:()=>tipouts(S.day),discounts:()=>discounts(S.day)}[S.panel](); return; }
