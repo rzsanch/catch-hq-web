@@ -1,105 +1,75 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=1920,height=1080">
-<title>The Fishermen's Catch · Happy New Year</title>
-<!-- New Year's Eve frame around the free Times Square webcast, for the Catch HQ Screen app (Rick, Dec 26 2026).
-     The stream is the organizers' public embed, credited as they ask. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Happy New Year · The Fishermen's Catch</title>
 <style>
 @font-face{font-family:Cinzel;src:url(cinzel-latin-600-normal.woff2) format('woff2');font-weight:600}
 @font-face{font-family:CinzelDeco;src:url(cinzel-decorative-latin-700-normal.woff2) format('woff2');font-weight:700}
-@font-face{font-family:Vibes;src:url(great-vibes-latin-400-normal.woff2) format('woff2')}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b1c}
-.stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;
-  background:radial-gradient(ellipse at 50% 40%,#13254d 0%,#0a1530 55%,#050b1c 100%);color:#f6e7b8;font-family:Cinzel,Georgia,serif}
-.gold{background:linear-gradient(180deg,#fff3c4 0%,#f1cf6e 35%,#c9962e 65%,#f6dc8c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.top{position:absolute;left:0;right:0;top:22px;height:150px;display:flex;align-items:center;justify-content:center;gap:34px}
-.top img{height:140px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
-.welcome{text-align:left}
-.welcome .w1{font-family:Vibes,cursive;font-size:64px;line-height:1;color:#f1cf6e}
-.welcome .w2{font-family:CinzelDeco,serif;font-size:60px;line-height:1.05;letter-spacing:2px}
-.frame{position:absolute;left:300px;top:186px;width:1320px;height:742px;padding:10px;box-sizing:border-box;
-  background:linear-gradient(135deg,#fff0b8,#c9962e 30%,#f6dc8c 50%,#a87420 75%,#f1cf6e);border-radius:10px;
-  box-shadow:0 0 0 3px #050b1c,0 0 0 6px #c9962e,0 18px 60px rgba(0,0,0,.7)}
-.frame .inner{position:relative;width:100%;height:100%;background:#000;border-radius:4px;overflow:hidden}
-.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.frame .wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
-.frame .wait b{font-family:CinzelDeco,serif;font-size:58px}
-.frame .wait span{font-size:30px;color:#cfd8ee}
-.side{position:absolute;top:200px;width:270px;text-align:center}
-.side.l{left:18px}.side.r{right:18px}
-.side .big{font-family:CinzelDeco,serif;font-size:54px;line-height:1.05}
-.side .small{font-size:26px;line-height:1.35;color:#e9dcae;margin-top:14px}
-.side .count{font-family:CinzelDeco,serif;font-size:64px;margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.side hr{border:0;height:2px;margin:26px 30px;background:linear-gradient(90deg,transparent,#c9962e,transparent)}
-.bottom{position:absolute;left:0;right:0;top:944px;text-align:center}
-.bottom .hny{font-family:CinzelDeco,serif;font-size:74px;letter-spacing:4px;line-height:1}
-.bottom .credit{font-size:20px;color:#9fb0d6;margin-top:10px;letter-spacing:1px}
-.spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffe9a6;box-shadow:0 0 12px 4px rgba(255,214,110,.7);animation:tw 3s infinite ease-in-out}
-@keyframes tw{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.2)}}
-</style></head>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#0b1430}
+.art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 2.5s ease}
+.art.on{opacity:1}
+#box{position:absolute;background:#020511;overflow:hidden;transition:left 2.5s ease,top 2.5s ease,width 2.5s ease,height 2.5s ease}
+#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;color:#f4d27a;font-family:Cinzel,serif}
+.wait b{font-family:CinzelDeco,serif;font-size:54px;font-weight:700}
+.wait span{font-size:28px;color:#d6dcf0}
+#tag{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;pointer-events:none}
+#tag div{display:flex;align-items:center;gap:14px;padding:8px 26px 9px;border-radius:30px;background:rgba(6,10,26,.62);border:1.5px solid rgba(244,196,98,.75);font-family:Cinzel,serif;font-size:27px;font-weight:600;color:#f7e3ad;letter-spacing:.5px;text-shadow:0 1px 3px #000}
+#tag i{font-style:normal;display:flex;align-items:center;gap:7px;color:#fff;font-size:22px;background:#c4161c;padding:3px 11px 3px 9px;border-radius:6px;letter-spacing:1px}
+#tag i:before{content:'';width:10px;height:10px;border-radius:50%;background:#fff;animation:blink 1.4s infinite}
+#tag span{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+#tag small{font-size:13px;font-weight:600;color:rgba(255,240,205,.6);letter-spacing:.3px;margin-top:3px}
+@keyframes blink{50%{opacity:.25}}
+</style>
+</head>
 <body>
-<div class="stage" id="stage">
-  <div class="top">
-    <img src="/email/logo-patch.png" alt="The Fishermen's Catch">
-    <div class="welcome"><div class="w1">Welcome to</div><div class="w2 gold">The Fishermen's Catch</div></div>
-  </div>
-
-  <div class="side l">
-    <div class="big gold">Ring in<br>2027</div>
-    <div class="small">on the waterfront</div>
-    <hr>
-    <div class="small">Live music by</div>
-    <div class="big gold" style="font-size:40px;margin-top:6px">Total Recall</div>
-    <hr>
-    <div class="small">Champagne toast<br>at the 9 PM ball drop</div>
-  </div>
-
-  <div class="frame"><div class="inner">
-    <div class="wait" id="wait"><b class="gold">Live from Times Square</b><span>The webcast starts at 3 PM Pacific on December 31</span></div>
+<div id="stage">
+  <img class="art" id="a1" src="frame-gold.jpg" alt="">
+  <img class="art" id="a2" src="frame-tsq.jpg" alt="">
+  <img class="art" id="a3" src="frame-champagne.jpg" alt="">
+  <div id="box">
+    <div class="wait" id="wait"><b>Live from Times Square</b><span>The webcast starts at 3 PM Pacific on December 31</span></div>
     <iframe id="tsq" title="Times Square New Year's Eve live webcast" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
-  </div></div>
-
-  <div class="side r">
-    <div class="small" id="cdLabel">Ball drop in</div>
-    <div class="count gold" id="cd">--:--</div>
-    <hr>
-    <div class="small">Live from<br>Times Square,<br>New York</div>
-    <hr>
-    <div class="small">Thank you for<br>celebrating with us!</div>
-  </div>
-
-  <div class="bottom">
-    <div class="hny gold">Happy New Year!</div>
-    <div class="credit">Live webcast courtesy of One Times Square / Times Square Alliance</div>
+    <div id="tag"><div><i>LIVE</i><span>from Times Square, New York City<small>Webcast courtesy of One Times Square / Times Square Alliance</small></span></div></div>
   </div>
 </div>
 <script>
-// Fit the 1920x1080 stage to any screen.
-function fit(){ const s=Math.min(innerWidth/1920, innerHeight/1080), st=document.getElementById('stage');
-  st.style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`; }
-addEventListener('resize',fit); fit();
+// Three frames drawn by Jack on our bar sketch. Each has its own empty center box (in 1920x1080 pixels).
+const FRAMES=[
+  {el:'a1', box:[381,174,1507,782]},   // Black & Gold
+  {el:'a2', box:[381,188,1462,764]},   // Times Square
+  {el:'a3', box:[381,187,1461,764]}    // Champagne toast
+];
+// ?f=1|2|3 pins one frame (so each TV can show a different one). Default: rotate.
+// ?every=minutes changes the rotation (default 5). ?start=1|2|3 picks which frame a rotating TV starts on.
+const q=new URLSearchParams(location.search);
+const pin=parseInt(q.get('f'));
+const every=Math.max(1,parseFloat(q.get('every'))||5)*60000;
+let cur=(pin>=1&&pin<=3)?pin-1:((parseInt(q.get('start'))||1)-1)%3;
+const box=document.getElementById('box');
+function show(i){
+  FRAMES.forEach((f,k)=>document.getElementById(f.el).classList.toggle('on',k===i));
+  const [x0,y0,x1,y1]=FRAMES[i].box;
+  Object.assign(box.style,{left:x0+'px',top:y0+'px',width:(x1-x0)+'px',height:(y1-y0)+'px'});
+}
+show(cur);
+if(!(pin>=1&&pin<=3)) setInterval(()=>{cur=(cur+1)%3;show(cur);},every);
 
-// The official embed (TSQ.org webcast page). Load it, and reload it every 20 minutes in case the stream hiccups.
+// Scale the 1920x1080 stage to the screen.
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);const st=document.getElementById('stage');
+  st.style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`;}
+addEventListener('resize',fit);fit();
+
+// Official Times Square webcast embed. The video never reloads when the frame changes;
+// it reloads every 20 minutes only in case the stream hiccups.
 const SRC='https://balldropshere.com/embed/balldropshere?only=live-video';
 const fr=document.getElementById('tsq');
-function load(){ fr.src=SRC+'&t='+Date.now(); }
-fr.addEventListener('load',()=>{ document.getElementById('wait').style.display='none'; });
-load(); setInterval(load,20*60*1000);
-
-// Countdown to the ball drop: midnight Eastern = 9 PM Pacific, Dec 31 2026.
-const DROP=Date.parse('2027-01-01T05:00:00Z');
-function tick(){ const ms=DROP-Date.now(), el=document.getElementById('cd'), lab=document.getElementById('cdLabel');
-  if(ms<=0){ lab.textContent='Welcome'; el.textContent='2027'; return; }
-  const s=Math.floor(ms/1000), h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
-  el.textContent = h>=24 ? Math.ceil(h/24)+' days' : h>0 ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; }
-tick(); setInterval(tick,1000);
-
-// A few soft sparkles around the frame.
-const st=document.getElementById('stage');
-for(let i=0;i<26;i++){ const d=document.createElement('div'); d.className='spark';
-  const edge=Math.random(); let x,y;
-  if(edge<.5){ x=290+Math.random()*1340; y=Math.random()<.5?178+Math.random()*10:930+Math.random()*10; }
-  else { x=Math.random()<.5?290:1622; y=180+Math.random()*750; }
-  d.style.left=x+'px'; d.style.top=y+'px'; d.style.animationDelay=(Math.random()*3)+'s'; st.appendChild(d); }
+function load(){fr.src=SRC+'&t='+Date.now();}
+fr.addEventListener('load',()=>{document.getElementById('wait').style.display='none';});
+load();setInterval(load,20*60000);
 </script>
-</body></html>
+</body>
+</html>
