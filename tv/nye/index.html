@@ -22,6 +22,30 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #tag i:before{content:'';width:10px;height:10px;border-radius:50%;background:#fff;animation:blink 1.4s infinite}
 #tag span{display:flex;flex-direction:column;align-items:center;line-height:1.1}
 #tag small{font-size:13px;font-weight:600;color:rgba(255,240,205,.6);letter-spacing:.3px;margin-top:3px}
+
+@font-face{font-family:Vibes;src:url(great-vibes-latin-400-normal.woff2) format('woff2')}
+#promo{position:absolute;inset:0;background:radial-gradient(ellipse at 45% 40%,#16244d,#04081a 78%);color:#fff6e4;font-family:Cinzel,serif}
+.sl{position:absolute;left:0;top:0;bottom:0;right:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;transition:opacity 1.2s ease;padding-bottom:118px}
+.sl.on{opacity:1}
+.gold{background:linear-gradient(180deg,#fff1b8,#f4c462 45%,#b8862b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lbl{font-size:24px;letter-spacing:3px;color:#e9d9b0}
+.vibes{font-family:Vibes;font-size:76px;color:#f7dc8f;line-height:1.05;margin:6px 0 8px}
+.body{font-size:24px;line-height:1.55;color:#f3e6c4}
+.body .gold{font-family:CinzelDeco,serif;font-size:32px}
+.call{margin-top:10px;font-size:26px;color:#f7e3ad}
+#cdwrap{position:absolute;left:0;right:200px;bottom:26px;display:flex;flex-direction:column;align-items:center}
+#cdwrap .lbl{font-size:17px;margin-bottom:6px}
+.cd{display:flex;gap:18px}
+.cd div{width:118px;padding:6px 0 4px;border:2px solid #c9a24a;border-radius:12px;background:rgba(0,0,0,.35);text-align:center}
+.cd b{display:block;font-family:CinzelDeco,serif;font-size:52px;line-height:1}
+.cd span{font-size:15px;letter-spacing:2px;color:#d8c89e}
+.qr{position:absolute;right:28px;top:50%;transform:translateY(-50%);width:160px;text-align:center;font-size:17px;line-height:1.3;color:#f7e3ad}
+.qr img{width:146px;display:block;margin:0 auto 8px;border:7px solid #fff6e4;border-radius:8px}
+.dots{position:absolute;left:0;right:200px;top:16px;display:flex;justify-content:center;gap:10px}
+.dots i{width:10px;height:10px;border-radius:50%;background:rgba(244,196,98,.3)}.dots i.on{background:#f4c462}
+#chip{position:absolute;right:18px;top:16px;padding:6px 16px 8px;border-radius:12px;background:rgba(6,10,26,.72);border:1.5px solid #c9a24a;text-align:center;display:none}
+#chip span{display:block;font-size:15px;letter-spacing:2px;color:#e9d9b0}
+#chip b{font-family:CinzelDeco,serif;font-size:38px}
 @keyframes blink{50%{opacity:.25}}
 </style>
 </head>
@@ -34,6 +58,22 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
   <div id="box">
     <div class="wait" id="wait"><b>Live from Times Square</b><span>The webcast starts at 3 PM Pacific on December 31</span></div>
     <iframe id="tsq" title="Times Square New Year's Eve live webcast" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+    <div id="promo">
+      <div class="dots"><i></i><i></i><i></i><i></i></div>
+      <div class="sl"><div class="lbl">New Year's Eve · Thursday 12/31</div><div class="vibes">Ring in 2027 with us!</div>
+        <div class="body">Dinner, live music and the Times Square ball drop<br>on our screens, right here on the waterfront</div></div>
+      <div class="sl"><div class="lbl">New Year's Eve Dinner</div><div class="vibes">Three Courses from $39</div>
+        <div class="body">Starter · Entrée · Dessert<br>Our regular menu is available too</div></div>
+      <div class="sl"><div class="lbl">Live on New Year's Eve</div><div class="vibes" style="font-size:64px">Live Music by</div>
+        <div class="body"><span class="gold" style="font-size:46px">Total Recall</span><br>starting 6:30 PM</div></div>
+      <div class="sl"><div class="lbl">Ball Drop at 9 PM Pacific</div><div class="vibes">Champagne Toast</div>
+        <div class="body">A glass of champagne for everyone<br>as the ball drops in Times Square</div></div>
+      <div id="cdwrap"><div class="lbl" id="cdlbl">COUNTDOWN TO THE BALL DROP</div><div class="cd">
+        <div><b class="gold" id="cdd">0</b><span>DAYS</span></div><div><b class="gold" id="cdh">00</b><span>HOURS</span></div>
+        <div><b class="gold" id="cdm">00</b><span>MINUTES</span></div><div><b class="gold" id="cds">00</b><span>SECONDS</span></div></div></div>
+      <div class="qr"><img src="qr-reserve.png" alt="">Scan to reserve<br><span style="font-size:15px;color:#d8c89e">or call<br>(805) 985-6200</span></div>
+    </div>
+    <div id="chip"><span>BALL DROP IN</span><b class="gold" id="chipt">--:--</b></div>
     <div id="tag"><div><i>LIVE</i><span>from Times Square, New York City<small>Webcast courtesy of One Times Square / Times Square Alliance</small></span></div></div>
   </div>
 </div>
@@ -85,13 +125,30 @@ function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);const st=docum
   st.style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`;}
 addEventListener('resize',fit);fit();
 
-// Official Times Square webcast embed. The video never reloads when the frame changes;
-// it reloads every 20 minutes only in case the stream hiccups.
+// Before the webcast (until 2:55 PM Pacific Dec 31) the box shows the promo slides with a countdown.
+// From then on it plays the official Times Square webcast with a small countdown chip. ?mode=live|promo overrides.
+const DROP=Date.parse('2027-01-01T05:00:00Z'), LIVE_AT=Date.parse('2026-12-31T22:55:00Z');
+const mode=q.get('mode'); const isLive=()=>mode==='live'||(mode!=='promo'&&Date.now()>=LIVE_AT);
 const SRC='https://balldropshere.com/embed/balldropshere?only=live-video';
-const fr=document.getElementById('tsq');
+const fr=document.getElementById('tsq'),promoEl=document.getElementById('promo'),tag=document.getElementById('tag'),wait=document.getElementById('wait'),chip=document.getElementById('chip');
+let live=null,reloadT=null;
 function load(){fr.src=SRC+'&t='+Date.now();}
-fr.addEventListener('load',()=>{document.getElementById('wait').style.display='none';});
-load();setInterval(load,20*60000);
+fr.addEventListener('load',()=>{if(live)wait.style.display='none';});
+function setMode(){const L=isLive();if(L===live)return;live=L;
+  promoEl.style.display=L?'none':'block';tag.style.display=L?'flex':'none';chip.style.display=L?'block':'none';
+  if(L){wait.style.display='flex';load();reloadT=setInterval(load,20*60000);}else{fr.removeAttribute('src');wait.style.display='none';clearInterval(reloadT);}}
+const p2=n=>String(n).padStart(2,'0');
+function clock(){setMode();const ms=DROP-Date.now();
+  if(ms<=0){document.getElementById('cdlbl').textContent='HAPPY NEW YEAR!';['cdd','cdh','cdm','cds'].forEach(i=>document.getElementById(i).textContent='0');
+    chip.querySelector('span').textContent='WELCOME';document.getElementById('chipt').textContent='2027';return;}
+  const t=Math.floor(ms/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),sec=t%60;
+  document.getElementById('cdd').textContent=d;document.getElementById('cdh').textContent=p2(h);document.getElementById('cdm').textContent=p2(m);document.getElementById('cds').textContent=p2(sec);
+  document.getElementById('chipt').textContent=(h+d*24?(h+d*24)+':':'')+p2(m)+':'+p2(sec);}
+clock();setInterval(clock,1000);
+// Promo slides take turns every 12 seconds.
+const SL=[...document.querySelectorAll('.sl')],DT=[...document.querySelectorAll('.dots i')];let si=(cur)%SL.length;
+function slide(){SL.forEach((e,k)=>e.classList.toggle('on',k===si));DT.forEach((e,k)=>e.classList.toggle('on',k===si));si=(si+1)%SL.length;}
+slide();setInterval(slide,12000);
 </script>
 </body>
 </html>
