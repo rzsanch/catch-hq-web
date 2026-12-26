@@ -30,6 +30,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
   <img class="art" id="a1" src="frame-gold.jpg" alt="">
   <img class="art" id="a2" src="frame-tsq.jpg" alt="">
   <img class="art" id="a3" src="frame-champagne.jpg" alt="">
+  <canvas id="fx" width="1920" height="1080" style="position:absolute;inset:0;pointer-events:none"></canvas>
   <div id="box">
     <div class="wait" id="wait"><b>Live from Times Square</b><span>The webcast starts at 3 PM Pacific on December 31</span></div>
     <iframe id="tsq" title="Times Square New Year's Eve live webcast" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
@@ -57,6 +58,27 @@ function show(i){
 }
 show(cur);
 if(!(pin>=1&&pin<=3)) setInterval(()=>{cur=(cur+1)%3;show(cur);},every);
+
+
+// Falling confetti over the frame art only (never over the video box). ?confetti=0 turns it off.
+if(q.get('confetti')!=='0'){
+  const cv=document.getElementById('fx'),cx=cv.getContext('2d');
+  const COL=['#ffd85e','#fff2b3','#ffffff','#f0f0f7','#c9ced9','#ffcf40','#e4b23a','#ffffff'];
+  const P=[];for(let i=0;i<230;i++)P.push(mk(true));
+  function mk(any){return{x:Math.random()*1920,y:any?Math.random()*1080:-20-Math.random()*200,w:11+Math.random()*10,h:6+Math.random()*6,
+    vy:0.6+Math.random()*1.3,vx:-0.3+Math.random()*0.6,a:Math.random()*6.28,va:-0.05+Math.random()*0.1,sw:Math.random()*6.28,c:COL[(Math.random()*COL.length)|0]};}
+  function tick(){
+    cx.clearRect(0,0,1920,1080);
+    const b=box.getBoundingClientRect(),st=document.getElementById('stage').getBoundingClientRect(),k=1920/st.width;
+    const bx=(b.left-st.left)*k,by=(b.top-st.top)*k,bw=b.width*k,bh=b.height*k;
+    cx.save();cx.beginPath();cx.rect(0,0,1920,1080);cx.rect(bx+bw,by,-bw,bh);cx.clip('evenodd');
+    for(const p of P){p.y+=p.vy;p.sw+=0.03;p.x+=p.vx+Math.sin(p.sw)*0.6;p.a+=p.va;
+      if(p.y>1100)Object.assign(p,mk(false));
+      cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.scale(1,Math.abs(Math.cos(p.a*1.7))+0.15);
+      cx.fillStyle=p.c;cx.globalAlpha=1;cx.shadowColor='rgba(0,0,0,.55)';cx.shadowBlur=3;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h);cx.restore();}
+    cx.restore();requestAnimationFrame(tick);}
+  tick();
+}
 
 // Scale the 1920x1080 stage to the screen.
 function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);const st=document.getElementById('stage');
