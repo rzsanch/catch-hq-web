@@ -15,7 +15,8 @@ window.OB_MODS=[
   {k:'sched',t:'Scheduling',d:'Build schedules, team schedule app, time off, availability, shift trades, schedule texts & emails'},
   {k:'tips',t:'Tips',d:'Server tip-out audit and back-of-house tip pool'},
   {k:'staff',t:'Staff Hub',d:'Team messages, handbook signing, staff ID card'},
-  {k:'events',t:'Events & Bookings',d:'Events calendar, online booking pages, TV screen slides'},
+  {k:'events',t:'Events & Bookings',d:'Events calendar, online booking and reservation pages, guest confirmations and reminders, booking numbers'},
+  {k:'screens',t:'Screens & Sound',d:'TV screen slides and playlists, menu boards, music and sound zones'},
   {k:'marketing',t:'Marketing',d:'Social posts, stories and email campaigns, done for you'}];
 window.OB_DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 window.OB_Q=[
@@ -98,7 +99,7 @@ window.OB_Q=[
       {k:'menus',l:'Menus',t:'rows',c:[['name','Menu (e.g. Lunch, Dinner, Happy Hour, Kids)'],['link','Link or file name']]},
       {k:'printer',l:'Printer and paper for in-house menus'},
       {k:'pricing',l:'Who approves price changes?'}]},
-    {k:'tv',t:'TV screens',m:['events'],f:[
+    {k:'tv',t:'TV screens',m:['screens'],f:[
       {k:'tvs',l:'Screens',t:'rows',c:[['name','Name (e.g. TV 1 Menu)'],['where','Where it hangs'],['use','Use (menu / promo / sports)'],['dev','Device (Fire Stick, smart TV…)'],['orient','Landscape or portrait']]},
       {k:'signage',l:'Current signage service',t:'select',o:['None','OptiSigns','Yodeck','ScreenCloud','Other']},
       {k:'tvhours',l:'Screens should be on',ph:'e.g. 10:30 AM – 9:30 PM'}]},
