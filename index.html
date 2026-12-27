@@ -8948,7 +8948,7 @@ Dave and Rick</div></details></div>
     const TG=!!S.sbTgt, pill=(cls,txt,title)=>`<span class="sblp ${cls}"${title?` title="${esc(title)}"`:''}>${txt}</span>`;
     const fd=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric',year:'2-digit'});
     const OV=sbSetV('salesOverrides',{})||{};
-    const D=Object.fromEntries(days.map(day=>{ const L=LAB&&LAB[day]; const x=live.filter(r=>r.start.slice(0,10)===day);
+    const tmS=window.TLm(); /* labor includes employer payroll taxes (Rick & Dave, Dec 27 2026) */ const D=Object.fromEntries(days.map(day=>{ const L0=LAB&&LAB[day], L=L0?{...L0,cost:+L0.cost*tmS,actualLaborPct:L0.actualLaborPct!=null?+L0.actualLaborPct*tmS:null}:L0; const x=live.filter(r=>r.start.slice(0,10)===day);
       const o={hrs:x.reduce((a,r)=>a+sbHrs(r.start,r.end),0), st:new Set(x.map(r=>r.user_id)).size, L};
       if(L){ const ovd=OV[day], hol=!ovd&&(HOL(day)||HOL(L.lyDate||'')), tgt=ovd?+ovd.amt:(L.ly?L.ly*(1+grow/100):null), goal=dGoal(day);
         Object.assign(o,{ovd,hol,tgt:hol?null:tgt,goal,pct:tgt&&!hol?L.cost/tgt*100:null,act:L.actual!=null?+L.actual:null,aPct:L.actualLaborPct!=null?+L.actualLaborPct:null,bud:tgt&&!hol?tgt*goal/100:null,
