@@ -3035,6 +3035,23 @@ var qrcode = function() {
       return;
     }
     if (e.target.closest('[data-signout]')) signOut();
+    // Check for updates (Rick, Dec 27 2026). In the phone app: ask the app to look for a newer version and restart into it.
+    // In a browser: load the newest page from the website.
+    if (e.target.closest('[data-hqupd]')) {
+      const st = document.querySelector('[data-hqupdst]'), b = e.target.closest('[data-hqupd]');
+      const say = t => { if (st) st.textContent = t; };
+      const nv = window.__hqNative || {};
+      if (window.ReactNativeWebView && nv.canUpdate) {
+        b.disabled = true; say('Checking for updates…');
+        window.__hqUpdReply = r => { const T = { current: "You're up to date" + (nv.updLabel ? ' (' + nv.updLabel + ')' : '') + '.', downloading: 'Downloading the new version…', restarting: 'Restarting with the new version…', error: "Couldn't check right now. Try again in a minute.", dev: 'Updates are off in this test build.' }; say(T[r] || r); if (r !== 'downloading' && r !== 'restarting') b.disabled = false; };
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'checkUpdate' }));
+      } else if (window.ReactNativeWebView) {
+        say('This app version updates itself when you close and reopen it.');
+      } else {
+        b.disabled = true; say('Loading the newest version…');
+        fetch('/?v=' + Date.now(), { cache: 'no-store' }).catch(() => {}).finally(() => location.reload());
+      }
+    }
   });
   new MutationObserver(() => {
     const t = document.getElementById('teamcard');
@@ -3048,7 +3065,8 @@ var qrcode = function() {
     const a = document.getElementById('acctcard');
     if (a && !a.dataset.filled) {
       a.dataset.filled = '1';
-      a.innerHTML = `<div class="note">Signed in as <b>${esc(me.name || me.email)}</b> (${esc(me.email)})</div><div class="bagbtns"><button type="button" class="btn ghost" data-signout>Sign out</button></div>`;
+      const nv = window.__hqNative || {};
+      a.innerHTML = `<div class="note">Signed in as <b>${esc(me.name || me.email)}</b> (${esc(me.email)})</div><div class="bagbtns"><button type="button" class="btn ghost" data-hqupd>Check for updates</button><button type="button" class="btn ghost" data-signout>Sign out</button></div><div class="note" data-hqupdst style="margin-top:6px">${nv.updLabel ? 'App version: ' + esc(nv.updLabel) : ''}</div>`;
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
 
