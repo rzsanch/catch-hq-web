@@ -47,6 +47,8 @@
   .btn:disabled{opacity:.5;cursor:default}
   .status{position:sticky;bottom:0;background:rgba(245,243,238,.96);border-top:1px solid var(--line);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
   .ok{color:var(--good);font-weight:600}.err{color:#b42318;font-weight:600}
+  .obmods{display:grid;gap:8px}.obmodh{font-weight:700;margin-top:6px;display:flex;gap:8px;align-items:center}.obmodh span{font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--zebra);color:var(--muted)}
+  .obmod{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff}.obmod input{width:auto;min-height:0;margin-top:3px}.obmod b{display:block}.obmod small{color:var(--muted)}.obmod.core{background:#f3f7f6;cursor:default}.obmod:has(input:checked):not(.core){border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
   .shield{display:flex;gap:10px;align-items:flex-start;background:#fff8e6;border:1px solid #f1dfae;border-radius:12px;padding:10px 12px;font-size:.92rem}
 </style>
 </head>
@@ -63,7 +65,8 @@
 (function(){
   const SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
   const token=new URLSearchParams(location.search).get('t')||'';
-  const OB=window.OB_Q||[], DAYS=window.OB_DAYS||[];
+  const DAYS=window.OB_DAYS||[]; let OB=window.OB_Q||[];
+  const vis=()=>{ OB=window.OB_VISIBLE?window.OB_VISIBLE(D):(window.OB_Q||[]); return OB; };
   const app=document.getElementById('app'), st=document.getElementById('status'), savedEl=document.getElementById('saved'), subBtn=document.getElementById('submit');
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let D={}, sec=OB[0]&&OB[0].k, dirty=false, timer=null, submitted=false, name='';
@@ -75,11 +78,12 @@
     const lab='<label class="lab" for="'+id+'">'+esc(f.l)+rq+'</label>';
     if(f.t==='area') return '<div class="f wide">'+lab+'<textarea id="'+id+'" data-k="'+nm+'"'+ph+'>'+esc(v||'')+'</textarea></div>';
     if(f.t==='select') return '<div class="f">'+lab+'<select id="'+id+'" data-k="'+nm+'"><option value="">Choose…</option>'+f.o.map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></div>';
+    if(f.t==='mods') return '<fieldset class="f wide"><legend class="lab">'+esc(f.l)+rq+'</legend><p class="note" style="margin:0 0 8px">Basics come with every HQ. Add any extras you want; you can change this later. The questions after this step match what you pick.</p>'+window.OB_MODS_HTML(nm,v,esc)+'</fieldset>';
     if(f.t==='multi'){ const a=Array.isArray(v)?v:[]; return '<fieldset class="f wide"><legend class="lab">'+esc(f.l)+rq+'</legend><div class="chips">'+f.o.map(o=>'<label class="chip"><input type="checkbox" data-m="'+nm+'" value="'+esc(o)+'"'+(a.includes(o)?' checked':'')+'> '+esc(o)+'</label>').join('')+'</div></fieldset>'; }
     if(f.t==='week'){ const w=v&&typeof v==='object'?v:{}; return '<fieldset class="f wide"><legend class="lab">'+esc(f.l)+rq+'</legend><table class="wk"><thead><tr><th></th><th>Opens</th><th>Closes</th><th>Closed</th></tr></thead><tbody>'+DAYS.map(d=>{ const x=w[d]||{}; return '<tr><th>'+d+'</th><td><input type="time" data-w="'+nm+'|'+d+'|o" value="'+esc(x.o||'')+'" aria-label="'+d+' opens"></td><td><input type="time" data-w="'+nm+'|'+d+'|c" value="'+esc(x.c||'')+'" aria-label="'+d+' closes"></td><td><input type="checkbox" data-w="'+nm+'|'+d+'|x"'+(x.x?' checked':'')+' aria-label="'+d+' closed"></td></tr>'; }).join('')+'</tbody></table></fieldset>'; }
     if(f.t==='rows'){ const rows=Array.isArray(v)&&v.length?v:[{}]; return '<fieldset class="f wide"><legend class="lab">'+esc(f.l)+rq+'</legend><div class="rows">'+rows.map((r,i)=>'<div class="row">'+f.c.map(([ck,cl,ct])=>'<input type="'+(ct||'text')+'" data-r="'+nm+'|'+i+'|'+ck+'" value="'+esc(r[ck]||'')+'" placeholder="'+esc(cl)+'" aria-label="'+esc(cl)+'">').join('')+'<button type="button" class="x" data-del="'+nm+'|'+i+'" aria-label="Remove row">✕</button></div>').join('')+'</div><button type="button" class="add" data-add="'+nm+'">+ Add another</button></fieldset>'; }
     return '<div class="f">'+lab+'<input id="'+id+'" type="'+(f.t||'text')+'" data-k="'+nm+'" value="'+esc(v??'')+'"'+ph+(f.t==='number'?' step="any"':'')+'></div>'; }
-  function render(){ const si=Math.max(0,OB.findIndex(s=>s.k===sec)), s=OB[si], all=prog();
+  function render(){ vis(); const si=Math.max(0,OB.findIndex(s=>s.k===sec)), s=OB[si], all=prog();
     app.innerHTML='<div class="card"><div class="shield"><span aria-hidden="true">🔒</span><span>Please <b>never type passwords, API keys, or card or bank numbers</b> here. When we need access to a system, you add us as a user and we take it from there.</span></div>'+
       '<div class="bar" role="img" aria-label="'+all.n+' of '+all.t+' answered"><i style="width:'+Math.round(all.n/Math.max(1,all.t)*100)+'%"></i></div><div class="note">'+all.n+' of '+all.t+' answered · '+all.rqd+' of '+all.rq+' required (<span class="req">*</span>). Skip anything you\'re not sure about.</div>'+
       '<div class="secs" role="tablist">'+OB.map(x=>{ const p=prog(x); return '<button type="button" role="tab" aria-selected="'+(x.k===s.k)+'" class="sec'+(x.k===s.k?' on':'')+(p.rq&&p.rqd===p.rq?' done':'')+'" data-sec="'+x.k+'">'+esc(x.t)+'<small>'+p.n+'/'+p.t+'</small></button>'; }).join('')+'</div></div>'+
@@ -97,7 +101,7 @@
     else if(t.matches('[data-w]')&&t.type!=='checkbox'){ const [p,d,c]=t.dataset.w.split('|'), [s,k]=p.split('.'); D[s]=D[s]||{}; const w=D[s][k]&&typeof D[s][k]==='object'?D[s][k]:{}; w[d]={...(w[d]||{}),[c]:t.value}; D[s][k]=w; touch(); } });
   document.addEventListener('change',e=>{ const t=e.target;
     if(t.matches('select[data-k]')) set(t.dataset.k,t.value);
-    else if(t.matches('[data-m]')){ const p=t.dataset.m; set(p,[...document.querySelectorAll('[data-m="'+p+'"]:checked')].map(x=>x.value)); }
+    else if(t.matches('[data-m]')){ const p=t.dataset.m; set(p,[...document.querySelectorAll('[data-m="'+p+'"]:checked')].map(x=>x.value)); if(p==='plan.mods') render(); }
     else if(t.matches('[data-w]')&&t.type==='checkbox'){ const [p,d]=t.dataset.w.split('|'), [s,k]=p.split('.'); D[s]=D[s]||{}; const w=D[s][k]&&typeof D[s][k]==='object'?D[s][k]:{}; w[d]={...(w[d]||{}),x:t.checked}; D[s][k]=w; touch(); } });
   document.addEventListener('click',async e=>{ const t=e.target.closest('[data-sec],[data-add],[data-del],[data-submit],#submit'); if(!t) return;
     if(t.dataset.sec){ if(dirty) save(false); sec=t.dataset.sec; render(); window.scrollTo({top:0,behavior:'smooth'}); return; }
