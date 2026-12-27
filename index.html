@@ -3832,10 +3832,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const kind=`<div class="seg" role="tablist" aria-label="Food or bar">${[['food','Food'],['bar','Bar']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${V.kind===k}" class="${V.kind===k?'on':''}" data-vendkind="${k}">${l}</button>`).join('')}</div>`;
     const seg=T.length>1?`<div class="seg" role="tablist" aria-label="Vendors section">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${V.tab===k}" class="${V.tab===k?'on':''}" data-vendtab="${k}">${l}</button>`).join('')}</div>`:'';
     const useKind=V.tab==='sum'||V.tab==='inv'||(V.tab==='price'&&V.pview==='item');
-    const top=head+`<div class="costsegs no-print">${useKind?kind:''}${seg}</div>`;
+    const pvs=V.tab==='price'?`<div class="seg" role="tablist" aria-label="Price view">${[['chg','Changes by invoice'],['item','Item price history']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${V.pview===k}" class="${V.pview===k?'on':''}" data-vendpview="${k}">${l}</button>`).join('')}</div>`:'';
+    const top=head+`<div class="costsegs no-print">${seg}${pvs}${useKind?kind:''}</div>`;
     if(V.tab==='snap') return top+invoiceMgmt();
     if(V.tab==='details') return top+`<section class="card"><h2>Vendor details</h2>${admVendors()}</section>`;
-    const pv=V.tab==='price'?`<div class="seg no-print" role="tablist" aria-label="Price view" style="margin:0 0 10px">${[['chg','Changes by invoice'],['item','Item price history']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${V.pview===k}" class="${V.pview===k?'on':''}" data-vendpview="${k}">${l}</button>`).join('')}</div>`:'';
+    const pv='';
     if(V.tab==='price'&&V.pview!=='item') return top+pv+`<section class="card"><h2>Price changes</h2>${admPrices()}</section>`;
     const C=S.cost, ka=C.area, kt=C.tab; C.area=V.kind; C.tab=V.tab;
     try{
