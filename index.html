@@ -3709,6 +3709,23 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const t=new Date(d.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}).replace(',','');
     return `<div><h1>${t}</h1><div class="sub">${longDay(d.date)}</div></div>
     <section class="card" style="text-align:center;padding:40px 20px"><div style="font-size:40px;line-height:1">&#9875;</div><h2 style="margin:12px 0 6px">Restaurant closed on this day</h2><div class="sub">No sales, drawers, tip-outs or discounts to show.</div></section>`; }
+  // At a Glance as tiles (Rick, Dec 27 2026): every section on the page becomes a tile; tap it for a pop-up with the full section.
+  S.gTile=null;
+  window.gTiles=function(h){ const t=document.createElement('template'); t.innerHTML=h; const root=t.content; const top=root.querySelector(':scope > .tiles'); const made=[]; let first=null, open='';
+    [...root.children].forEach(el=>{ if(!el.matches('section.card,section.flags,details.card')) return;
+      const hd=el.querySelector('h2,summary'); const title=(hd?hd.textContent:'Details').replace(/\s+/g,' ').trim()||'Details';
+      const key=slug(title.replace(/[0-9$.,:%()+−-]+/g,' '))||('s'+made.length); const parts=title.split(/\s+·\s+/); const k=parts.shift(), n=parts.join(' · ');
+      made.push(`<button type="button" class="tile gtile" data-gtile="${esc(key)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">${esc(k)}</div>${n?`<div class="n" style="font-size:1.35em">${esc(n)}</div>`:''}<div class="sub" style="margin-top:6px;opacity:.8">Tap to open ›</div></button>`);
+      if(S.gTile===key){ const c=el.cloneNode(true); if(c.matches('details')) c.setAttribute('open',''); const h2=c.querySelector(':scope > h2'); if(h2) h2.remove(); c.classList.remove('card'); const w=document.createElement('div'); w.appendChild(c);
+        open=`<div class="sbmodal no-print" role="dialog" aria-modal="true" aria-label="${esc(k)}" data-gtback="1"><div class="card sbedit sbprof" style="max-width:min(1000px,96vw)"><div class="sbprofhd"><h2>${esc(title)}</h2><button type="button" class="mini" data-gtclose="1">Close</button></div>${w.innerHTML}</div></div>`; }
+      if(!first){ first=document.createElement('div'); first.className='tiles gtiles'; el.replaceWith(first); } else el.remove(); });
+    if(!made.length) return h;
+    if(S.gTile&&!open) S.gTile=null;
+    if(top){ top.insertAdjacentHTML('beforeend',made.join('')); if(first) first.remove(); } else first.innerHTML=made.join('');
+    const d=document.createElement('div'); d.appendChild(root); return d.innerHTML+open; };
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-gtile],[data-gtclose]'); if(t){ S.gTile=t.dataset.gtile||null; render(); return; }
+    if(S.gTile&&e.target.matches&&e.target.matches('[data-gtback]')){ S.gTile=null; render(); } });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.gTile){ S.gTile=null; render(); } });
   function glance(d){
     if(isClosedDay(d)) return closedDay(d);
     const g=d.glance; if(!g) return '<div class="empty">No scorecard for this day.</div>';
@@ -9213,9 +9230,9 @@ Dave and Rick</div></details></div>
     $('prev').disabled = !daily || S.idx>=S.days.length-1; $('next').disabled = !daily || S.idx<=0;
     $('dlabel').textContent = daily ? (S.day? fmtDay(S.day.date)+(S.day.partial?' · so far'+(S.day.asOf?' ('+S.day.asOf+')':''):'') : (S.ok?'No data':'Loading…')) : 'Upcoming';
     const m=$('main');
-    if(daily && !S.day && S.ok && S.panel==='glance' && window.liveCan && window.liveCan() && window.grKind && window.grKind()!=='day'){ m.innerHTML = window.grView(); return; }
+    if(daily && !S.day && S.ok && S.panel==='glance' && window.liveCan && window.liveCan() && window.grKind && window.grKind()!=='day'){ m.innerHTML = window.gTiles(window.grView()); return; }
     if(daily && !S.day){ const lv=S.ok && S.panel==='glance' && window.liveCan && window.liveCan(); const on=lv && lsGet('hq.glancetoday','0')==='1';
-      m.innerHTML = (lv? `<div class="perfpick" style="margin:0 0 12px"><button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button></div>` : '') + (on? liveView() : `<div class="empty">${S.ok?'The first daily report lands here after the 5:23 AM audit.':'Loading the latest day…'}</div>`); return; }
+      m.innerHTML = (lv? `<div class="perfpick" style="margin:0 0 12px"><button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button></div>` : '') + (on? window.gTiles(liveView()) : `<div class="empty">${S.ok?'The first daily report lands here after the 5:23 AM audit.':'Loading the latest day…'}</div>`); return; }
     if(S.panel==='tipouts' && S.tipView==='week'){ m.innerHTML = tipSwitch() + tipWeek(); return; }
     if(S.panel==='tipouts' && S.tipView==='boh' && can('act_boh_pool')){ m.innerHTML = tipSwitch() + bohView(); return; }
     if(S.panel==='tipouts' && S.tipView==='audit' && can('act_tip_audit')){ m.innerHTML = tipSwitch() + tipAudit(); return; }
@@ -9224,11 +9241,11 @@ Dave and Rick</div></details></div>
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? window.perfSel('day',S.days.map(d=>fmtDay(d)),S.idx,'Day') : '');
     // The ● Today button shows even when the previous day was closed or had no sales (Rick, Dec 26 2026).
-    if(daily && S.panel==='glance' && window.liveCan && window.liveCan() && window.grKind && window.grKind()!=='day'){ m.innerHTML = window.grView(); return; }
+    if(daily && S.panel==='glance' && window.liveCan && window.liveCan() && window.grKind && window.grKind()!=='day'){ m.innerHTML = window.gTiles(window.grView()); return; }
     if(daily && S.panel==='glance' && window.liveCan && window.liveCan()){ const on=lsGet('hq.glancetoday','0')==='1';
       const btn=`<button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button>`+(window.grSeg?window.grSeg():'');
       const bar=dbar.replace('<div class="perfpick" style="margin:0 0 12px">','<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">').replace(/<\/label><\/div>$/,'</label>'+btn+'</div>');
-      m.innerHTML = bar + (on? liveView() : isClosedDay(S.day)? closedDay(S.day) : glance(S.day)); return; }
+      m.innerHTML = bar + (on? window.gTiles(liveView()) : isClosedDay(S.day)? closedDay(S.day) : window.gTiles(glance(S.day))); return; }
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
     S.discInBar = daily && S.panel==='discounts';
     if(S.discInBar){ m.innerHTML = dbar.replace('<div class="perfpick" style="margin:0 0 12px">','<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">').replace(/<\/label><\/div>$/,'</label>'+discTabs(lsGet('hq.disctab','disc'))+'</div>') + discounts(S.day); return; }
