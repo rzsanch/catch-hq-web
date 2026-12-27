@@ -9595,12 +9595,12 @@ Dave and Rick</div></details></div>
         if(r==='owner') S.acc=S.ownerAcc; else { try{ const { data } = await window.__sb.rpc('owner_roles'); const rr=(data||[]).find(x=>x.key===(inst?'instore':r))||(data||[]).find(x=>x.key===r); S.acc={...(S.ownerAcc||{}),role:r,extra:[],builtin:rr?rr.builtin!==false:true,grants:(rr&&rr.grants)||{}}; }catch(_){ S.acc={grants:{}}; } }
         S.viewAs=r; S.role=r; S.extra=[]; S.full=(r==='owner'||r==='gm'); S.isOwner=r==='owner'; S.limited=!S.full;
         va.classList.toggle('on',r!=='owner'||inst); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=true;
-        S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs')) location.hash='glance';
+        S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs'||location.hash==='#vendors')) location.hash='glance';
         // View as an employee (Rick, Dec 11 2026: the screen didn't change): go to a page they can see, show everyone's shifts with theirs highlighted, and redraw.
         if(emp){ S.tmWho=''; const cur=(location.hash.slice(1)||'').split('/')[0]; const nav=document.querySelector(`a[data-p="${cur}"]`); if(!nav||nav.hidden||['dash','team','me','book'].includes(cur)) location.hash=dashOn()?'dash':'team'; if(cur==='dash') render(); }
         route(); render(); }); } }
   applyTabs();
-  { const want=S.reqHash; S.reqHash=''; if(location.hash==='#admin'||location.hash==='#costs') route(); else if(['admin','costs','sched'].includes(want)){ try{ history.replaceState(null,'','#'+want); }catch(x){} route(); } } // re-open the requested tab once the sign-in role is known (Rick, Dec 9 2026: Build landed on Glance after a refresh and its tab link stopped working)
+  { const want=S.reqHash; S.reqHash=''; if(location.hash==='#admin'||location.hash==='#costs'||location.hash==='#vendors') route(); else if(['admin','costs','sched','vendors'].includes(want)){ try{ history.replaceState(null,'','#'+want); }catch(x){} route(); } } // re-open the requested tab once the sign-in role is known (Rick, Dec 9 2026: Build landed on Glance after a refresh and its tab link stopped working)
   window.__bandSub=()=>{ if(window.__bandSubbed) return; window.__bandSubbed=true; S.fees={}; S.bands={}; db.collection('bandfees').onSnapshot(s=>{ S.fees={}; s.docs.forEach(d=>S.fees[d.id]=d.data()); if(S.panel==='events') render(); },()=>{}); db.collection('bands').onSnapshot(s=>{ S.bands={}; s.docs.forEach(d=>S.bands[d.id]={id:d.id,...d.data()}); window.__hqBands=S.bands; if(S.panel==='events') render(); },()=>{}); }
   if(S.full) window.__bandSub();
   window.__hqEvents=()=>S.events||[];
