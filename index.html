@@ -3700,7 +3700,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${on.length?`<ul class="guests" style="margin:0">${on.map(p=>`<li><div class="gtop"><b>${esc(p.name)}</b><span class="note">${esc(p.job||'')}</span></div><div class="note">In ${esc(p.in||'')}${p.sched?' · scheduled out '+esc(p.sched):''}${p.over?` · <b style="color:var(--warn)">${esc(p.over)}</b>`:''}</div></li>`).join('')}</ul>`:'<div class="note">Nobody clocked in right now, or not refreshed yet.</div>'}
     </section>
     ${flags}
-    <section class="card"><h2>Same day last week · full day</h2><div class="note">${esc(g.lwLabel||'')}: ${money(g.lw?.net||0,0)} net · ${g.lw?.guests||0} guests · labor ${(+(g.lw?.labor||0)).toFixed(1)}%</div></section>`;
+    <section class="card"><h2>Same day last week · full day</h2><div class="note">${esc(g.lwLabel||'')}: ${money(g.lw?.net||0,0)} net · ${g.lw?.guests||0} guests · labor ${(+(g.lw?.labor||0)*window.TLm()).toFixed(1)}%</div></section>`;
   }
   const isClosedDay=d=>!!(d&&d.glance&&!d.glance.cur);
   function closedDay(d){
@@ -3711,8 +3711,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(isClosedDay(d)) return closedDay(d);
     const g=d.glance; if(!g) return '<div class="empty">No scorecard for this day.</div>';
     const rows=[['Net sales','net','money0'],['Labor %','labor','pct'],['Guests','guests','n'],['Avg / guest','avg','money2'],['Food sales','food','money0'],['Bar sales','bar','money0']];
-    const val=(o,k)=> k==='avg' ? (o&&o.guests? o.net/o.guests : null) : o?.[k];
-    const target=g.laborTarget||24, lab=g.cur.labor;
+    const tm=window.TLm(), val=(o,k)=> k==='avg' ? (o&&o.guests? o.net/o.guests : null) : k==='labor' ? (o&&o.labor!=null? +o.labor*tm : null) : o?.[k];
+    const target=g.laborTarget||24, lab=+g.cur.labor*tm;
     const fl=(d.flags||[]).filter(f=>!/\bJulio\b/i.test(f)); const flags = fl.length ? `<section class="flags"><h2>Flags</h2><ul>${fl.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></section>` : '';
     return `
     <div><h1>${(()=>{const y=new Date(); y.setDate(y.getDate()-1); const yi=y.toLocaleDateString('en-CA'); return d.date===yi?'Yesterday at a glance':new Date(d.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}).replace(',','')+' at a glance';})()}</h1><div class="sub">${longDay(d.date)}</div></div>
@@ -3720,14 +3720,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <button type="button" class="tile" data-salesdet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Net sales</div><div class="n">${money(g.cur.net,0)}</div><div class="sub" style="margin-top:4px">Tap for sales details ›</div></button>
       <button type="button" class="tile" data-guestdet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Guests</div><div class="n">${g.cur.guests}</div><div class="sub" style="margin-top:4px">Tap for guest details ›</div></button>
       <button type="button" class="tile" data-labordet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${lab.toFixed(1)}%</div>
-        <div class="meter" role="img" aria-label="Labor ${lab.toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div>${window.dayTL(lab)}<div class="sub" style="margin-top:4px">Tap for labor details ›</div></button>
+        <div class="meter" role="img" aria-label="Labor ${lab.toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div><div class="sub" style="margin-top:4px">Tap for labor details ›</div></button>
     </div>
     ${flags}
     <section class="card"><div class="scroll"><table class="glance">
       <thead><tr><th></th><th class="r">${fmtDay(d.date)}</th><th class="lw">vs Last Week<span class="was">${esc(g.lwLabel)}</span></th><th class="ly">vs Last Year<span class="was">${esc(g.lyLabel)}</span></th></tr></thead>
       <tbody>${rows.map(([lbl,k,kind])=>{const c=val(g.cur,k),w=val(g.lw,k),y=val(g.ly,k);return `<tr><td class="m">${lbl}</td><td class="v">${fmtV(c,kind)}</td><td class="lw">${chg(c,w,kind==='pct'?'pct':'')}<span class="was">(${fmtV(w,kind)})</span></td><td class="ly">${chg(c,y,kind==='pct'?'pct':'')}<span class="was">(${fmtV(y,kind)})</span></td></tr>`}).join('')}</tbody>
     </table></div>
-    <div class="note">${S.isOwner?'Labor % is hourly wages only; the true labor estimate adds the payroll-tax rate from Settings › Owners.':'<b>Not true labor:</b> hourly wages only. Payroll taxes and other payroll costs aren&#39;t included.'} Green = better · amber = worse. Labor % = hourly pay ÷ net sales. Labor target = ${target}%.</div></section>${staffCard(d.date,false)}`;
+    <div class="note">${window.TLNOTE} Green = better · amber = worse. Labor target = ${target}%.</div></section>${staffCard(d.date,false)}`;
   }
 
   const dcId=(date,drawer,kind)=>`${date}--${slug(drawer)}--${kind}`;
@@ -4343,12 +4343,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(L.empty||!L.date) return head+'<div class="empty">No numbers for today yet'+(liveRef?'. Tap Fetch fresh from Toast.':'; they arrive after opening.')+'</div>';
     if(L.date!==todayPT) return head+`<div class="note">These are from ${esc(longDay(L.date))}. Today's first numbers arrive after opening, or tap Fetch fresh from Toast.</div>`;
     const net=+L.net||0, lw=L.lw||{}, lwSo=+lw.net_so_far||0; const diff=lwSo?Math.round((net-lwSo)/lwSo*100):null;
-    const lab=L.labor; const target=(S.day&&S.day.glance&&S.day.glance.laborTarget)||24; const lp=lab&&net>0?lab.cost/net*100:null;
+    const lab=L.labor; const target=(S.day&&S.day.glance&&S.day.glance.laborTarget)||24; const tmL=window.TLm(), labC=lab?+lab.cost*tmL:0, lp=lab&&net>0?labC/net*100:null;
     const lwName=lw.date?new Date(lw.date+'T12:00').toLocaleDateString('en-US',{weekday:'long'}):'';
     const tiles=`<div class="tiles">
       <button type="button" class="tile" data-salesdet="${esc(L.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Net sales so far</div><div class="n">${money(net,0)}</div><div class="sub">${lw.date?`${diff==null?'':(diff>=0?'▲ ':'▼ ')+Math.abs(diff)+'% '}vs ${money(lwSo,0)} last ${esc(lwName)} by now`:''}</div><div class="sub" style="margin-top:4px">Tap for sales details ›</div></button>
       <button type="button" class="tile" data-guestdet="${esc(L.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Guests · checks</div><div class="n">${+L.guests||0} · ${+L.checks||0}</div><div class="sub">${L.guests?'Avg '+money(net/L.guests)+' a guest':''}</div><div class="sub" style="margin-top:4px">Tap for guest details ›</div></button>
-      ${lab?`<button type="button" class="tile" data-labordet="${esc(L.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Labor so far vs ${target}% target</div><div class="n" style="color:var(${lp!=null&&lp<=target?'--good':'--warn'})">${lp==null?'—':lp.toFixed(1)+'%'}</div><div class="sub">${money(lab.cost,0)} · ${lab.hours} hrs · ${lab.on.length} clocked in</div>${window.dayTL(lp)}<div class="sub" style="margin-top:4px">Tap for labor details ›</div></button>`:''}
+      ${lab?`<button type="button" class="tile" data-labordet="${esc(L.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Labor so far vs ${target}% target</div><div class="n" style="color:var(${lp!=null&&lp<=target?'--good':'--warn'})">${lp==null?'—':lp.toFixed(1)+'%'}</div><div class="sub">${money(labC,0)} · ${lab.hours} hrs · ${lab.on.length} clocked in</div><div class="sub" style="margin-top:4px">Tap for labor details ›</div></button>`:''}
     </div>`;
     const hrs=L.hours||[]; const mx=Math.max(1,...hrs.map(h=>+h.net||0)); const hl=h=>{ const a=h%12||12; return a+(h<12?'a':'p'); };
     const chart=hrs.length?`<section class="card"><h2>Sales by hour</h2><div style="display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:6px" role="img" aria-label="Net sales by hour today">${hrs.map(h=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0"><div style="font-size:.7rem;color:var(--muted)">${money(+h.net,0)}</div><div style="width:100%;max-width:44px;background:var(--teal);border-radius:4px 4px 0 0;height:${Math.max(3,Math.round((+h.net)/mx*100))}px"></div><div style="font-size:.75rem;margin-top:3px">${hl(h.h)}</div></div>`).join('')}</div>
@@ -4359,7 +4359,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const dvCan=S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm')||gr('discounts'); const tb=(k,label,inner)=>dvCan?`<button type="button" class="tile" data-livedv="${k}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer">${inner}<div class="sub" style="margin-top:4px">Tap for details ›</div></button>`:`<div class="tile">${inner}</div>`;
     const dv=`<section class="card"><h2>Discounts &amp; voids so far</h2><div class="tiles">${tb('disc','Discounts',`<div class="k">Discounts</div><div class="n">${money(+(L.disc&&L.disc.amount)||0)}</div><div class="sub">${+(L.disc&&L.disc.n)||0} applied</div>`)}${tb('void','Voids',`<div class="k">Voids</div><div class="n">${money(+(L.voids&&L.voids.amount)||0)}</div><div class="sub">${+(L.voids&&L.voids.n)||0} items</div>`)}</div></section>`;
     const top=(L.top||[]).length?`<section class="card"><h2>Top sellers today</h2><div class="scroll"><table><thead><tr><th>Item</th><th class="r">Sold</th><th class="r">Sales</th></tr></thead><tbody>${L.top.map(t=>`<tr><td>${esc(t.item)}</td><td class="r">${+t.qty}</td><td class="r">${money(+t.net)}</td></tr>`).join('')}</tbody></table></div></section>`:'';
-    return head+tiles+chart+openC+(staffCan()?staffCard(L.date,true):onC)+dv+top+`<div class="note">${S.isOwner?'Labor % is hourly wages only; the true labor estimate adds the payroll-tax rate from Settings › Owners.':'<b>Not true labor:</b> hourly wages only. Payroll taxes and other payroll costs aren&#39;t included.'} Numbers so far today; they keep changing until close (tips, refunds, late voids). They refresh every 5 minutes while open, or tap Fetch fresh from Toast. The day's final figures come from the overnight pull.</div>`; }
+    return head+tiles+chart+openC+(staffCan()?staffCard(L.date,true):onC)+dv+top+`<div class="note">${window.TLNOTE} Numbers so far today; they keep changing until close (tips, refunds, late voids). They refresh every 5 minutes while open, or tap Fetch fresh from Toast. The day's final figures come from the overnight pull.</div>`; }
   // Guests pop-up (Rick, Dec 22 2026): same layout as Net sales — tabs Day, Week, Daypart, Employee, Dining option, Party size.
   async function guestPop(day){ detPop('Guests','<div class="note">Loading…</div>');
     const {data,error}=await window.__sb.rpc('guest_detail',{p_day:day}); if(error){ detPop('Guests',`<div class="note">Couldn't load: ${esc(error.message)}</div>`); return; }
@@ -4421,6 +4421,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Labor details pop-up (Rick, Dec 22 2026): like Toast's Labor cost screen — by hour next to net sales, by job title, vs last week and last year.
   async function laborPop(day){ detPop('Labor cost','<div class="note">Loading…</div>');
     const {data,error}=await window.__sb.rpc('labor_detail',{p_day:day}); if(error){ detPop('Labor cost',`<div class="note">Couldn't load: ${esc(error.message)}</div>`); return; }
+    { const m=1+(await window.tlRate())/100; ['cur','lw','ly'].forEach(k=>{ const o=data[k]; if(!o) return; if(o.labor!=null) o.labor=+o.labor*m; if(o.pct!=null) o.pct=+o.pct*m; (o.by_hour||[]).forEach(h=>{ if(h.labor!=null) h.labor=+h.labor*m; }); (o.by_job||[]).forEach(j=>{ if(j.labor!=null) j.labor=+j.labor*m; }); }); }
     const c=data.cur||{}, lw=data.lw||{}, ly=data.ly||{}, tgt=+data.target||24; const pct=(l,n)=>(+n>0?+l/+n*100:null);
     const p=pct(c.labor,c.net), lwp=pct(lw.labor,lw.net); const chg=(a,b)=>(+b>0?Math.round((+a-+b)/+b*100):null);
     const ch=(v,lbl)=>v==null?'':`<span style="font-weight:700;color:var(${v>0?'--warn':'--good'})">${v>0?'↑':'↓'} ${Math.abs(v)}%</span> <span class="sub">${lbl}</span>`;
@@ -4434,7 +4435,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><div style="font-size:2rem;font-weight:800">${money(+c.labor)}</div><div style="font-size:1.4rem;font-weight:700;color:var(${p!=null&&p<=tgt?'--good':'--warn'})">${p==null?'—':p.toFixed(2)+'%'}</div><div class="sub">of ${money(+c.net)} net sales · ${(+c.hours).toFixed(1)} hrs · target ${tgt}%</div></div>
       <div style="display:grid;gap:4px;margin:6px 0">${lw.have?`<div>${ch(chg(c.labor,lw.labor),'labor vs '+esc(wk(lw.date))+(data.live?' at this time':''))} <span class="sub">(${money(+lw.labor)}${lwp!=null?' · '+lwp.toFixed(1)+'%':''})</span></div>`:''}${ly.labor!=null?(data.live?`<div class="sub">Last year, ${esc(wk(ly.date))} (full day): ${money(+ly.labor)} labor · ${(+ly.pct).toFixed(1)}% of ${money(+ly.net)}</div>`:`<div>${ch(chg(c.labor,ly.labor),'vs '+esc(wk(ly.date))+' (last year)')} <span class="sub">(${money(+ly.labor)} · ${(+ly.pct).toFixed(1)}%)</span></div>`):''}</div>
       ${chart}<h3 style="margin:14px 0 4px">By hour</h3>${hourT}${jobT?`<h3 style="margin:14px 0 4px">By job title</h3>${jobT}`:''}
-      <div class="note" style="margin-top:8px">${S.isOwner?'Labor % is hourly wages only; the true labor estimate adds the payroll-tax rate from Settings › Owners.':'<b>Not true labor:</b> hourly wages only. Payroll taxes and other payroll costs aren&#39;t included.'} Hourly pay spread across the hours worked, unpaid breaks taken out. ${data.live?'Today updates every 5 minutes (or Fetch fresh from Toast).':'The day total includes overtime at 1.5×, so it can differ slightly from the sum of the hours.'}</div>`); }
+      <div class="note" style="margin-top:8px">${window.TLNOTE} Pay spread across the hours worked, unpaid breaks taken out. ${data.live?'Today updates every 5 minutes (or Fetch fresh from Toast).':'The day total includes overtime at 1.5×, so it can differ slightly from the sum of the hours.'}</div>`); }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-labordet]'); if(b) laborPop(b.dataset.labordet); });
   // Today › Discounts & voids tiles open a pop-up with every one so far (Rick, Dec 22 2026)
   async function liveDvPop(kind){ detPop(kind==='disc'?'Discounts today':'Voids today','<div class="note">Loading…</div>');
@@ -4485,11 +4486,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // from payroll reports emailed to ap@ / info@ (a scheduled check reads them in); the rate fills any days no report covers.
   const LC={};
   async function lcLoad(){ if(LC.loading) return; LC.loading=true; const {data,error}=await window.__sb.rpc('owner_labor_cost'); LC.loading=false; LC.err=error?error.message:''; LC.data=error?null:data; render(); }
-  // Day views (Rick, Dec 27 2026): owners see an estimated true labor = day labor % × (1 + payroll-tax rate from Settings › Owners); others see a "not true labor" tag.
-  window.dayTL=function(p){ const tag='<div class="sub" style="margin-top:4px;color:var(--warn)">Wages only · not true labor</div>';
-    if(!S.isOwner||p==null||isNaN(+p)) return tag; if(!LC.data){ if(!LC.err&&!LC.loading) setTimeout(lcLoad,0); return tag; }
-    const r=+((LC.data.settings||{}).tax_rate); if(!(r>0)) return tag;
-    const t=+p*(1+r/100); return `<div class="sub" style="margin-top:4px">≈ <b style="color:var(${t<=24?'--good':'--warn'})">${t.toFixed(1)}%</b> true labor (est., +${r.toFixed(2)}% payroll taxes)</div>`; };
+  // True labor everywhere (Rick & Dave, Dec 27 2026): every labor % and labor $ in HQ includes employer payroll taxes,
+  // using the payroll-tax rate in Settings › Owners (labor_tax_rate). Wages-only numbers are no longer shown.
+  window.TLR=null; let tlP=null;
+  window.tlRate=async function(){ if(window.TLR!=null) return window.TLR; if(!tlP) tlP=window.__sb.rpc('labor_tax_rate').then(({data})=>{ window.TLR=+data||0; return window.TLR; }); return tlP; };
+  window.TLm=function(){ if(window.TLR==null){ window.tlRate().then(()=>{ try{ render(); }catch(e){} }); return 1; } return 1+window.TLR/100; };
+  window.tlScale=function(L,m){ if(!L) return L; const k=['labor','pct','pct_without_early','early_cost']; k.forEach(x=>{ if(L[x]!=null) L[x]=+L[x]*m; }); (L.days||[]).forEach(d=>{ if(d.labor!=null) d.labor=+d.labor*m; if(d.pct!=null) d.pct=+d.pct*m; }); return L; };
+  window.TLNOTE='Labor includes employer payroll taxes (estimated with the rate in Settings › Owners).';
   window.lcCard=function(){ if(!S.isOwner) return ''; if(!LC.data&&!LC.err&&!LC.loading) setTimeout(lcLoad,0);
     if(!LC.data) return `<section class="card"><h2>Payroll taxes in labor cost</h2><div class="note">${LC.err?esc(LC.err):'Loading…'}</div></section>`;
     const st=LC.data.settings||{}, P=LC.data.periods||[], m=v=>money(+v,2);
@@ -4517,19 +4520,19 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(R.empty) return bar+head+`<div class="empty">This ${nm.toLowerCase()} just started. Its first day shows here tomorrow morning.</div>`;
     if(!st||st.loading) return bar+head+'<div class="empty">Loading…</div>';
     if(st.err) return bar+head+`<div class="empty">Couldn't load this ${nm.toLowerCase()}: ${esc(st.err)}</div>`;
-    const [c,w,y]=st.data; const prevLbl=kind==='year'?null:('vs Last '+nm); const span=(x,z)=>x&&z?x.toLocaleDateString('en-US',{month:'numeric',day:'numeric'})+'–'+z.toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'';
-    const rows=[['Net sales','net','money0'],['Labor %','labor','pct'],['True labor % (with payroll taxes)','labor_t','pct'],['Guests','guests','n'],['Avg / guest','avg','money2'],['Avg net / day open','perday','money0'],['Food sales','food','money0'],['Bar sales','bar','money0']];
+    const [c,w,y]=st.data; const tmG=window.TLm(); [c,w,y].forEach(o=>{ if(o&&o.labor!=null&&!o.__tl){ o.labor=o.labor_t!=null?+o.labor_t:+o.labor*tmG; o.__tl=1; } }); const prevLbl=kind==='year'?null:('vs Last '+nm); const span=(x,z)=>x&&z?x.toLocaleDateString('en-US',{month:'numeric',day:'numeric'})+'–'+z.toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'';
+    const rows=[['Net sales','net','money0'],['Labor %','labor','pct'],['Guests','guests','n'],['Avg / guest','avg','money2'],['Avg net / day open','perday','money0'],['Food sales','food','money0'],['Bar sales','bar','money0']];
     const val=(o,k)=> !o?null : k==='avg' ? (o.guests? o.net/o.guests : null) : k==='perday' ? (o.days? o.net/o.days : null) : o[k];
     const target=24, lab=c.labor;
     const tiles=`<div class="tiles"><div class="tile"><div class="k">Net sales</div><div class="n">${money(c.net,0)}</div><div class="sub" style="margin-top:4px">${c.days} day${c.days===1?'':'s'} open</div></div>
       <div class="tile"><div class="k">Guests</div><div class="n">${(+c.guests).toLocaleString()}</div><div class="sub" style="margin-top:4px">${c.guests?money(c.net/c.guests,2)+' per guest':''}</div></div>
       ${lab!=null?`<div class="tile"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${(+lab).toFixed(1)}%</div><div class="meter" role="img" aria-label="Labor ${(+lab).toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div></div>`:''}
-      ${c.labor_t!=null?`<div class="tile"><div class="k">True labor (with payroll taxes)</div><div class="n" style="color:var(${c.labor_t<=target?'--good':'--warn'})">${(+c.labor_t).toFixed(1)}%</div><div class="sub" style="margin-top:4px">${money(c.wages,0)} wages + ${money(c.taxes,0)} taxes</div></div>`:''}</div>`;
+      </div>`;
     const cols=[prevLbl?{cls:'lw',t:prevLbl,was:span(R.pa,R.pb),o:w}:null,{cls:'ly',t:'vs Last Year',was:span(R.la,R.lb),o:y}].filter(Boolean);
     const noLy=!y||!y.days;
     const table=`<section class="card"><div class="scroll"><table class="glance"><thead><tr><th></th><th class="r">${esc(nm==='Year'?String(R.a.getFullYear()):grLabel(kind,R).replace(' (so far)','').replace('Week of ',''))}</th>${cols.map(x=>`<th class="${x.cls}">${esc(x.t)}<span class="was">${esc(x.was)}</span></th>`).join('')}</tr></thead>
-      <tbody>${rows.filter(r=>(r[1]!=='labor'&&r[1]!=='labor_t')||(r[1]==='labor'?lab!=null:c.labor_t!=null)).map(([lbl,k,kind2])=>{const cv=val(c,k);return `<tr><td class="m">${lbl}</td><td class="v">${fmtV(cv,kind2)}</td>${cols.map(x=>{const ov=val(x.o,k); return `<td class="${x.cls}">${x.o&&x.o.days?chg(cv,ov,kind2==='pct'?'pct':'')+`<span class="was">(${fmtV(ov,kind2)})</span>`:'<span class="was">no data</span>'}</td>`;}).join('')}</tr>`;}).join('')}</tbody></table></div>
-      <div class="note">Green = better · amber = worse. ${R.partial?'Comparisons use the same number of days. ':''}Labor % = hourly pay ÷ net sales, across all days in the span. True labor adds employer payroll taxes (Settings › Owners).${noLy?' Toast history in HQ starts January 2025.':''}</div></section>`;
+      <tbody>${rows.filter(r=>r[1]!=='labor'||lab!=null).map(([lbl,k,kind2])=>{const cv=val(c,k);return `<tr><td class="m">${lbl}</td><td class="v">${fmtV(cv,kind2)}</td>${cols.map(x=>{const ov=val(x.o,k); return `<td class="${x.cls}">${x.o&&x.o.days?chg(cv,ov,kind2==='pct'?'pct':'')+`<span class="was">(${fmtV(ov,kind2)})</span>`:'<span class="was">no data</span>'}</td>`;}).join('')}</tr>`;}).join('')}</tbody></table></div>
+      <div class="note">Green = better · amber = worse. ${R.partial?'Comparisons use the same number of days. ':''}${window.TLNOTE}${noLy?' Toast history in HQ starts January 2025.':''}</div></section>`;
     return bar+head+tiles+table; };
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-grange],[data-grnav]'); if(!t||S.panel!=='glance') return;
     if(t.dataset.grange){ lsSet('hq.glancerange',t.dataset.grange); grOff=0; if(t.dataset.grange!=='day') lsSet('hq.glancetoday','0'); }
@@ -8298,7 +8301,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   window.addEventListener('hashchange',()=>{ if(location.hash!=='#club'&&S.club.scanning) clubStop(); });
   // Performance › Labor (Rick, Dec 22 2026): labor % for the week (so far for this week) and what it would be without early clock-ins.
   const WKLAB={};
-  async function wkLabLoad(wk,force){ if(!force&&WKLAB[wk]&&(WKLAB[wk].loading||WKLAB[wk].data)) return; WKLAB[wk]={...(WKLAB[wk]||{}),loading:true}; const {data,error}=await window.__sb.rpc('week_labor',{p_week:wk}); WKLAB[wk]={data:error?null:data,err:error?error.message:'',at:Date.now()}; if(S.panel==='clockins'||S.panel==='settings') render(); }
+  async function wkLabLoad(wk,force){ if(!force&&WKLAB[wk]&&(WKLAB[wk].loading||WKLAB[wk].data)) return; WKLAB[wk]={...(WKLAB[wk]||{}),loading:true}; const {data,error}=await window.__sb.rpc('week_labor',{p_week:wk}); if(!error) window.tlScale(data,1+(await window.tlRate())/100); WKLAB[wk]={data:error?null:data,err:error?error.message:'',at:Date.now()}; if(S.panel==='clockins'||S.panel==='settings') render(); }
   function weekLaborCard(wk){ if(!(S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm')||can('act_live_labor'))) return '';
     const st=WKLAB[wk]; if(!st||st.loading&&!st.data){ setTimeout(()=>wkLabLoad(wk),0); return '<section class="card"><h2>Labor this week</h2><div class="note">Loading…</div></section>'; }
     if(st.err) return `<section class="card"><h2>Labor this week</h2><div class="note">Couldn't load: ${esc(st.err)}</div></section>`;
@@ -8311,14 +8314,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="tiles">
         <div class="tile"><div class="k">Labor vs ${tgt}% target</div><div class="n" style="color:var(${ok(pv)?'--good':'--warn'})">${pv==null?'—':pv.toFixed(1)+'%'}</div>${meter(pv)}<div class="sub">${money(+L.labor,0)} labor on ${money(+L.net,0)} sales</div></div>
         <div class="tile"><div class="k">Without early clock-ins</div><div class="n" style="color:var(${ok(pw)?'--good':'--warn'})">${pw==null?'—':pw.toFixed(1)+'%'}</div>${meter(pw)}<div class="sub">${pv!=null&&pw!=null?(pv-pw).toFixed(1)+' points lower':''}</div></div>
-        ${L.pct_t!=null?`<div class="tile"><div class="k">True labor (with payroll taxes)</div><div class="n" style="color:var(${ok(+L.pct_t)?'--good':'--warn'})">${(+L.pct_t).toFixed(1)}%</div>${meter(+L.pct_t)}<div class="sub">${money(+L.labor_t,0)} = wages + ${money(+L.taxes,0)} employer taxes</div></div>`:''}
         <div class="tile"><div class="k">Early clock-ins cost</div><div class="n" style="color:var(${+L.early_cost>0?'--warn':'--good'})">${money(+L.early_cost)}</div><div class="sub">${+L.early_min} min ≈ ${(+L.early_min/60).toFixed(1)} paid hours${+L.early_missing_wage?` · ${L.early_missing_wage} with no wage on file`:''}</div></div>
       </div>
       <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Day by day</summary><div class="scroll"><table><thead><tr><th>Day</th><th class="r">Labor</th><th class="r">Net sales</th><th class="r">Labor %</th></tr></thead><tbody>${days}</tbody></table></div></details>
-      <div class="note">Labor % = hourly pay ÷ net sales (overtime at 1.5×). "Without early clock-ins" takes out each early minute at that person's hourly wage. ${L.partial?'Today is included so far and updates every few minutes.':''}</div></section>`; }
+      <div class="note">Labor % = pay plus employer payroll taxes ÷ net sales (overtime at 1.5×). "Without early clock-ins" takes out each early minute at that person's wage plus taxes. ${L.partial?'Today is included so far and updates every few minutes.':''}</div></section>`; }
   // Labor page Day / Week / Month / Year (Rick, Dec 22 2026)
   const LABR={};
-  async function labRLoad(f,t,force){ const k=f+'|'+t; if(!force&&LABR[k]&&(LABR[k].loading||LABR[k].data)) return; LABR[k]={...(LABR[k]||{}),loading:true}; const {data,error}=await window.__sb.rpc('labor_range',{p_from:f,p_to:t}); LABR[k]={data:error?null:data,err:error?error.message:'',at:Date.now()}; if(S.panel==='clockins') render(); }
+  async function labRLoad(f,t,force){ const k=f+'|'+t; if(!force&&LABR[k]&&(LABR[k].loading||LABR[k].data)) return; LABR[k]={...(LABR[k]||{}),loading:true}; const {data,error}=await window.__sb.rpc('labor_range',{p_from:f,p_to:t}); if(!error) window.tlScale(data,1+(await window.tlRate())/100); LABR[k]={data:error?null:data,err:error?error.message:'',at:Date.now()}; if(S.panel==='clockins') render(); }
   function rangeLaborCard(f,t,title){ if(!(S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm')||can('act_live_labor'))) return '';
     const k=f+'|'+t, st=LABR[k]; if(!st||st.loading&&!st.data){ setTimeout(()=>labRLoad(f,t),0); return `<section class="card"><h2>${esc(title)}</h2><div class="note">Loading…</div></section>`; }
     if(st.err) return `<section class="card"><h2>${esc(title)}</h2><div class="note">Couldn't load: ${esc(st.err)}</div></section>`;
@@ -8332,13 +8334,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const one=D.length<=1;
     return `<section class="card"><h2>${esc(title)}${L.partial&&!one?' so far (through '+esc(thru)+')':L.partial?' so far':''}</h2>
       <div class="tiles">
-        <div class="tile"><div class="k">Labor vs ${tgt}% target</div><div class="n" style="color:var(${ok(pv)?'--good':'--warn'})">${pv==null?'—':pv.toFixed(1)+'%'}</div>${meter(pv)}<div class="sub">${money(+L.labor,0)} labor on ${money(+L.net,0)} sales</div>${one?window.dayTL(pv):''}</div>
+        <div class="tile"><div class="k">Labor vs ${tgt}% target</div><div class="n" style="color:var(${ok(pv)?'--good':'--warn'})">${pv==null?'—':pv.toFixed(1)+'%'}</div>${meter(pv)}<div class="sub">${money(+L.labor,0)} labor on ${money(+L.net,0)} sales</div></div>
         <div class="tile"><div class="k">Without early clock-ins</div><div class="n" style="color:var(${ok(pw)?'--good':'--warn'})">${pw==null?'—':pw.toFixed(1)+'%'}</div>${meter(pw)}<div class="sub">${pv!=null&&pw!=null?(pv-pw).toFixed(1)+' points lower':''}</div></div>
-        ${L.pct_t!=null?`<div class="tile"><div class="k">True labor (with payroll taxes)</div><div class="n" style="color:var(${ok(+L.pct_t)?'--good':'--warn'})">${(+L.pct_t).toFixed(1)}%</div>${meter(+L.pct_t)}<div class="sub">${money(+L.labor_t,0)} = wages + ${money(+L.taxes,0)} employer taxes</div></div>`:''}
         <div class="tile"><div class="k">Early clock-ins cost</div><div class="n" style="color:var(${+L.early_cost>0?'--warn':'--good'})">${money(+L.early_cost)}</div><div class="sub">${+L.early_min} min ≈ ${(+L.early_min/60).toFixed(1)} paid hours${+L.early_missing_wage?` · ${L.early_missing_wage} with no wage on file`:''}</div></div>
       </div>
       ${one?'':`<details style="margin-top:6px"${byMonth?' open':''}><summary class="sub" style="cursor:pointer">${byMonth?'Month by month':'Day by day'}</summary><div class="scroll"><table><thead><tr><th>${byMonth?'Month':'Day'}</th><th class="r">Labor</th><th class="r">Net sales</th><th class="r">Labor %</th></tr></thead><tbody>${trs}</tbody></table></div></details>`}
-      <div class="note">${one?(S.isOwner?'Labor % is hourly wages only; the true labor estimate adds the payroll-tax rate from Settings › Owners. ':'<b>Not true labor:</b> hourly wages only. Payroll taxes and other payroll costs aren&#39;t included. '):''}Labor % = hourly pay ÷ net sales (overtime at 1.5×). "Without early clock-ins" takes out each early minute at that person's hourly wage.${L.early_from&&f<L.early_from?` Early clock-in records start the week of ${esc(new Date(L.early_from+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}))}, so earlier dates count no early minutes.`:''} ${L.partial?'Today is included so far and updates every few minutes.':''}</div></section>`; }
+      <div class="note">Labor % = pay plus employer payroll taxes ÷ net sales (overtime at 1.5×). "Without early clock-ins" takes out each early minute at that person's wage plus taxes.${L.early_from&&f<L.early_from?` Early clock-in records start the week of ${esc(new Date(L.early_from+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}))}, so earlier dates count no early minutes.`:''} ${L.partial?'Today is included so far and updates every few minutes.':''}</div></section>`; }
   function clockins(){
     const V=S.labv||(S.labv=lsGet('hq.labview','week'));
     const vbar=`<div class="seg no-print" role="tablist" aria-label="Period" style="margin:0">${[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${V===k}" class="${V===k?'on':''}" data-labv="${k}">${l}</button>`).join('')}</div>`; /* sits right of the date picker (Rick, Dec 22 2026) */
