@@ -3823,23 +3823,30 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
 
   // ---- Vendors (Rick, Dec 27 2026): Invoices & Costs module. Owners + GMs (Rick, Dec 27). Invoices, price changes and spend moved here
   // from Products › Reporting; Products keeps food & bar cost %. ----
-  const VENDT=[['sum','Vendors'],['inv','Invoices'],['price','Price changes'],['month','Spend by month']];
-  function vendorsView(){ costSub(); const V=S.vend||(S.vend={tab:lsGet('hq.vendtab','sum'),kind:lsGet('hq.vendkind','food')});
-    if(!VENDT.some(t=>t[0]===V.tab)) V.tab='sum'; const bar=V.kind==='bar';
-    const head=`<div><h1>Vendors</h1><div class="sub">Owners & GMs · vendor invoices, prices and spend</div></div>`;
+  const VENDT=[['sum','Vendor Summary'],['inv','Invoices'],['snap','Snap an invoice'],['price','Price changes'],['details','Vendor details']];
+  // Who sees which Vendors tab (Rick, Dec 27 2026): owners + GMs see all; invoice-photo and price/vendor grants keep their one tab.
+  window.vendTabs=()=>{ const full=window.vendFull(); const pc=full||(!S.limited&&!S.mimic&&gr('prices')); const ok={sum:full,inv:full,snap:full||ivmCan(),price:pc,details:full||can('vendors')}; return VENDT.filter(([k])=>ok[k]); };
+  function vendorsView(){ costSub(); const V=S.vend||(S.vend={tab:lsGet('hq.vendtab','sum'),kind:lsGet('hq.vendkind','food'),pview:lsGet('hq.vendpview','chg')});
+    const T=window.vendTabs(); if(!T.some(t=>t[0]===V.tab)) V.tab=T[0][0]; const bar=V.kind==='bar';
+    const head=`<div><h1>Vendors</h1><div class="sub">Vendor invoices, price changes and vendor details</div></div>`;
     const kind=`<div class="seg" role="tablist" aria-label="Food or bar">${[['food','Food'],['bar','Bar']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${V.kind===k}" class="${V.kind===k?'on':''}" data-vendkind="${k}">${l}</button>`).join('')}</div>`;
-    const seg=`<div class="seg" role="tablist" aria-label="Vendors section">${VENDT.map(([k,l])=>`<button type="button" role="tab" aria-selected="${V.tab===k}" class="${V.tab===k?'on':''}" data-vendtab="${k}">${l}</button>`).join('')}</div>`;
-    const top=head+`<div class="costsegs no-print">${kind}${seg}</div>`;
+    const seg=T.length>1?`<div class="seg" role="tablist" aria-label="Vendors section">${T.map(([k,l])=>`<button type="button" role="tab" aria-selected="${V.tab===k}" class="${V.tab===k?'on':''}" data-vendtab="${k}">${l}</button>`).join('')}</div>`:'';
+    const useKind=V.tab==='sum'||V.tab==='inv'||(V.tab==='price'&&V.pview==='item');
+    const top=head+`<div class="costsegs no-print">${useKind?kind:''}${seg}</div>`;
+    if(V.tab==='snap') return top+invoiceMgmt();
+    if(V.tab==='details') return top+`<section class="card"><h2>Vendor details</h2>${admVendors()}</section>`;
+    const pv=V.tab==='price'?`<div class="seg no-print" role="tablist" aria-label="Price view" style="margin:0 0 10px">${[['chg','Changes by invoice'],['item','Item price history']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${V.pview===k}" class="${V.pview===k?'on':''}" data-vendpview="${k}">${l}</button>`).join('')}</div>`:'';
+    if(V.tab==='price'&&V.pview!=='item') return top+pv+`<section class="card"><h2>Price changes</h2>${admPrices()}</section>`;
     const C=S.cost, ka=C.area, kt=C.tab; C.area=V.kind; C.tab=V.tab;
     try{
-      if(bar){ if(S.binv==null||S.bmonths==null) return top+'<div class="empty">Loading…</div>';
-        return top+`<div class="costprint">${V.tab==='inv'?barInv():V.tab==='price'?barProd():V.tab==='month'?barMonth():barSum()}</div>`; }
-      if(S.fcinv==null||S.fmonths==null) return top+'<div class="empty">Loading…</div>';
-      if(!S.fcinv.length) return top+'<div class="empty">No invoices yet.</div>';
-      return top+`<div class="costprint">${V.tab==='inv'?costInv():V.tab==='price'?costPrice():V.tab==='month'?costMonth():costSum()}</div>`;
+      if(bar){ if(S.binv==null||S.bmonths==null) return top+pv+'<div class="empty">Loading…</div>';
+        return top+pv+`<div class="costprint">${V.tab==='inv'?barInv():V.tab==='price'?barProd():barSum()}</div>`; }
+      if(S.fcinv==null||S.fmonths==null) return top+pv+'<div class="empty">Loading…</div>';
+      if(!S.fcinv.length) return top+pv+'<div class="empty">No invoices yet.</div>';
+      return top+pv+`<div class="costprint">${V.tab==='inv'?costInv():V.tab==='price'?costPrice():costSum()}</div>`;
     } finally { C.area=ka; C.tab=kt; } }
-  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-vendtab],[data-vendkind]'); if(!t) return; const V=S.vend||(S.vend={tab:'sum',kind:'food'});
-    if(t.dataset.vendtab){ V.tab=t.dataset.vendtab; lsSet('hq.vendtab',V.tab); } else { V.kind=t.dataset.vendkind; lsSet('hq.vendkind',V.kind); } render(); });
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-vendtab],[data-vendkind],[data-vendpview]'); if(!t) return; const V=S.vend||(S.vend={tab:'sum',kind:'food',pview:'chg'});
+    if(t.dataset.vendtab){ V.tab=t.dataset.vendtab; lsSet('hq.vendtab',V.tab); if(V.tab==='snap'&&!S.ivm.list) ivmLoad(); } else if(t.dataset.vendpview){ V.pview=t.dataset.vendpview; lsSet('hq.vendpview',V.pview); } else { V.kind=t.dataset.vendkind; lsSet('hq.vendkind',V.kind); } render(); });
   function costBtns(kind){ return `<div class="bagbtns no-print"><button type="button" class="mini" data-costprint="1">Print</button><button type="button" class="mini" data-costcsv="${kind}">Download (Excel)</button></div>`; }
   function costSum(){ const ms=foodMonths(), N=S.fnotes||{}; const yr=ms.filter(m=>m.key.startsWith('2026'));
     const ytdS=yr.reduce((a,m)=>a+(m.sales||0),0), ytdP=yr.reduce((a,m)=>a+m.food,0); const cur=yr[yr.length-1];
@@ -6230,7 +6237,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   const MODPANELS={invoices:['vendors'],products:['inventory'],sched:['sched','team','me'],tips:['tipouts'],staff:['msgs','book'],events:['events','reservations'],screens:['tvs','screens']};
   window.HQMODS=null; (function modLoad(){ if(!window.__sb){ setTimeout(modLoad,400); return; } window.__sb.from('hq_modules').select('key,enabled').then(({data,error})=>{ if(error||!data) return; window.HQMODS=Object.fromEntries(data.map(r=>[r.key,!!r.enabled])); try{ applyTabs(); render(); }catch(_){} }); })();
   window.hqMod=k=>!window.HQMODS||window.HQMODS[k]!==false;
-  window.vendCan=()=>S.isOwner||(S.role==='gm'&&!S.limited); /* Vendors: owners + GMs (Rick, Dec 27 2026) */
+  window.vendFull=()=>S.isOwner||(S.role==='gm'&&!S.limited); window.vendCan=()=>window.vendTabs().length>0; /* Vendors: owners + GMs (Rick, Dec 27 2026) */
   const modHidden=()=>{ const out=[]; Object.entries(MODPANELS).forEach(([k,ps])=>{ if(!window.hqMod(k)) out.push(...ps); }); if(!window.vendCan()) out.push('vendors'); return out; };
   const getHiddenBase=()=>{ if(S.limited) return Object.keys(TABNAMES).filter(k=>!limitedTabs().includes(k)); if(Array.isArray(S.hiddenTabs)) return S.hiddenTabs; try{return JSON.parse(localStorage.getItem('hq.hidden')||'[]');}catch(e){return [];} };
   const getHidden=()=>{ const b=getHiddenBase(); const m=modHidden(); return m.length?[...new Set(b.concat(m))]:b; };
@@ -6258,8 +6265,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // enters it like the AP-mailbox invoices (invoice # required, totals must tie, one live invoice per vendor + number). =====
   S.ivm={pages:[],vendor:'',note:'',busy:false,msg:'',err:false,list:null,view:null};
   const ivmCan=()=>S.isOwner||S.role==='gm'||can('act_inv_photo');
-  async function ivmLoad(){ const r=await window.__sb.from('invoice_uploads').select('*').order('created_at',{ascending:false}).limit(40); if(!r.error){ S.ivm.list=r.data||[]; } if(S.panel==='settings'&&lsGet('hq.vmtab','details')==='invoices'&&!document.querySelector('.ivm input:focus,.ivm select:focus')) render(); }
-  setInterval(()=>{ const L=S.ivm.list; if(S.panel==='settings'&&!document.hidden&&L&&L.some(u=>['new','processing'].includes(u.status))) ivmLoad(); },12000);
+  async function ivmLoad(){ const r=await window.__sb.from('invoice_uploads').select('*').order('created_at',{ascending:false}).limit(40); if(!r.error){ S.ivm.list=r.data||[]; } if(S.panel==='vendors'&&S.vend&&S.vend.tab==='snap'&&!document.querySelector('.ivm input:focus,.ivm select:focus')) render(); }
+  setInterval(()=>{ const L=S.ivm.list; if(S.panel==='vendors'&&!document.hidden&&L&&L.some(u=>['new','processing'].includes(u.status))) ivmLoad(); },12000);
   const IVM_ST={new:['Waiting','pill'],processing:['Reading…','pill'],entered:['Entered','pill ok'],'already-in':['Already in','pill ok'],'needs-review':['Needs a look','pill bad'],'not-invoice':['Not an invoice','pill'],failed:["Couldn't read",'pill bad'],'waiting-key':['Waiting to be read','pill']};
   const ivmSrc=s=>{ s=String(s||''); return /photo/i.test(s)?'📷 Photo':/portal/i.test(s)?'🌐 Vendor website':/email|e-mail/i.test(s)?'✉ Email':s?s:'Entered by hand'; };
   function vendorMgmt(){ const mgr=S.isOwner||S.role==='gm'||can('vendors'); const pc=!S.limited&&(S.isOwner||S.role==='gm'||(!S.mimic&&gr('prices'))); /* Price Changes moved under Vendor Management (Rick, Dec 17 2026) */ const tabs=(mgr?[['details','Vendor Details']]:[]).concat(ivmCan()?[['invoices','Invoice Management']]:[]).concat(pc?[['prices','Price Changes']]:[]);
@@ -6389,7 +6396,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       A.vp={}; ((c&&c.data)||[]).forEach(r=>{ A.vp[r.vendor]=r; });
       if(a.error||b.error) throw (a.error||b.error); A.inv=a.data||[]; A.pc=b.data||[]; A.pcDays=A.days; const sd=new Date(Date.now()-A.days*864e5); A.pcSince=sd.toISOString().slice(0,10); }
     catch(e){ A.err="Couldn't load vendor data: "+(e.message||e); }
-    A.loading=false; if(S.panel==='settings') render(); }
+    A.loading=false; if(S.panel==='settings'||S.panel==='vendors') render(); }
   const vmoney=n=>n==null||n===''?'':(+n<0?'−':'')+'$'+Math.abs(+n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const dShort=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'2-digit'}):'';
   const collLbl=c=>c==='ownerbarinv'?'Beverage':'Food';
@@ -6470,13 +6477,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     ['tvs','Screens & Sound → House Entertainment','Sidebar',true,'Pick what each TV shows through the OREI switch (read & write can change TVs). Owners only until it is set up at the restaurant'],
     ['screens','Screens & Sound → Marketing','Settings',false,'Screens & Sound → Marketing (was Screens): TV screens, playlists, slides and preview pictures (changing them is under Screens actions)'],
     ['emps','Employees (Toast)','Settings',false,'Employee list from Toast with phone numbers (Settings → Employees → Employee Info)'],
-    ['vendors','Vendor Management','Settings',true,'Vendor list, profiles and invoices'],
-    ['prices','Price Changes','Settings',false,'Vendor price changes'],
+    ['vendors','Vendor details','Vendors',true,'Vendors → Vendor details: vendor list and profiles'],
+    ['prices','Price changes','Vendors',false,'Vendors → Price changes'],
     ['ent','Entertainment','Settings',true,'Bands and band fees'],
     ['social','Social Media Settings','Settings',true,'Story Music, Location Settings (Story logo and placement, Area Happenings ZIP), Text/Fonts and Transitions'],
     ['notify','Notifications','Settings',true,'Settings → Notifications: who gets each automatic email and text; read & write can change the lists, send tests and edit the wording'],
     ['refresh','Refresh data','Settings',true,'Pull the latest from Toast and 7shifts'],
-    ['act_inv_photo','Invoice photos','Vendor actions',true,'Take photos of vendor invoices so they get entered (Vendor Management → Invoice Management)'],
+    ['act_inv_photo','Invoice photos','Vendor actions',true,'Take photos of vendor invoices so they get entered (Vendors → Snap an invoice)'],
     ['act_sched_edit','Edit shifts','Scheduling actions',true,'Add, move and change shifts in Build Schedule and save them to 7shifts'],
     ['act_sched_publish','Publish the schedule','Scheduling actions',true,'Send a week to 7shifts and Toast (no one notified)'],
     ['act_timeoff','Approve or deny time off','Scheduling actions',true,'Decide time-off requests'],
@@ -7035,8 +7042,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment, Notifications and the admin tabs (Refresh data, Team and passwords, App data, Security) owners only (Dec 12 2026).
     const mgr=!S.limited&&(S.isOwner||S.role==='gm');
     const g2=el=>!S.mimic&&gr(el);
-    const ST=[['app','App Settings']].concat(g2('emps')||mgr?[['emps','Employee Info']]:[]).concat(mgr||g2('vendors')||g2('prices')||can('act_inv_photo')?[['vendors','Vendor Management']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('social')?[['music','Social Media Settings']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
-    let st=lsGet('hq.settab','app'); if(st==='prices'){ st='vendors'; lsSet('hq.settab','vendors'); lsSet('hq.vmtab','prices'); } if(!ST.some(x=>x[0]===st)) st='app';
+    const ST=[['app','App Settings']].concat(g2('emps')||mgr?[['emps','Employee Info']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('social')?[['music','Social Media Settings']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
+    let st=lsGet('hq.settab','app'); if(st==='prices'||st==='vendors'){ /* Vendor Management moved to the Vendors page (Rick, Dec 27 2026) */ const vt=st==='prices'?'price':({details:'details',invoices:'snap',prices:'price'})[lsGet('hq.vmtab','details')]||'details'; lsSet('hq.settab','app'); lsSet('hq.vendtab',vt); if(S.vend) S.vend.tab=vt; setTimeout(()=>{ location.hash='vendors'; }); st='app'; } if(!ST.some(x=>x[0]===st)) st='app';
     const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
     if(ST.length>1){ const tabs=foldTabs(ST,st,'data-settab');
       const body=st==='music'?socialTab():st==='ent'?`<section class="card"><h2>Entertainment</h2><div class="note">Owners only.</div><div id="bandscard"></div></section>`
@@ -9156,8 +9163,8 @@ Dave and Rick</div></details></div>
     if(error){ A.vpMsg="Couldn't save: "+error.message; render(); return; }
     A.vp=A.vp||{}; A.vp[vendor]=row; A.vpEdit=null; A.vpMsg=''; if(A.vpOpen) A.vpOpen=null; render(); });
   document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('[data-vopen],[data-vclose],[data-vpc]'); if(!c) return; if(e.target.closest('a')) return; const A=S.adm;
-    if(c.dataset.vopen){ A.open=c.dataset.vopen; } else if(c.dataset.vpc){ A.vend=c.dataset.vpc.split('|').slice(1).join('|'); A.open=null; lsSet('hq.settab','vendors'); lsSet('hq.vmtab','prices'); } else { A.open=null; A.vpOpen=null; A.vpEdit=null; } render(); });
-  document.addEventListener('click',e=>{ if(S.adm&&(S.adm.open||S.adm.vpOpen)&&e.target.classList&&e.target.classList.contains('sbmodal')&&S.panel==='settings'){ S.adm.open=null; S.adm.vpOpen=null; S.adm.vpEdit=null; render(); } });
+    if(c.dataset.vopen){ A.open=c.dataset.vopen; } else if(c.dataset.vpc){ A.vend=c.dataset.vpc.split('|').slice(1).join('|'); A.open=null; const V=S.vend||(S.vend={tab:'price',kind:'food',pview:'chg'}); V.tab='price'; V.pview='chg'; lsSet('hq.vendtab','price'); lsSet('hq.vendpview','chg'); if(S.panel!=='vendors'){ location.hash='vendors'; return; } } else { A.open=null; A.vpOpen=null; A.vpEdit=null; } render(); });
+  document.addEventListener('click',e=>{ if(S.adm&&(S.adm.open||S.adm.vpOpen)&&e.target.classList&&e.target.classList.contains('sbmodal')&&(S.panel==='settings'||S.panel==='vendors')){ S.adm.open=null; S.adm.vpOpen=null; S.adm.vpEdit=null; render(); } });
   document.addEventListener('keydown',e=>{ const r=e.target.closest&&e.target.closest('[data-vopen]'); if(r&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); S.adm.open=r.dataset.vopen; render(); } if(e.key==='Escape'&&S.adm&&(S.adm.open||S.adm.vpOpen)){ S.adm.open=null; S.adm.vpOpen=null; S.adm.vpEdit=null; render(); } });
   document.addEventListener('change',e=>{ const f=e.target.closest&&e.target.closest('[data-pcf]'); if(!f) return; const A=S.adm, k=f.dataset.pcf; A[k]=k==='days'?+f.value:f.value; if(k==='grp') lsSet('hq.pcgrp',f.value); render(); });
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-settab],[data-admtab]'); if(!t) return; if(t.dataset.settab) lsSet('hq.settab',t.dataset.settab); else lsSet('hq.admtab',t.dataset.admtab); render(); });
@@ -9208,7 +9215,7 @@ Dave and Rick</div></details></div>
     if(S.panel==='tipouts' && S.tipView==='week'){ m.innerHTML = tipSwitch() + tipWeek(); return; }
     if(S.panel==='tipouts' && S.tipView==='boh' && can('act_boh_pool')){ m.innerHTML = tipSwitch() + bohView(); return; }
     if(S.panel==='tipouts' && S.tipView==='audit' && can('act_tip_audit')){ m.innerHTML = tipSwitch() + tipAudit(); return; }
-    if(S.panel==='vendors'){ if(!window.vendCan()){ m.innerHTML='<div class="empty">Owners and GMs only.</div>'; return; } m.innerHTML = vendorsView(); return; }
+    if(S.panel==='vendors'){ if(!window.vendCan()){ m.innerHTML='<div class="empty">You don’t have access to Vendors.</div>'; return; } m.innerHTML = vendorsView(); return; }
     if(S.panel==='costs'){ if(!gr('costs')){ m.innerHTML='<div class="empty">Owners only.</div>'; return; } costSub(); m.innerHTML = costsView(); return; }
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? window.perfSel('day',S.days.map(d=>fmtDay(d)),S.idx,'Day') : '');
@@ -9596,7 +9603,7 @@ Dave and Rick</div></details></div>
         if(r==='owner') S.acc=S.ownerAcc; else { try{ const { data } = await window.__sb.rpc('owner_roles'); const rr=(data||[]).find(x=>x.key===(inst?'instore':r))||(data||[]).find(x=>x.key===r); S.acc={...(S.ownerAcc||{}),role:r,extra:[],builtin:rr?rr.builtin!==false:true,grants:(rr&&rr.grants)||{}}; }catch(_){ S.acc={grants:{}}; } }
         S.viewAs=r; S.role=r; S.extra=[]; S.full=(r==='owner'||r==='gm'); S.isOwner=r==='owner'; S.limited=!S.full;
         va.classList.toggle('on',r!=='owner'||inst); const ab=document.querySelector('.admbtn'); if(ab) ab.hidden=true;
-        S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs'||(location.hash==='#vendors'&&r!=='gm'))) location.hash='glance';
+        S.evEdit=null; S.evDraft=null; S.tmEdit=null; S.tmDraft=null; applyTabs(); if(r!=='owner'&&(location.hash==='#admin'||location.hash==='#costs'||(location.hash==='#vendors'&&!window.vendCan()))) location.hash='glance';
         // View as an employee (Rick, Dec 11 2026: the screen didn't change): go to a page they can see, show everyone's shifts with theirs highlighted, and redraw.
         if(emp){ S.tmWho=''; const cur=(location.hash.slice(1)||'').split('/')[0]; const nav=document.querySelector(`a[data-p="${cur}"]`); if(!nav||nav.hidden||['dash','team','me','book'].includes(cur)) location.hash=dashOn()?'dash':'team'; if(cur==='dash') render(); }
         route(); render(); }); } }
