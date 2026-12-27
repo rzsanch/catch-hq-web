@@ -86,6 +86,8 @@ window.OB_Q=[
       {k:'tvhours',l:'Screens should be on',ph:'e.g. 10:30 AM – 9:30 PM'}]},
     {k:'brand',t:'Brand & marketing',f:[
       {k:'logo',l:'Logo files (link)',t:'url',req:1},
+      {k:'appname',l:'Name for your HQ app (what staff see)',ph:'e.g. The Cut HQ'},
+      {k:'appicon',l:'App icon — logo file or idea (link)',t:'url',ph:'Square logo works best'},
       {k:'colors',l:'Brand colors',ph:'e.g. Navy #0E2142, Gold #F4C462'},
       {k:'fonts',l:'Fonts'},
       {k:'vibe',l:'Look and feel',t:'area',ph:'e.g. Vintage nautical, hand-painted signs'},
