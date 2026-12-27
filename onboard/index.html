@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Set up your Catch HQ</title>
+<style>
+  :root{--ink:#14202b;--muted:#5b6876;--line:#dfe3e8;--bg:#f5f3ee;--surface:#fff;--teal:#0f4c5c;--gold:#c9a14a;--zebra:#eef1f4;--warn:#b54708;--good:#1e7a44}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:linear-gradient(135deg,#0e2142,#0f4c5c);color:#fff;padding:22px 18px 18px}
+  header .k{font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+  header h1{margin:4px 0 2px;font-size:1.6rem}
+  header p{margin:6px 0 0;opacity:.9;max-width:760px}
+  main{max-width:980px;margin:0 auto;padding:16px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+  .note{color:var(--muted);font-size:.92rem;margin:6px 0}
+  .bar{height:8px;border-radius:4px;background:var(--zebra);overflow:hidden;margin:8px 0 2px}.bar i{display:block;height:100%;background:var(--teal)}
+  .secs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+  .sec{font:inherit;font-size:.86rem;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+  .sec small{margin-left:6px;color:var(--muted)}
+  .sec.on{background:var(--teal);color:#fff;border-color:var(--teal)}.sec.on small{color:#d7e6ea}
+  .sec.done:not(.on){border-color:var(--good)}
+  h2{margin:2px 0 10px;font-size:1.25rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 14px}
+  .f{display:flex;flex-direction:column;gap:4px;min-width:0;border:0;margin:0;padding:0}
+  .wide{grid-column:1/-1}
+  .lab{font-weight:600;font-size:.92rem}
+  .req{color:#c0392b}
+  input,select,textarea{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);min-height:42px;width:100%}
+  textarea{min-height:84px}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:1px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:.92rem;cursor:pointer}
+  .chip input{width:auto;min-height:0}
+  .rows{display:grid;gap:6px}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr)) 40px;gap:6px}
+  .x{border:1px solid var(--line);background:#fff;border-radius:9px;cursor:pointer;min-height:42px}
+  .add{justify-self:start;margin-top:6px;font:inherit;font-size:.9rem;background:none;border:1px dashed var(--teal);color:var(--teal);border-radius:9px;padding:7px 12px;cursor:pointer}
+  table.wk{border-collapse:collapse;width:100%;max-width:560px}table.wk th,table.wk td{padding:4px 6px;text-align:left}table.wk input[type=checkbox]{width:auto;min-height:0}
+  .nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .btn{font:inherit;font-weight:700;padding:11px 18px;border-radius:10px;border:0;background:var(--teal);color:#fff;cursor:pointer;min-height:44px}
+  .btn.ghost{background:#fff;color:var(--teal);border:1px solid var(--teal)}
+  .btn.gold{background:var(--gold);color:#1b1404}
+  .btn:disabled{opacity:.5;cursor:default}
+  .status{position:sticky;bottom:0;background:rgba(245,243,238,.96);border-top:1px solid var(--line);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .ok{color:var(--good);font-weight:600}.err{color:#b42318;font-weight:600}
+  .shield{display:flex;gap:10px;align-items:flex-start;background:#fff8e6;border:1px solid #f1dfae;border-radius:12px;padding:10px 12px;font-size:.92rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">The Catch HQ · New location setup</div>
+  <h1 id="title">Set up your Catch HQ</h1>
+  <p>Tell us how your restaurant runs and we'll build your own Catch HQ around it. Answers save as you type, so you can stop and come back to this link any time.</p>
+</header>
+<main id="app"><div class="card"><div class="note">Loading…</div></div></main>
+<div class="status" id="status" hidden><span id="saved" class="note" role="status" aria-live="polite"></span><button type="button" class="btn gold" id="submit">Send to The Catch HQ team</button></div>
+<script src="/onboard/questions.js"></script>
+<script>
+(function(){
+  const SB='https://jaaddwcroqcmnqshpthk.supabase.co', KEY='sb_publishable_-UD6s6B13mpS_nWrhQOo6w_DCqYZKQA';
+  const token=new URLSearchParams(location.search).get('t')||'';
+  const OB=window.OB_Q||[], DAYS=window.OB_DAYS||[];
+  const app=document.getElementById('app'), st=document.getElementById('status'), savedEl=document.getElementById('saved'), subBtn=document.getElementById('submit');
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let D={}, sec=OB[0]&&OB[0].k, dirty=false, timer=null, submitted=false, name='';
+  async function rpc(fn,body){ const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>null); if(!r.ok) throw new Error((j&&(j.message||j.hint))||('Error '+r.status)); return j; }
+  const filled=v=>Array.isArray(v)?v.some(r=>r&&typeof r==='object'?Object.values(r).some(x=>String(x??'').trim()):String(r??'').trim()):(v&&typeof v==='object')?Object.values(v).some(x=>x&&(x.o||x.c||x.x)):String(v??'').trim()!=='';
+  function prog(s){ const fs=s?s.f:OB.flatMap(x=>x.f); let n=0,t=0,rq=0,rqd=0; fs.forEach(f=>{ const sk=s?s.k:OB.find(x=>x.f.includes(f)).k; const v=(D[sk]||{})[f.k]; t++; if(filled(v)) n++; if(f.req){ rq++; if(filled(v)) rqd++; } }); return {n,t,rq,rqd}; }
+  function field(sk,f,v){ const nm=sk+'.'+f.k, id='f-'+sk+'-'+f.k, rq=f.req?' <span class="req" title="Required">*</span>':'', ph=f.ph?' placeholder="'+esc(f.ph)+'"':'';
+    const lab='<label class="lab" for="'+id+'">'+esc(f.l)+rq+'</label>';
+    if(f.t==='area') return '<div class="f wide">'+lab+'<textarea id="'+id+'" data-k="'+nm+'"'+ph+'>'+esc(v||'')+'</textarea></div>';
+    if(f.t==='select') return '<div class="f">'+lab+'<select id="'+id+'" data-k="'+nm+'"><option value="">Choose…</option>'+f.o.map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select></div>';
+    if(f.t==='multi'){ const a=Array.isArray(v)?v:[]; return '<fieldset class="f wide"><legend class="lab">'+esc(f.l)+rq+'</legend><div class="chips">'+f.o.map(o=>'<label class="chip"><input type="checkbox" data-m="'+nm+'" value="'+esc(o)+'"'+(a.includes(o)?' checked':'')+'> '+esc(o)+'</label>').join('')+'</div></fieldset>'; }
+    if(f.t==='week'){ const w=v&&typeof v==='object'?v:{}; return '<fieldset class="f wide"><legend class="lab">'+esc(f.l)+rq+'</legend><table class="wk"><thead><tr><th></th><th>Opens</th><th>Closes</th><th>Closed</th></tr></thead><tbody>'+DAYS.map(d=>{ const x=w[d]||{}; return '<tr><th>'+d+'</th><td><input type="time" data-w="'+nm+'|'+d+'|o" value="'+esc(x.o||'')+'" aria-label="'+d+' opens"></td><td><input type="time" data-w="'+nm+'|'+d+'|c" value="'+esc(x.c||'')+'" aria-label="'+d+' closes"></td><td><input type="checkbox" data-w="'+nm+'|'+d+'|x"'+(x.x?' checked':'')+' aria-label="'+d+' closed"></td></tr>'; }).join('')+'</tbody></table></fieldset>'; }
+    if(f.t==='rows'){ const rows=Array.isArray(v)&&v.length?v:[{}]; return '<fieldset class="f wide"><legend class="lab">'+esc(f.l)+rq+'</legend><div class="rows">'+rows.map((r,i)=>'<div class="row">'+f.c.map(([ck,cl,ct])=>'<input type="'+(ct||'text')+'" data-r="'+nm+'|'+i+'|'+ck+'" value="'+esc(r[ck]||'')+'" placeholder="'+esc(cl)+'" aria-label="'+esc(cl)+'">').join('')+'<button type="button" class="x" data-del="'+nm+'|'+i+'" aria-label="Remove row">✕</button></div>').join('')+'</div><button type="button" class="add" data-add="'+nm+'">+ Add another</button></fieldset>'; }
+    return '<div class="f">'+lab+'<input id="'+id+'" type="'+(f.t||'text')+'" data-k="'+nm+'" value="'+esc(v??'')+'"'+ph+(f.t==='number'?' step="any"':'')+'></div>'; }
+  function render(){ const si=Math.max(0,OB.findIndex(s=>s.k===sec)), s=OB[si], all=prog();
+    app.innerHTML='<div class="card"><div class="shield"><span aria-hidden="true">🔒</span><span>Please <b>never type passwords, API keys, or card or bank numbers</b> here. When we need access to a system, you add us as a user and we take it from there.</span></div>'+
+      '<div class="bar" role="img" aria-label="'+all.n+' of '+all.t+' answered"><i style="width:'+Math.round(all.n/Math.max(1,all.t)*100)+'%"></i></div><div class="note">'+all.n+' of '+all.t+' answered · '+all.rqd+' of '+all.rq+' required (<span class="req">*</span>). Skip anything you\'re not sure about.</div>'+
+      '<div class="secs" role="tablist">'+OB.map(x=>{ const p=prog(x); return '<button type="button" role="tab" aria-selected="'+(x.k===s.k)+'" class="sec'+(x.k===s.k?' on':'')+(p.rq&&p.rqd===p.rq?' done':'')+'" data-sec="'+x.k+'">'+esc(x.t)+'<small>'+p.n+'/'+p.t+'</small></button>'; }).join('')+'</div></div>'+
+      '<section class="card"><h2>'+esc(s.t)+'</h2><div class="grid">'+s.f.map(f=>field(s.k,f,(D[s.k]||{})[f.k])).join('')+'</div>'+
+      '<div class="nav">'+(si>0?'<button type="button" class="btn ghost" data-sec="'+OB[si-1].k+'">← '+esc(OB[si-1].t)+'</button>':'<span></span>')+(si<OB.length-1?'<button type="button" class="btn" data-sec="'+OB[si+1].k+'">'+esc(OB[si+1].t)+' →</button>':'<button type="button" class="btn gold" data-submit>Send to The Catch HQ team</button>')+'</div></section>';
+    st.hidden=false; subBtn.textContent=submitted?'Send updates':'Send to The Catch HQ team'; }
+  function set(path,val){ const [s,k]=path.split('.'); D[s]=D[s]||{}; D[s][k]=val; touch(); }
+  function touch(){ dirty=true; savedEl.className='note'; savedEl.textContent='Saving…'; clearTimeout(timer); timer=setTimeout(()=>save(false),1200); }
+  async function save(submit){ clearTimeout(timer); try{ const r=await rpc('ob_public_save',{p_token:token,p_data:D,p_submit:!!submit}); dirty=false; if(submit) submitted=true;
+      savedEl.className='ok'; savedEl.textContent=submit?'Sent — thank you! We\'ll be in touch. You can keep adding details here any time.':'Saved '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}); if(submit) render(); return true; }
+    catch(e){ savedEl.className='err'; savedEl.textContent='Not saved: '+e.message; return false; } }
+  document.addEventListener('input',e=>{ const t=e.target;
+    if(t.matches('[data-k]')&&t.tagName!=='SELECT') set(t.dataset.k,t.value);
+    else if(t.matches('[data-r]')){ const [p,i,c]=t.dataset.r.split('|'), [s,k]=p.split('.'); D[s]=D[s]||{}; const a=Array.isArray(D[s][k])?D[s][k]:[]; a[+i]={...(a[+i]||{}),[c]:t.value}; D[s][k]=a; touch(); }
+    else if(t.matches('[data-w]')&&t.type!=='checkbox'){ const [p,d,c]=t.dataset.w.split('|'), [s,k]=p.split('.'); D[s]=D[s]||{}; const w=D[s][k]&&typeof D[s][k]==='object'?D[s][k]:{}; w[d]={...(w[d]||{}),[c]:t.value}; D[s][k]=w; touch(); } });
+  document.addEventListener('change',e=>{ const t=e.target;
+    if(t.matches('select[data-k]')) set(t.dataset.k,t.value);
+    else if(t.matches('[data-m]')){ const p=t.dataset.m; set(p,[...document.querySelectorAll('[data-m="'+p+'"]:checked')].map(x=>x.value)); }
+    else if(t.matches('[data-w]')&&t.type==='checkbox'){ const [p,d]=t.dataset.w.split('|'), [s,k]=p.split('.'); D[s]=D[s]||{}; const w=D[s][k]&&typeof D[s][k]==='object'?D[s][k]:{}; w[d]={...(w[d]||{}),x:t.checked}; D[s][k]=w; touch(); } });
+  document.addEventListener('click',async e=>{ const t=e.target.closest('[data-sec],[data-add],[data-del],[data-submit],#submit'); if(!t) return;
+    if(t.dataset.sec){ if(dirty) save(false); sec=t.dataset.sec; render(); window.scrollTo({top:0,behavior:'smooth'}); return; }
+    if(t.dataset.add){ const [s,k]=t.dataset.add.split('.'); D[s]=D[s]||{}; const a=Array.isArray(D[s][k])&&D[s][k].length?D[s][k]:[{}]; a.push({}); D[s][k]=a; touch(); render(); return; }
+    if(t.dataset.del){ const [p,i]=t.dataset.del.split('|'), [s,k]=p.split('.'); D[s]=D[s]||{}; const a=Array.isArray(D[s][k])?D[s][k]:[]; a.splice(+i,1); D[s][k]=a; touch(); render(); return; }
+    if(t.dataset.submit!==undefined||t.id==='submit'){ const p=prog(); if(p.rqd<p.rq&&!confirmMissing(p)) return; t.disabled=true; await save(true); t.disabled=false; } });
+  let warned=false;
+  function confirmMissing(p){ if(warned) return true; const miss=OB.find(s=>{ const q=prog(s); return q.rqd<q.rq; }); if(!miss) return true; warned=true; sec=miss.k; render(); savedEl.className='err'; savedEl.textContent=(p.rq-p.rqd)+' required answer'+(p.rq-p.rqd===1?' is':'s are')+' still blank (marked *). Tap Send again to send anyway.'; return false; }
+  window.addEventListener('beforeunload',e=>{ if(dirty){ save(false); e.preventDefault(); e.returnValue=''; } });
+  (async()=>{ if(token.length<32){ app.innerHTML='<div class="card"><h2>This link isn\'t complete</h2><div class="note">Please open the full link you were sent, or contact us for a new one.</div></div>'; return; }
+    try{ const r=await rpc('ob_public_get',{p_token:token}); if(!r){ app.innerHTML='<div class="card"><h2>This link is no longer active</h2><div class="note">Please contact us for a new one.</div></div>'; return; }
+      D=r.data||{}; name=D._name||r.name||''; submitted=!!r.submitted_at; delete D._internal;
+      if(name){ document.getElementById('title').textContent='Set up Catch HQ for '+name; document.title='Catch HQ setup · '+name; }
+      render(); savedEl.textContent=submitted?'Already sent — any changes you make still save.':'Answers save automatically.'; }
+    catch(e){ app.innerHTML='<div class="card"><h2>Couldn\'t load</h2><div class="note">'+esc(e.message)+'</div></div>'; } })();
+})();
+</script>
+</body>
+</html>

@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/sw.js' || url.pathname.startsWith('/tv')) return; // /tv is the TV player; it has its own worker
-  const isPage = req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html';
+  const isPage = url.pathname === '/' || url.pathname === '/index.html'; // only HQ itself is the saved page; other pages (e.g. /onboard/) cache under their own address (Dec 27 2026)
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
