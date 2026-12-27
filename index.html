@@ -4481,6 +4481,30 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const {data,error}=await window.__sb.rpc('glance_range',{p_ranges:rs}); GR[key]=error?{err:error.message}:{data,at:Date.now()}; if(S.panel==='glance') render(); }
   function grSeg(){ if(!S.isOwner) return ''; const k=grKind(); return `<span class="seg" role="group" aria-label="Glance period">${[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([v,l])=>`<button type="button" class="${k===v?'on':''}" aria-pressed="${k===v}" data-grange="${v}">${l}</button>`).join('')}</span>`; }
   window.grKind=grKind; window.grSeg=grSeg;
+  // Payroll taxes for true labor cost (Rick & Dave, Dec 27 2026). Owners only. Either a set rate, or exact employer taxes
+  // from payroll reports emailed to ap@ / info@ (a scheduled check reads them in); the rate fills any days no report covers.
+  const LC={};
+  async function lcLoad(){ if(LC.loading) return; LC.loading=true; const {data,error}=await window.__sb.rpc('owner_labor_cost'); LC.loading=false; LC.err=error?error.message:''; LC.data=error?null:data; render(); }
+  window.lcCard=function(){ if(!S.isOwner) return ''; if(!LC.data&&!LC.err&&!LC.loading) setTimeout(lcLoad,0);
+    if(!LC.data) return `<section class="card"><h2>Payroll taxes in labor cost</h2><div class="note">${LC.err?esc(LC.err):'Loading…'}</div></section>`;
+    const st=LC.data.settings||{}, P=LC.data.periods||[], m=v=>money(+v,2);
+    const rows=P.length?P.map(p=>`<tr><td>${esc(new Date(p.start+'T12:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric'}))} – ${esc(new Date(p.end+'T12:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}))}</td><td class="r">${m(p.gross)}</td><td class="r">${m(p.taxes)}</td><td class="r"><b>${(+p.pct).toFixed(2)}%</b></td><td class="note">${esc(p.file||p.source||'')}</td></tr>`).join(''):`<tr><td colspan="5" class="note">No payroll reports yet.</td></tr>`;
+    return `<section class="card"><h2>Payroll taxes in labor cost</h2>
+      <div class="note">True labor = hourly wages + the employer's payroll taxes (Social Security, Medicare, unemployment). Shown to owners as "True labor" on the Labor page and in At a Glance Week / Month / Year.</div>
+      <form data-lcform style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:10px 0">
+        <label class="sub">Payroll tax rate<br><input name="rate" type="number" step="0.01" min="0" max="40" value="${esc(String(st.tax_rate??10))}" style="width:7em;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px"> %</label>
+        <label class="sub">Use<br><select name="mode" style="font:inherit;min-height:36px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">
+          <option value="reports" ${st.mode!=='rate'?'selected':''}>Payroll reports when we have them, the rate otherwise</option>
+          <option value="rate" ${st.mode==='rate'?'selected':''}>The rate only</option></select></label>
+        <button type="submit" class="btn">Save</button><span class="note" data-lcmsg>${LC.msg?esc(LC.msg):''}</span>
+      </form>
+      <h3 style="margin:12px 0 4px;font-size:.95rem">Payroll reports on file</h3>
+      <div class="note">Email each payroll report (for example Toast Payroll's Payroll Register or the Per Pay Period Employee Payroll Audit Report, as Excel, CSV or PDF) to <b>ap@fishermenscatch.com</b> or <b>info@fishermenscatch.com</b> with "payroll" in the subject. HQ checks those inboxes a few times a day, reads the gross wages and employer taxes for the pay period, and lists it here.</div>
+      <div class="scroll"><table><thead><tr><th>Pay period</th><th class="r">Gross wages</th><th class="r">Employer taxes</th><th class="r">Tax rate</th><th>File</th></tr></thead><tbody>${rows}</tbody></table></div></section>`; };
+  document.addEventListener('submit',async e=>{ const f=e.target.closest&&e.target.closest('form[data-lcform]'); if(!f) return; e.preventDefault();
+    const {data,error}=await window.__sb.rpc('owner_set_labor_cost',{p_rate:parseFloat(f.rate.value),p_mode:f.mode.value});
+    LC.msg=error?('Couldn\'t save: '+error.message):'Saved.'; if(!error&&LC.data) LC.data.settings=data; for(const k in GR) delete GR[k]; render(); setTimeout(()=>{ LC.msg=''; },4000); });
+
   window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+grOff, st=GR[key]; if(!st) setTimeout(()=>grLoad(kind,grOff),0);
     const nm={week:'Week',month:'Month',year:'Year'}[kind];
     const bar=`<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">${grSeg()}<span class="calnav" style="margin:0"><button type="button" class="mini" data-grnav="-1" aria-label="Previous ${nm.toLowerCase()}">‹</button><b style="min-width:150px;text-align:center">${esc(grLabel(kind,R))}</b><button type="button" class="mini" data-grnav="1" aria-label="Next ${nm.toLowerCase()}" ${grOff>=0?'disabled':''}>›</button>${grOff?'<button type="button" class="mini" data-grnav="0">This '+nm.toLowerCase()+'</button>':''}</span></div>`;
@@ -4489,17 +4513,18 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(!st||st.loading) return bar+head+'<div class="empty">Loading…</div>';
     if(st.err) return bar+head+`<div class="empty">Couldn't load this ${nm.toLowerCase()}: ${esc(st.err)}</div>`;
     const [c,w,y]=st.data; const prevLbl=kind==='year'?null:('vs Last '+nm); const span=(x,z)=>x&&z?x.toLocaleDateString('en-US',{month:'numeric',day:'numeric'})+'–'+z.toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'';
-    const rows=[['Net sales','net','money0'],['Labor %','labor','pct'],['Guests','guests','n'],['Avg / guest','avg','money2'],['Avg net / day open','perday','money0'],['Food sales','food','money0'],['Bar sales','bar','money0']];
+    const rows=[['Net sales','net','money0'],['Labor %','labor','pct'],['True labor % (with payroll taxes)','labor_t','pct'],['Guests','guests','n'],['Avg / guest','avg','money2'],['Avg net / day open','perday','money0'],['Food sales','food','money0'],['Bar sales','bar','money0']];
     const val=(o,k)=> !o?null : k==='avg' ? (o.guests? o.net/o.guests : null) : k==='perday' ? (o.days? o.net/o.days : null) : o[k];
     const target=24, lab=c.labor;
     const tiles=`<div class="tiles"><div class="tile"><div class="k">Net sales</div><div class="n">${money(c.net,0)}</div><div class="sub" style="margin-top:4px">${c.days} day${c.days===1?'':'s'} open</div></div>
       <div class="tile"><div class="k">Guests</div><div class="n">${(+c.guests).toLocaleString()}</div><div class="sub" style="margin-top:4px">${c.guests?money(c.net/c.guests,2)+' per guest':''}</div></div>
-      ${lab!=null?`<div class="tile"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${(+lab).toFixed(1)}%</div><div class="meter" role="img" aria-label="Labor ${(+lab).toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div></div>`:''}</div>`;
+      ${lab!=null?`<div class="tile"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${(+lab).toFixed(1)}%</div><div class="meter" role="img" aria-label="Labor ${(+lab).toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div></div>`:''}
+      ${c.labor_t!=null?`<div class="tile"><div class="k">True labor (with payroll taxes)</div><div class="n" style="color:var(${c.labor_t<=target?'--good':'--warn'})">${(+c.labor_t).toFixed(1)}%</div><div class="sub" style="margin-top:4px">${money(c.wages,0)} wages + ${money(c.taxes,0)} taxes</div></div>`:''}</div>`;
     const cols=[prevLbl?{cls:'lw',t:prevLbl,was:span(R.pa,R.pb),o:w}:null,{cls:'ly',t:'vs Last Year',was:span(R.la,R.lb),o:y}].filter(Boolean);
     const noLy=!y||!y.days;
     const table=`<section class="card"><div class="scroll"><table class="glance"><thead><tr><th></th><th class="r">${esc(nm==='Year'?String(R.a.getFullYear()):grLabel(kind,R).replace(' (so far)','').replace('Week of ',''))}</th>${cols.map(x=>`<th class="${x.cls}">${esc(x.t)}<span class="was">${esc(x.was)}</span></th>`).join('')}</tr></thead>
-      <tbody>${rows.filter(r=>r[1]!=='labor'||lab!=null).map(([lbl,k,kind2])=>{const cv=val(c,k);return `<tr><td class="m">${lbl}</td><td class="v">${fmtV(cv,kind2)}</td>${cols.map(x=>{const ov=val(x.o,k); return `<td class="${x.cls}">${x.o&&x.o.days?chg(cv,ov,kind2==='pct'?'pct':'')+`<span class="was">(${fmtV(ov,kind2)})</span>`:'<span class="was">no data</span>'}</td>`;}).join('')}</tr>`;}).join('')}</tbody></table></div>
-      <div class="note">Green = better · amber = worse. ${R.partial?'Comparisons use the same number of days. ':''}Labor % = hourly pay ÷ net sales, across all days in the span.${noLy?' Toast history in HQ starts January 2025.':''}</div></section>`;
+      <tbody>${rows.filter(r=>(r[1]!=='labor'&&r[1]!=='labor_t')||(r[1]==='labor'?lab!=null:c.labor_t!=null)).map(([lbl,k,kind2])=>{const cv=val(c,k);return `<tr><td class="m">${lbl}</td><td class="v">${fmtV(cv,kind2)}</td>${cols.map(x=>{const ov=val(x.o,k); return `<td class="${x.cls}">${x.o&&x.o.days?chg(cv,ov,kind2==='pct'?'pct':'')+`<span class="was">(${fmtV(ov,kind2)})</span>`:'<span class="was">no data</span>'}</td>`;}).join('')}</tr>`;}).join('')}</tbody></table></div>
+      <div class="note">Green = better · amber = worse. ${R.partial?'Comparisons use the same number of days. ':''}Labor % = hourly pay ÷ net sales, across all days in the span. True labor adds employer payroll taxes (Settings › Owners).${noLy?' Toast history in HQ starts January 2025.':''}</div></section>`;
     return bar+head+tiles+table; };
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-grange],[data-grnav]'); if(!t||S.panel!=='glance') return;
     if(t.dataset.grange){ lsSet('hq.glancerange',t.dataset.grange); grOff=0; if(t.dataset.grange!=='day') lsSet('hq.glancetoday','0'); }
@@ -7078,7 +7103,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         :st==='vendors'?vendorMgmt()
         :st==='prices'?`<section class="card"><h2>Price Changes</h2>${admPrices()}</section>`
         :st==='notify'?`<section class="card"><h2>Email Notifications</h2>${ntfTab()}</section>`
-        :st==='owners'?(()=>{ costSub(); return `<div class="ownfold">${costsView().replace('<h1>Owners</h1>','')}</div>`; })() /* Owners tab moved from the sidebar into Admin (Rick, Dec 14 2026) */
+        :st==='owners'?(()=>{ costSub(); return (window.lcCard?window.lcCard():'')+`<div class="ownfold">${costsView().replace('<h1>Owners</h1>','')}</div>`; })() /* Owners tab moved from the sidebar into Admin (Rick, Dec 14 2026) */
         :ADMT.some(a=>a[0]===st)?admBody(st):settingsApp(h);
       return head+tabs+`<div class="sbfoldbody">${body}</div>`; }
     return head+settingsApp(h); }
@@ -8281,6 +8306,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="tiles">
         <div class="tile"><div class="k">Labor vs ${tgt}% target</div><div class="n" style="color:var(${ok(pv)?'--good':'--warn'})">${pv==null?'—':pv.toFixed(1)+'%'}</div>${meter(pv)}<div class="sub">${money(+L.labor,0)} labor on ${money(+L.net,0)} sales</div></div>
         <div class="tile"><div class="k">Without early clock-ins</div><div class="n" style="color:var(${ok(pw)?'--good':'--warn'})">${pw==null?'—':pw.toFixed(1)+'%'}</div>${meter(pw)}<div class="sub">${pv!=null&&pw!=null?(pv-pw).toFixed(1)+' points lower':''}</div></div>
+        ${L.pct_t!=null?`<div class="tile"><div class="k">True labor (with payroll taxes)</div><div class="n" style="color:var(${ok(+L.pct_t)?'--good':'--warn'})">${(+L.pct_t).toFixed(1)}%</div>${meter(+L.pct_t)}<div class="sub">${money(+L.labor_t,0)} = wages + ${money(+L.taxes,0)} employer taxes</div></div>`:''}
         <div class="tile"><div class="k">Early clock-ins cost</div><div class="n" style="color:var(${+L.early_cost>0?'--warn':'--good'})">${money(+L.early_cost)}</div><div class="sub">${+L.early_min} min ≈ ${(+L.early_min/60).toFixed(1)} paid hours${+L.early_missing_wage?` · ${L.early_missing_wage} with no wage on file`:''}</div></div>
       </div>
       <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Day by day</summary><div class="scroll"><table><thead><tr><th>Day</th><th class="r">Labor</th><th class="r">Net sales</th><th class="r">Labor %</th></tr></thead><tbody>${days}</tbody></table></div></details>
@@ -8303,6 +8329,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <div class="tiles">
         <div class="tile"><div class="k">Labor vs ${tgt}% target</div><div class="n" style="color:var(${ok(pv)?'--good':'--warn'})">${pv==null?'—':pv.toFixed(1)+'%'}</div>${meter(pv)}<div class="sub">${money(+L.labor,0)} labor on ${money(+L.net,0)} sales</div></div>
         <div class="tile"><div class="k">Without early clock-ins</div><div class="n" style="color:var(${ok(pw)?'--good':'--warn'})">${pw==null?'—':pw.toFixed(1)+'%'}</div>${meter(pw)}<div class="sub">${pv!=null&&pw!=null?(pv-pw).toFixed(1)+' points lower':''}</div></div>
+        ${L.pct_t!=null?`<div class="tile"><div class="k">True labor (with payroll taxes)</div><div class="n" style="color:var(${ok(+L.pct_t)?'--good':'--warn'})">${(+L.pct_t).toFixed(1)}%</div>${meter(+L.pct_t)}<div class="sub">${money(+L.labor_t,0)} = wages + ${money(+L.taxes,0)} employer taxes</div></div>`:''}
         <div class="tile"><div class="k">Early clock-ins cost</div><div class="n" style="color:var(${+L.early_cost>0?'--warn':'--good'})">${money(+L.early_cost)}</div><div class="sub">${+L.early_min} min ≈ ${(+L.early_min/60).toFixed(1)} paid hours${+L.early_missing_wage?` · ${L.early_missing_wage} with no wage on file`:''}</div></div>
       </div>
       ${one?'':`<details style="margin-top:6px"${byMonth?' open':''}><summary class="sub" style="cursor:pointer">${byMonth?'Month by month':'Day by day'}</summary><div class="scroll"><table><thead><tr><th>${byMonth?'Month':'Day'}</th><th class="r">Labor</th><th class="r">Net sales</th><th class="r">Labor %</th></tr></thead><tbody>${trs}</tbody></table></div></details>`}
