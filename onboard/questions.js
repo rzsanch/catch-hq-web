@@ -10,7 +10,8 @@ window.OB_MODS=[
   {k:'audit',t:'Morning Audit',d:'Daily cash & tip audit email: deposits, discounts, gift cards',core:true},
   {k:'alerts',t:'Alerts',d:'Same-day voids, comps, overtime and open-check alerts',core:true},
   {k:'team',t:'Team access',d:'Owner, GM and staff roles on the web and the iPhone app',core:true},
-  {k:'invoices',t:'Invoices & Costs',d:'Invoice email drop, vendor portal pulls, food & bar cost %, price-change alerts, inventory counts'},
+  {k:'invoices',t:'Invoices & Costs',d:'Invoice email drop and vendor portal pulls, read into HQ: price-change alerts, vendor spend by month'},
+  {k:'products',t:'Products',d:'Bar & food inventory counts, pars, drink & food recipes, plate costs, menu prices, food & bar cost % and bar usage'},
   {k:'sched',t:'Scheduling',d:'Build schedules, team schedule app, time off, availability, shift trades, schedule texts & emails'},
   {k:'tips',t:'Tips',d:'Server tip-out audit and back-of-house tip pool'},
   {k:'staff',t:'Staff Hub',d:'Team messages, handbook signing, staff ID card'},
@@ -80,7 +81,7 @@ window.OB_Q=[
       {k:'clockin',l:'Early clock-in allowed (minutes)',t:'number',ph:'e.g. 5'},
       {k:'notify',l:'How staff hear about schedule changes',t:'multi',o:['Email','Text','App notification','Posted schedule']},
       {k:'post',l:'Print a weekly schedule to post?',t:'select',o:['Yes','No']}]},
-    {k:'inv',t:'Vendors, inventory & costs',m:['invoices'],f:[
+    {k:'inv',t:'Vendors, inventory & costs',m:['invoices','products'],f:[
       {k:'food',l:'Food vendors',t:'rows',c:[['name','Vendor'],['rep','Rep'],['email','Email','email'],['phone','Phone','tel'],['how','Invoices by (portal / email / paper)']]},
       {k:'bar',l:'Bar / beverage vendors',t:'rows',c:[['name','Vendor'],['rep','Rep'],['email','Email','email'],['phone','Phone','tel'],['how','Invoices by (portal / email / paper)']]},
       {k:'ingest',l:'Read vendor invoices into HQ automatically?',t:'select',o:['Yes – all vendors','Yes – some vendors','Not now']},
@@ -93,7 +94,7 @@ window.OB_Q=[
       {k:'areas',l:'Storage / count areas',t:'area',ph:'e.g. Walk-in, Freezer, Dry storage, Bar well, Back bar, Beer cooler'},
       {k:'foodpct',l:'Food cost % target',t:'number'},{k:'pourpct',l:'Pour cost % target',t:'number'},
       {k:'sheets',l:'Spreadsheets we should move into the app',t:'area',ph:'File names and what each tracks'}]},
-    {k:'menu',t:'Menus & pricing',m:['invoices','marketing'],f:[
+    {k:'menu',t:'Menus & pricing',m:['products','marketing'],f:[
       {k:'menus',l:'Menus',t:'rows',c:[['name','Menu (e.g. Lunch, Dinner, Happy Hour, Kids)'],['link','Link or file name']]},
       {k:'printer',l:'Printer and paper for in-house menus'},
       {k:'pricing',l:'Who approves price changes?'}]},
