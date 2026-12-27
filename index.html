@@ -4454,6 +4454,57 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.dataset.livetoday!==undefined){ lsSet('hq.glancetoday',t.dataset.livetoday); if(t.dataset.livetoday==='1'){ LIVE.data=null; } render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; return; }
     if(t.dataset.liverefresh!==undefined) liveRefresh(); });
   document.addEventListener('change',e=>{ if(e.target.matches&&e.target.matches('select[data-pick="day"]')&&S.panel==='glance') lsSet('hq.glancetoday','0'); },true);
+  // At a Glance › Week / Month / Year (Rick, Dec 27 2026). Totals from Toast's daily numbers (toast_day, since Jan 2025).
+  // The current period runs through yesterday ("so far") and is compared with the same number of days in the
+  // previous period and in the same period last year (weeks line up by weekday, 364 days back).
+  const GR={}; let grOff=0;
+  const grKind=()=>{ const k=lsGet('hq.glancerange','day'); return ['day','week','month','year'].includes(k)?k:'day'; };
+  const iso=d=>d.toLocaleDateString('en-CA'); const dAdd=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+  const laToday=()=>new Date(new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'})+'T12:00');
+  function grRanges(kind,off){ const t=laToday(), yest=dAdd(t,-1); let a,b,pa,la,lb;
+    if(kind==='week'){ const dow=(t.getDay()+6)%7; a=dAdd(t,-dow+7*off); b=dAdd(a,6); }
+    else if(kind==='month'){ a=new Date(t.getFullYear(),t.getMonth()+off,1,12); b=new Date(a.getFullYear(),a.getMonth()+1,0,12); }
+    else { a=new Date(t.getFullYear()+off,0,1,12); b=new Date(a.getFullYear(),11,31,12); }
+    const partial=b>=t; const end=partial?yest:b; const len=Math.round((end-a)/864e5);
+    if(kind==='week'){ pa=dAdd(a,-7); la=dAdd(a,-364); lb=dAdd(end,-364); }
+    else if(kind==='month'){ pa=new Date(a.getFullYear(),a.getMonth()-1,1,12); la=new Date(a.getFullYear()-1,a.getMonth(),1,12); lb=dAdd(la,len); }
+    else { pa=null; la=new Date(a.getFullYear()-1,0,1,12); lb=dAdd(la,len); }
+    const pb=pa?dAdd(pa,len):null;
+    return {a,b,end,partial,empty:end<a,len,pa,pb,la,lb}; }
+  function grLabel(kind,R){ const md=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    if(kind==='week') return 'Week of '+md(R.a)+(R.partial?' (so far)':'');
+    if(kind==='month') return R.a.toLocaleDateString('en-US',{month:'long',year:'numeric'})+(R.partial?' (so far)':'');
+    return String(R.a.getFullYear())+(R.partial?' (so far)':''); }
+  async function grLoad(kind,off){ const key=kind+off; if(GR[key]&&(GR[key].loading||GR[key].data)) return; const R=grRanges(kind,off); GR[key]={loading:true};
+    const rs=[[iso(R.a),iso(R.end)],R.pa?[iso(R.pa),iso(R.pb)]:[iso(R.a),iso(dAdd(R.a,-1))],[iso(R.la),iso(R.lb)]];
+    const {data,error}=await window.__sb.rpc('glance_range',{p_ranges:rs}); GR[key]=error?{err:error.message}:{data,at:Date.now()}; if(S.panel==='glance') render(); }
+  function grSeg(){ const k=grKind(); return `<span class="seg" role="group" aria-label="Glance period">${[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([v,l])=>`<button type="button" class="${k===v?'on':''}" aria-pressed="${k===v}" data-grange="${v}">${l}</button>`).join('')}</span>`; }
+  window.grKind=grKind; window.grSeg=grSeg;
+  window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+grOff, st=GR[key]; if(!st) setTimeout(()=>grLoad(kind,grOff),0);
+    const nm={week:'Week',month:'Month',year:'Year'}[kind];
+    const bar=`<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">${grSeg()}<span class="calnav" style="margin:0"><button type="button" class="mini" data-grnav="-1" aria-label="Previous ${nm.toLowerCase()}">‹</button><b style="min-width:150px;text-align:center">${esc(grLabel(kind,R))}</b><button type="button" class="mini" data-grnav="1" aria-label="Next ${nm.toLowerCase()}" ${grOff>=0?'disabled':''}>›</button>${grOff?'<button type="button" class="mini" data-grnav="0">This '+nm.toLowerCase()+'</button>':''}</span></div>`;
+    const head=`<div><h1>${esc(grLabel(kind,R).replace(' (so far)',''))} at a glance</h1><div class="sub">${R.a.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} – ${(R.empty?R.a:R.end).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}${R.partial?' · through yesterday':''}</div></div>`;
+    if(R.empty) return bar+head+`<div class="empty">This ${nm.toLowerCase()} just started. Its first day shows here tomorrow morning.</div>`;
+    if(!st||st.loading) return bar+head+'<div class="empty">Loading…</div>';
+    if(st.err) return bar+head+`<div class="empty">Couldn't load this ${nm.toLowerCase()}: ${esc(st.err)}</div>`;
+    const [c,w,y]=st.data; const prevLbl=kind==='year'?null:('vs Last '+nm); const span=(x,z)=>x&&z?x.toLocaleDateString('en-US',{month:'numeric',day:'numeric'})+'–'+z.toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'';
+    const rows=[['Net sales','net','money0'],['Labor %','labor','pct'],['Guests','guests','n'],['Avg / guest','avg','money2'],['Avg net / day open','perday','money0'],['Food sales','food','money0'],['Bar sales','bar','money0']];
+    const val=(o,k)=> !o?null : k==='avg' ? (o.guests? o.net/o.guests : null) : k==='perday' ? (o.days? o.net/o.days : null) : o[k];
+    const target=24, lab=c.labor;
+    const tiles=`<div class="tiles"><div class="tile"><div class="k">Net sales</div><div class="n">${money(c.net,0)}</div><div class="sub" style="margin-top:4px">${c.days} day${c.days===1?'':'s'} open</div></div>
+      <div class="tile"><div class="k">Guests</div><div class="n">${(+c.guests).toLocaleString()}</div><div class="sub" style="margin-top:4px">${c.guests?money(c.net/c.guests,2)+' per guest':''}</div></div>
+      ${lab!=null?`<div class="tile"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${(+lab).toFixed(1)}%</div><div class="meter" role="img" aria-label="Labor ${(+lab).toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div></div>`:''}</div>`;
+    const cols=[prevLbl?{cls:'lw',t:prevLbl,was:span(R.pa,R.pb),o:w}:null,{cls:'ly',t:'vs Last Year',was:span(R.la,R.lb),o:y}].filter(Boolean);
+    const noLy=!y||!y.days;
+    const table=`<section class="card"><div class="scroll"><table class="glance"><thead><tr><th></th><th class="r">${esc(nm==='Year'?String(R.a.getFullYear()):grLabel(kind,R).replace(' (so far)','').replace('Week of ',''))}</th>${cols.map(x=>`<th class="${x.cls}">${esc(x.t)}<span class="was">${esc(x.was)}</span></th>`).join('')}</tr></thead>
+      <tbody>${rows.filter(r=>r[1]!=='labor'||lab!=null).map(([lbl,k,kind2])=>{const cv=val(c,k);return `<tr><td class="m">${lbl}</td><td class="v">${fmtV(cv,kind2)}</td>${cols.map(x=>{const ov=val(x.o,k); return `<td class="${x.cls}">${x.o&&x.o.days?chg(cv,ov,kind2==='pct'?'pct':'')+`<span class="was">(${fmtV(ov,kind2)})</span>`:'<span class="was">no data</span>'}</td>`;}).join('')}</tr>`;}).join('')}</tbody></table></div>
+      <div class="note">Green = better · amber = worse. ${R.partial?'Comparisons use the same number of days. ':''}Labor % = hourly pay ÷ net sales, across all days in the span.${noLy?' Toast history in HQ starts January 2025.':''}</div></section>`;
+    return bar+head+tiles+table; };
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-grange],[data-grnav]'); if(!t||S.panel!=='glance') return;
+    if(t.dataset.grange){ lsSet('hq.glancerange',t.dataset.grange); grOff=0; if(t.dataset.grange!=='day') lsSet('hq.glancetoday','0'); }
+    else { const v=+t.dataset.grnav; grOff=v===0?0:Math.min(0,grOff+v); }
+    render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; });
+
   // Row details open in a pop-up (Rick, Dec 22 2026): Discounts and Voids. Mounted on <body> so the header never covers it.
   function detPop(title,html){ setTimeout(()=>{ document.querySelectorAll('body>.detpopbg').forEach(x=>x.remove()); const d=document.createElement('div'); d.className='sbmodal no-print detpopbg'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true'); d.setAttribute('aria-label',title); d.style.cssText='z-index:3000;padding-top:max(12px,env(safe-area-inset-top))';
       d.innerHTML=`<div class="card sbedit sbprof" style="max-height:calc(100dvh - 40px);padding-top:0;overflow:auto"><div class="sbprofhd" style="position:sticky;top:0;z-index:2;background:var(--surface);padding:12px 0 8px;margin-bottom:4px;border-bottom:1px solid var(--line)"><h2>${esc(title)}</h2><button type="button" class="btn" data-detx="1" style="flex:none;min-height:36px;padding:0 16px;font-weight:700">CLOSE</button></div>${html}</div>`;
@@ -9170,6 +9221,7 @@ Dave and Rick</div></details></div>
     $('prev').disabled = !daily || S.idx>=S.days.length-1; $('next').disabled = !daily || S.idx<=0;
     $('dlabel').textContent = daily ? (S.day? fmtDay(S.day.date)+(S.day.partial?' · so far'+(S.day.asOf?' ('+S.day.asOf+')':''):'') : (S.ok?'No data':'Loading…')) : 'Upcoming';
     const m=$('main');
+    if(daily && !S.day && S.ok && S.panel==='glance' && window.liveCan && window.liveCan() && window.grKind && window.grKind()!=='day'){ m.innerHTML = window.grView(); return; }
     if(daily && !S.day){ const lv=S.ok && S.panel==='glance' && window.liveCan && window.liveCan(); const on=lv && lsGet('hq.glancetoday','0')==='1';
       m.innerHTML = (lv? `<div class="perfpick" style="margin:0 0 12px"><button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button></div>` : '') + (on? liveView() : `<div class="empty">${S.ok?'The first daily report lands here after the 5:23 AM audit.':'Loading the latest day…'}</div>`); return; }
     if(S.panel==='tipouts' && S.tipView==='week'){ m.innerHTML = tipSwitch() + tipWeek(); return; }
@@ -9179,8 +9231,9 @@ Dave and Rick</div></details></div>
     if(S.panel==='tipouts' && S.tipView==='owed'){ m.innerHTML = tipSwitch() + `<div><h1>Tips owed</h1><div class="sub">This week's short bags first, then any earlier week that still isn't paid</div></div>` + owedSummary(); return; }
     const dbar = (S.panel==='tipouts'? tipSwitch() : '') + (daily ? window.perfSel('day',S.days.map(d=>fmtDay(d)),S.idx,'Day') : '');
     // The ● Today button shows even when the previous day was closed or had no sales (Rick, Dec 26 2026).
+    if(daily && S.panel==='glance' && window.liveCan && window.liveCan() && window.grKind && window.grKind()!=='day'){ m.innerHTML = window.grView(); return; }
     if(daily && S.panel==='glance' && window.liveCan && window.liveCan()){ const on=lsGet('hq.glancetoday','0')==='1';
-      const btn=`<button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button>`;
+      const btn=`<button type="button" class="mini" data-livetoday="${on?'0':'1'}" aria-pressed="${on}" style="min-height:38px;padding:0 14px;${on?'background:var(--teal);color:var(--teal-ink);border-color:var(--teal)':''}">● Today</button>`+(window.grSeg?window.grSeg():'');
       const bar=dbar.replace('<div class="perfpick" style="margin:0 0 12px">','<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px">').replace(/<\/label><\/div>$/,'</label>'+btn+'</div>');
       m.innerHTML = bar + (on? liveView() : isClosedDay(S.day)? closedDay(S.day) : glance(S.day)); return; }
     if(daily && isClosedDay(S.day)){ m.innerHTML = dbar + closedDay(S.day); return; }
