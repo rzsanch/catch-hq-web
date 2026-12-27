@@ -4458,7 +4458,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // The current period runs through yesterday ("so far") and is compared with the same number of days in the
   // previous period and in the same period last year (weeks line up by weekday, 364 days back).
   const GR={}; let grOff=0;
-  const grKind=()=>{ const k=lsGet('hq.glancerange','day'); return ['day','week','month','year'].includes(k)?k:'day'; };
+  // Owners only (Rick, Dec 27 2026): everyone else just sees the Day view, with no switch.
+  const grKind=()=>{ if(!S.isOwner) return 'day'; const k=lsGet('hq.glancerange','day'); return ['day','week','month','year'].includes(k)?k:'day'; };
   const iso=d=>d.toLocaleDateString('en-CA'); const dAdd=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; };
   const laToday=()=>new Date(new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'})+'T12:00');
   function grRanges(kind,off){ const t=laToday(), yest=dAdd(t,-1); let a,b,pa,la,lb;
@@ -4478,7 +4479,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   async function grLoad(kind,off){ const key=kind+off; if(GR[key]&&(GR[key].loading||GR[key].data)) return; const R=grRanges(kind,off); GR[key]={loading:true};
     const rs=[[iso(R.a),iso(R.end)],R.pa?[iso(R.pa),iso(R.pb)]:[iso(R.a),iso(dAdd(R.a,-1))],[iso(R.la),iso(R.lb)]];
     const {data,error}=await window.__sb.rpc('glance_range',{p_ranges:rs}); GR[key]=error?{err:error.message}:{data,at:Date.now()}; if(S.panel==='glance') render(); }
-  function grSeg(){ const k=grKind(); return `<span class="seg" role="group" aria-label="Glance period">${[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([v,l])=>`<button type="button" class="${k===v?'on':''}" aria-pressed="${k===v}" data-grange="${v}">${l}</button>`).join('')}</span>`; }
+  function grSeg(){ if(!S.isOwner) return ''; const k=grKind(); return `<span class="seg" role="group" aria-label="Glance period">${[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([v,l])=>`<button type="button" class="${k===v?'on':''}" aria-pressed="${k===v}" data-grange="${v}">${l}</button>`).join('')}</span>`; }
   window.grKind=grKind; window.grSeg=grSeg;
   window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+grOff, st=GR[key]; if(!st) setTimeout(()=>grLoad(kind,grOff),0);
     const nm={week:'Week',month:'Month',year:'Year'}[kind];
