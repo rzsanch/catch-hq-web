@@ -7176,9 +7176,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   S.tv={loaded:false,cfg:null,state:{},log:[],bridges:[],msg:'',err:false,busy:false,reply:''};
   function tvCan(){ return !!(S.isOwner||gr('tvs')); }
   const lanOK=()=>!!(window.__hqNative&&window.__hqNative.lan&&window.ReactNativeWebView);
+  // DirecTV uses plain web requests, which every app build since Dec 19 can send even without the TCP piece the switch needs (Rick, Dec 28 2026)
+  const lanOKFor=op=>lanOK()||!!(op&&op.op==='http'&&window.ReactNativeWebView&&window.__hqNative&&('lan' in window.__hqNative));
   const lanWait={}; let lanSeq=0;
   window.__hqLanReply=(id,r)=>{ const f=lanWait[id]; if(f){ delete lanWait[id]; f(r||{ok:false}); } };
-  function lanSend(op){ return new Promise(res=>{ if(!lanOK()) return res({ok:false,error:'Only works in the HQ app'}); const id=++lanSeq; lanWait[id]=res;
+  function lanSend(op){ return new Promise(res=>{ if(!lanOKFor(op)) return res({ok:false,error:'Only works in the HQ app'}); const id=++lanSeq; lanWait[id]=res;
     try{ window.ReactNativeWebView.postMessage(JSON.stringify({type:'lan',id,...op})); }catch(e){ delete lanWait[id]; return res({ok:false,error:'App did not take the request'}); }
     setTimeout(()=>{ if(lanWait[id]){ delete lanWait[id]; res({ok:false,error:'No answer from the switch'}); } },(op.timeout||3000)+2000); }); }
   const tvDev=()=>{ let d=lsGet('hq.devid',''); if(!d){ d='dev-'+Math.random().toString(36).slice(2,10); lsSet('hq.devid',d); } return d; };
@@ -7198,10 +7200,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   async function tvSend(kind,a){ const T=S.tv, c=T.cfg||{}; const sb=window.__sb; const op=tvJob(c,kind,a); if(!op){ T.err=true; T.msg=kind==='dtv'?'Add this DirecTV box\'s address under Setup first.':'Add the switch address under Setup first.'; return render(); }
     T.busy=true; T.msg='Sending…'; T.err=false; render();
     const args={p_kind:kind,p_in:a.in??null,p_out:a.out??null,p_scene:a.scene??null,p_raw:kind==='raw'?a.raw:null,p_box:a.box??null,p_action:a.action??null,p_arg:a.arg??null};
-    if(lanOK()){ const r=await lanSend(op); if(r.ok){ await sb.rpc('tv_request',{...args,p_done:true,p_result:String(r.text||'').slice(0,2000),p_via:'This device'}); T.busy=false; T.msg='Done.'; T.reply=r.text||''; await tvLoad(); return; }
+    if(lanOKFor(op)){ const r=await lanSend(op); if(r.ok){ await sb.rpc('tv_request',{...args,p_done:true,p_result:String(r.text||'').slice(0,2000),p_via:'This device'}); T.busy=false; T.msg='Done.'; T.reply=r.text||''; await tvLoad(); return; }
       /* on the restaurant network but the box didn't answer: say why instead of queuing (Rick, Dec 28 2026) */ if(!tvBridgeOn()){ T.busy=false; T.err=true; T.msg="Couldn't reach "+(kind==='dtv'?'the DirecTV box':'the switch')+': '+String(r.error||r.text||'no answer')+'. Check the address, that this iPad is on the main Wi-Fi with Local Network allowed for Catch HQ, and (DirecTV) External Access is on.'; return render(); } }
     else if(!(window.__hqMe&&window.__hqMe.instore)&&/iPad|iPhone|Macintosh/.test(navigator.userAgent)&&!window.ReactNativeWebView){ T.busy=false; T.err=true; T.msg='TV and DirecTV controls only work inside the Catch HQ app (not Safari). Open the app on the restaurant iPad.'; return render(); }
-    else if(window.ReactNativeWebView&&!lanOK()){ T.busy=false; T.err=true; T.msg='This version of the Catch HQ app can\'t talk to devices on the restaurant network yet (needs the next App Store build).'; return render(); }
+    else if(window.ReactNativeWebView&&!lanOKFor(op)){ T.busy=false; T.err=true; T.msg='This version of the Catch HQ app can\'t talk to devices on the restaurant network yet (needs the next App Store build).'; return render(); }
     const q=await sb.rpc('tv_request',args); if(q.error){ T.busy=false; T.err=true; T.msg=q.error.message; return render(); }
     T.msg='Sent to the in-store iPad…'; render(); const id=q.data;
     for(let i=0;i<10;i++){ await new Promise(r=>setTimeout(r,1500)); const r=await sb.from('tv_commands').select('status,result').eq('id',id).maybeSingle(); const st=r.data&&r.data.status;
@@ -7238,7 +7240,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(!(S.panel==='tvs'&&T&&T.chOpen)){ if(host) host.remove(); return; }
     if(!host){ host=document.createElement('div'); host.id='tvchhost'; document.body.appendChild(host); }
     const c=T.cfg||{}; const L=dtvLineup(c); const fav=new Set((c.dtv_favs||[]).map(f=>String(f.ch))); const q=(T.chQ||'').trim().toLowerCase();
-    const canScan=lanOK()&&(c.dtv||[]).some(b=>b&&b.host);
+    const canScan=lanOKFor({op:'http'})&&(c.dtv||[]).some(b=>b&&b.host);
     const body=L.groups.map(([g,a])=>{ const rows=a.filter(([ch,n])=>!q||ch.startsWith(q)||n.toLowerCase().includes(q)); if(!rows.length) return '';
       return `<div class="etgrp" style="padding:6px 10px;font-weight:700;margin-top:6px;border-radius:6px">${esc(g)} <span style="font-weight:500;opacity:.85">(${rows.length})</span></div>`+rows.map(([ch,n])=>`<label style="display:flex;align-items:center;gap:10px;padding:7px 6px;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-dtvfavck="${esc(ch)}" data-name="${esc(n)}"${fav.has(ch)?' checked':''} style="width:20px;height:20px"><b style="min-width:52px">${esc(ch)}</b><span>${esc(n)}</span></label>`).join(''); }).join('')||'<div class="note">No channels match.</div>';
     const keepQ=document.activeElement&&document.activeElement.id==='tvchq'; const pos=keepQ?document.activeElement.selectionStart:null; const sc=host.querySelector('.tvchlist'); const st=sc?sc.scrollTop:0;
