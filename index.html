@@ -3728,6 +3728,15 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-gtile],[data-gtclose]'); if(t){ S.gTile=t.dataset.gtile||null; render(); return; }
     if(S.gTile&&e.target.matches&&e.target.matches('[data-gtback]')){ S.gTile=null; render(); } });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.gTile){ S.gTile=null; render(); } });
+  // Sales by hour on a past day (Rick, Dec 27 2026): from Toast orders, by the hour each check was opened.
+  const DH={};
+  function dayHours(date){ const st=DH[date];
+    if(!st){ DH[date]={loading:true}; window.__sb.rpc('day_hours',{p_date:date}).then(({data,error})=>{ DH[date]=error?{err:error.message}:{data:data||{}}; if(S.panel==='glance') render(); }); }
+    if(!st||st.loading) return `<section class="card"><h2>Sales by hour</h2><div class="note">Loading…</div></section>`;
+    if(st.err) return `<section class="card"><h2>Sales by hour</h2><div class="note">Couldn't load: ${esc(st.err)}</div></section>`;
+    const hrs=st.data.hours||[]; if(!hrs.length) return ''; const mx=Math.max(1,...hrs.map(h=>+h.net||0)); const hl=h=>{ const a=h%12||12; return a+(h<12?'a':'p'); };
+    return `<section class="card"><h2>Sales by hour</h2><div style="display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:6px" role="img" aria-label="Net sales by hour">${hrs.map(h=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0"><div style="font-size:.7rem;color:var(--muted)">${money(+h.net,0)}</div><div style="width:100%;max-width:44px;background:var(--teal);border-radius:4px 4px 0 0;height:${Math.max(3,Math.round((+h.net)/mx*100))}px"></div><div style="font-size:.75rem;margin-top:3px">${hl(h.h)}</div></div>`).join('')}</div>
+      <div class="sub">${st.data.food!=null?`Food ${money(+st.data.food,0)} · Bar ${money(+st.data.bar||0,0)} · `:''}by the hour each check was opened</div></section>`; }
   function glance(d){
     if(isClosedDay(d)) return closedDay(d);
     const g=d.glance; if(!g) return '<div class="empty">No scorecard for this day.</div>';
@@ -3743,6 +3752,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <button type="button" class="tile" data-labordet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${lab.toFixed(1)}%</div>
         <div class="meter" role="img" aria-label="Labor ${lab.toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div><div class="sub" style="margin-top:4px">Tap for labor details ›</div></button>
     </div>
+    ${dayHours(d.date)}
     ${flags}
     <section class="card"><div class="scroll"><table class="glance">
       <thead><tr><th></th><th class="r">${fmtDay(d.date)}</th><th class="lw">vs Last Week<span class="was">${esc(g.lwLabel)}</span></th><th class="ly">vs Last Year<span class="was">${esc(g.lyLabel)}</span></th></tr></thead>
