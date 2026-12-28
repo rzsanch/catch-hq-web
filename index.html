@@ -7427,7 +7427,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const setup=S.isOwner?`<details class="card" open><summary><b>TV switch &amp; DirecTV setup</b> <span class="note">owners</span></summary>
       <div class="note">The switch must be plugged into the restaurant router (its TCP/IP port). Out of the box it answers at 192.168.0.100. Change its default logins (Admin/1234, User/1234) on its own page.</div>
       <div class="tvset" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px">
-        <label>Switch address <input id="tv-host" value="${v('host')}" placeholder="192.168.0.100" inputmode="decimal"></label>
+        <label>Switch address <input id="tv-host" value="${esc(window.tvD('tv-host',c.host??''))}" placeholder="192.168.0.100" inputmode="decimal"></label>
         <label>Port <input id="tv-port" value="${v('port',8000)}" inputmode="numeric"></label>
         <label>Connection <select id="tv-proto"><option value="tcp"${c.proto!=='http'?' selected':''}>TCP (port 8000)</option><option value="http"${c.proto==='http'?' selected':''}>Web page (HTTP)</option></select></label>
         <label>Change one TV <input id="tv-cmd_route" value="${v('cmd_route')}"></label>
@@ -7443,8 +7443,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <div><b>Scenes</b> <span class="note">one per line, like "1 = Normal day"</span><textarea id="tv-scenes" rows="8" style="width:100%">${esc((c.scenes||[]).map(s=>s.n+' = '+s.name).join('\n'))}</textarea>
           <label class="note"><input type="checkbox" id="tv-confirmed"${c.confirmed?' checked':''}> Commands confirmed at the restaurant</label></div></div>
       <div style="margin-top:10px"><b>DirecTV boxes</b> <span class="note">address from the box: Settings → Network. "Box ID" stays 0 unless it's a Genie mini. Each box needs External Access turned on: Menu → Settings → Whole-Home → External Device → Allow.</span>
-        <div class="scroll"><table class="wide"><thead><tr><th>Name</th><th>Address</th><th>Box ID</th><th>On switch input</th></tr></thead><tbody>${[0,1,2,3].map(i=>{ const b=(c.dtv||[])[i]||{}; return `<tr><td><input id="dtv-name${i}" value="${esc(b.name||'')}" placeholder="DirecTV ${i+1}"></td><td><input id="dtv-host${i}" value="${esc(b.host||'')}" placeholder="192.168.0.x" inputmode="decimal"></td><td><input id="dtv-client${i}" value="${esc(b.client||'0')}" style="width:130px"></td><td><select id="dtv-input${i}"><option value="">–</option>${[1,2,3,4,5,6,7,8].map(k=>`<option value="${k}"${+b.input===k?' selected':''}>In ${k}${(c.inputs||[])[k-1]?' · '+esc(c.inputs[k-1]):''}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>
-        <div><b>Favorite channels</b> <span class="note">one per line, like "206 = ESPN"</span><textarea id="dtv-favs" rows="5" style="width:100%">${esc((c.dtv_favs||[]).map(f=>f.ch+' = '+f.name).join('\n'))}</textarea></div></div>
+        <div class="scroll"><table class="wide"><thead><tr><th>Name</th><th>Address</th><th>Box ID</th><th>On switch input</th></tr></thead><tbody>${[0,1,2,3].map(i=>{ const b=(c.dtv||[])[i]||{}; return `<tr><td><input id="dtv-name${i}" value="${esc(window.tvD('dtv-name'+i,b.name||''))}" placeholder="DirecTV ${i+1}"></td><td><input id="dtv-host${i}" value="${esc(window.tvD('dtv-host'+i,b.host||''))}" placeholder="192.168.0.x" inputmode="decimal"></td><td><input id="dtv-client${i}" value="${esc(window.tvD('dtv-client'+i,b.client||'0'))}" style="width:130px"></td><td><select id="dtv-input${i}"><option value="">–</option>${[1,2,3,4,5,6,7,8].map(k=>`<option value="${k}"${+window.tvD('dtv-input'+i,b.input||'')===k?' selected':''}>In ${k}${(c.inputs||[])[k-1]?' · '+esc(c.inputs[k-1]):''}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>
+        <div><b>Favorite channels</b> <span class="note">one per line, like "206 = ESPN"</span><textarea id="dtv-favs" rows="5" style="width:100%">${esc(window.tvD('dtv-favs',(c.dtv_favs||[]).map(f=>f.ch+' = '+f.name).join('\n')))}</textarea></div></div>
       <div class="bagbtns"><button type="button" class="btn go" data-tvsave="1"${dis}>Save setup</button><button type="button" class="btn" data-tvstatus="1"${dis}>Test connection</button></div>
       <div class="bagbtns"><input id="tv-raw" placeholder="Send any command (for testing)" style="flex:1;min-width:200px"><button type="button" class="btn" data-tvraw="1"${dis}>Send</button></div>
       ${T.reply?`<div class="note">Switch replied:</div><pre style="white-space:pre-wrap;font-size:.8rem">${esc(T.reply)}</pre>`:''}
@@ -7605,6 +7605,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.matches('[data-tvroute]')&&t.value){ tvSend('route',{out:+t.dataset.tvroute,in:+t.value}); }
     if(t.matches('[data-dtvshow]')&&t.value){ const b=((S.tv.cfg||{}).dtv||[])[+t.dataset.dtvshow-1]; if(b&&b.input) tvSend('route',{out:+t.value,in:+b.input}); }
     if(t.matches('[data-tvbridge]')){ lsSet('hq.tvbridge',t.checked?'1':''); render(); } });
+  // Keep what's typed in the TV/DirecTV setup boxes when the page redraws before Save (Rick, Dec 28 2026).
+  window.TVD={}; window.tvD=function(id,def){ return Object.prototype.hasOwnProperty.call(window.TVD,id)?window.TVD[id]:def; };
+  ['input','change'].forEach(ev=>document.addEventListener(ev,e=>{ const el=e.target; if(el&&el.id&&/^(dtv-|tv-host)/.test(el.id)) window.TVD[el.id]=el.value; }));
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-tvscene],[data-tvall],[data-tvsave],[data-tvstatus],[data-tvraw],[data-dtvtune],[data-dtvtuned],[data-dtvfav],[data-dtvkey]'); if(!t||S.panel!=='tvs') return; e.preventDefault();
     if(t.dataset.dtvtune){ const n=+t.dataset.dtvtune, v=(document.getElementById('dtvch'+n).value||'').trim(); if(!/^[0-9]{1,4}(-[0-9]{1,2})?$/.test(v)){ S.tv.err=true; S.tv.msg='Type a channel number, like 206.'; return render(); } return tvSend('dtv',{box:n,action:'tune',arg:v}); }
     if(t.dataset.dtvfav) return tvSend('dtv',{box:+t.dataset.dtvfav,action:'tune',arg:t.dataset.ch});
@@ -7619,7 +7622,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         dtv:[0,1,2,3].map(i=>({name:(g('dtv-name'+i)||'').trim()||('DirecTV '+(i+1)),host:(g('dtv-host'+i)||'').trim(),client:(g('dtv-client'+i)||'0').trim()||'0',input:+g('dtv-input'+i)||null})),
         dtv_favs:(g('dtv-favs')||'').split('\n').map(l=>{ const m=l.match(/^\s*([0-9]{1,4}(?:-[0-9]{1,2})?)\s*[=:]\s*(.+)$/); return m?{ch:m[1],name:m[2].trim()}:null; }).filter(Boolean),
         scenes:(g('tv-scenes')||'').split('\n').map(l=>{ const m=l.match(/^\s*(\d)\s*[=:\-]\s*(.+)$/); return m?{n:+m[1],name:m[2].trim()}:null; }).filter(Boolean),confirmed:document.getElementById('tv-confirmed').checked};
-      if(!p.port) delete p.port; const r=await window.__sb.rpc('tv_save_config',{p}); S.tv.err=!!r.error; S.tv.msg=r.error?r.error.message:'Setup saved.'; await tvLoad(); } });
+      if(!p.port) delete p.port; const r=await window.__sb.rpc('tv_save_config',{p}); S.tv.err=!!r.error; S.tv.msg=r.error?r.error.message:'Setup saved.'; if(!r.error) window.TVD={}; await tvLoad(); } });
 
   // Inventory is one area (Rick, Dec 19 2026): Bar / Food on top, then Count · Recipes · Reporting · Pending Changes · Menu Prices (moved from Screens); the page below follows both.
   function invPage(){ return S.invMp&&sigCan()?'mprices':S.rep.on&&(S.full||gr('costs_fb'))?'reports':S.mq.on&&S.full?'menuq':S.rec.on?'recipes':'count'; }
