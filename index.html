@@ -7617,9 +7617,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(t.dataset.tvall){ const v=+document.getElementById('tvall').value; if(v) tvSend('all',{in:v}); return; }
     if(t.dataset.tvstatus) return tvSend('status',{});
     if(t.dataset.tvraw){ const v=document.getElementById('tv-raw').value.trim(); if(v) tvSend('raw',{raw:v}); return; }
-    if(t.dataset.tvsave){ const g=id=>(document.getElementById(id)||{}).value; const p={host:(g('tv-host')||'').trim(),port:+g('tv-port')||null,proto:g('tv-proto'),cmd_route:g('tv-cmd_route'),cmd_all:g('tv-cmd_all'),cmd_scene:g('tv-cmd_scene'),cmd_status:g('tv-cmd_status'),
+    if(t.dataset.tvsave){ const g=id=>(document.getElementById(id)||{}).value; const p={host:(g('tv-host')||'').replace(/,/g,'.').replace(/[^0-9.]/g,''),port:+g('tv-port')||null,proto:g('tv-proto'),cmd_route:g('tv-cmd_route'),cmd_all:g('tv-cmd_all'),cmd_scene:g('tv-cmd_scene'),cmd_status:g('tv-cmd_status'),
         inputs:[0,1,2,3,4,5,6,7].map(i=>(g('tv-in'+i)||'').trim()),outputs:[0,1,2,3,4,5,6,7].map(i=>(g('tv-out'+i)||'').trim()),
-        dtv:[0,1,2,3].map(i=>({name:(g('dtv-name'+i)||'').trim()||('DirecTV '+(i+1)),host:(g('dtv-host'+i)||'').trim(),client:(g('dtv-client'+i)||'0').trim()||'0',input:+g('dtv-input'+i)||null})),
+        dtv:[0,1,2,3].map(i=>({name:(g('dtv-name'+i)||'').trim()||('DirecTV '+(i+1)),host:(g('dtv-host'+i)||'').replace(/,/g,'.').replace(/[^0-9.]/g,''),client:(g('dtv-client'+i)||'0').trim()||'0',input:+g('dtv-input'+i)||null})),
         dtv_favs:(g('dtv-favs')||'').split('\n').map(l=>{ const m=l.match(/^\s*([0-9]{1,4}(?:-[0-9]{1,2})?)\s*[=:]\s*(.+)$/); return m?{ch:m[1],name:m[2].trim()}:null; }).filter(Boolean),
         scenes:(g('tv-scenes')||'').split('\n').map(l=>{ const m=l.match(/^\s*(\d)\s*[=:\-]\s*(.+)$/); return m?{n:+m[1],name:m[2].trim()}:null; }).filter(Boolean),confirmed:document.getElementById('tv-confirmed').checked};
       if(!p.port) delete p.port; const r=await window.__sb.rpc('tv_save_config',{p}); S.tv.err=!!r.error; S.tv.msg=r.error?r.error.message:'Setup saved.'; if(!r.error) window.TVD={}; await tvLoad(); } });
