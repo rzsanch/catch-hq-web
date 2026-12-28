@@ -3711,7 +3711,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     <section class="card" style="text-align:center;padding:40px 20px"><div style="font-size:40px;line-height:1">&#9875;</div><h2 style="margin:12px 0 6px">Restaurant closed on this day</h2><div class="sub">No sales, drawers, tip-outs or discounts to show.</div></section>`; }
   // At a Glance as tiles (Rick, Dec 27 2026): every section on the page becomes a tile; tap it for a pop-up with the full section.
   S.gTile=null;
-  (()=>{ const st=document.createElement('style'); st.textContent='button.tile{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:left}'; document.head.appendChild(st); })(); /* tile text top-left (Rick, Dec 27 2026) */
+  (()=>{ const st=document.createElement('style'); st.textContent='button.tile{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:left}button.tile .meter{align-self:stretch;width:100%}'; document.head.appendChild(st); })(); /* tile text top-left (Rick, Dec 27 2026) */
   window.gTiles=function(h){ const t=document.createElement('template'); t.innerHTML=h; const root=t.content; const top=root.querySelector(':scope > .tiles'); const made=[]; let first=null, open='', chart=null;
     [...root.children].forEach(el=>{ if(!el.matches('section.card,section.flags,details.card')) return;
       if(/^\s*sales by (hour|day|month)/i.test((el.querySelector('h2')||{}).textContent||'')){ chart=el; return; } /* stays a chart under the sales tiles (Rick, Dec 27 2026) */
