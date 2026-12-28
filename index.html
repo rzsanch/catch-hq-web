@@ -5511,6 +5511,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return `<div><h1>Events</h1><div class="sub">${sub}</div></div>${L.length>1?`<div class="sbfoldbody evhubtabs" style="margin-bottom:6px">${foldTabs(L,t,'data-evtab')}</div>`:''}${body}`; }
   document.addEventListener('click',e=>{ const k=e.target.closest&&e.target.closest('[data-booktab]'); if(k){ e.preventDefault(); e.stopPropagation(); lsSet('hq.booktab',k.dataset.booktab); if(k.dataset.booktab==='general') tbLoad(true); render(); return; } }, true);
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-evtab]'); if(!b) return; lsSet('hq.evtab',b.dataset.evtab); render(); document.getElementById('main').scrollTop=0; if(b.dataset.evtab==='posts') evMediaLoad(true); if(b.dataset.evtab==='book') tbLoad(true); });
+  // Seating stays current (Dec 28 2026): reload the day when the page comes back into view and every minute while nobody is mid-move,
+  // so a stale screen (another iPad, a tab left open) can't show or save old seats.
+  const seatIdle=()=>{ const T=S.seat; return S.panel==='events'&&evTabCur()==='book'&&lsGet('hq.booktab','events')==='seating'&&T.data&&!T.loading&&!T.busy&&!T.edit&&!T.sel&&!(T.dirty&&T.dirty.size)&&!document.querySelector('#main input:focus,#main textarea:focus,#main select:focus'); };
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&seatIdle()) seatLoad(true); });
+  setInterval(()=>{ if(document.visibilityState==='visible'&&seatIdle()) seatLoad(true); },60000);
   // ===== Call list (Rick, Dec 28 2026): everyone booked in the next few days (event guests, Catch HQ table bookings, Toast
   // reservations) as a phone list to confirm their seats. Each call result is saved (booking_calls) with who marked it and when.
   // Event guest phone numbers stay owners-only, same as the event guest lists.
@@ -5778,7 +5783,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       if(fCanLive()&&!T.sel){ const now=Date.now(); if(T.lastTap&&T.lastTap.k===d.seattbl&&now-T.lastTap.t<350){ clearTimeout(T.lastTap.tm); T.lastTap=null; fOpenDetail(d.seattbl); return; }
         const k=d.seattbl; T.lastTap={k,t:now,tm:setTimeout(()=>{ T.lastTap=null; if(!tbCan()) return; const [a,c]=k.split('|'); seatTap(a,c); },330)}; return; }
       if(!tbCan()) return; const [a,c]=d.seattbl.split('|'); seatTap(a,c); return; }
-    if(d.seatauto){ seatAuto(); return; }
+    if(d.seatauto){ T.msg='Checking the latest seating…'; render(); seatLoad(true).then(()=>seatAuto()); return; } /* auto seat on fresh data so another device's seats aren't overwritten (Dec 28 2026) */
     if(d.seatarea){ T.area=d.seatarea; render(); return; }
     if(d.seatday){ if(T.dirty&&T.dirty.size){ T.msg='Save or Cancel your layout changes first, then change the day.'; render(); return; } T.detail=false; const x=new Date(T.date+'T12:00'); x.setDate(x.getDate()+(+d.seatday)); T.date=isoOf(x); lsSet('hq.seatday',T.date); T.msg=''; T.at=''; seatLoad(true); render(); } });
   document.addEventListener('change',async e=>{ const t=e.target, T=S.seat; if(!t.matches) return;
@@ -5951,7 +5956,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-tbview],[data-tbnew],[data-tbedit],[data-tbst],[data-tbsave],[data-tbclose],[data-tbwk],[data-tbmo],[data-tbday]'); if(!t) return; const d=t.dataset, T=S.tb, sb=window.__sb;
     if('tbview' in d){ T.view=d.tbview; lsSet('hq.tbview',d.tbview); if(d.tbview!=='list') T.day=null; render(); return; }
     if('tbnew' in d){ tbNew(d.tbnew||T.day||''); render(); setTimeout(()=>{ const n=document.getElementById('tbname'); n&&n.scrollIntoView({block:'center'}); },30); return; }
-    if('tbedit' in d){ const b=(T.list||[]).find(x=>x.id===d.tbedit); if(!b) return; T.form={id:b.id,date:b.booking_date,time:String(b.start_time).slice(0,5),party:b.party,area:b.area||'',table:(b.tables||[]).length>1?((S.tb.layout.areas||[]).flatMap(a=>a.combos||[]).find(c=>c.tables.join()===b.tables.join())||{}).n||'':(b.tables||[])[0]||'',name:b.name,phone:b.phone,email:b.email||'',occasion:b.occasion||'',notes:b.notes||''}; T.msg=''; render(); return; }
+    if('tbedit' in d){ const b=(T.list||[]).find(x=>x.id===d.tbedit); if(!b) return; T.form={id:b.id,date:b.booking_date,time:String(b.start_time).slice(0,5),party:b.party,area:b.area||'',table:(b.tables||[]).length>1?((S.tb.layout.areas||[]).flatMap(a=>a.combos||[]).find(c=>c.tables.join()===b.tables.join())||{}).n||'':(b.tables||[])[0]||'',name:b.name,phone:b.phone,email:b.email||'',occasion:b.occasion||'',notes:b.notes||''}; T.form.table0=T.form.table; T.msg=''; render(); return; }
     if('tbclose' in d){ T.form=null; T.msg=''; S.orFrom=null; render(); return; }
     if('tbwk' in d){ const n=+d.tbwk; if(!n) T.wk=monOf(new Date()); else { const w=new Date(T.wk||monOf(new Date())); w.setDate(w.getDate()+7*n); T.wk=w; } render(); return; }
     if('tbmo' in d){ const n=+d.tbmo; if(!n) T.mo=isoOf(new Date()).slice(0,7); else { const x=new Date((T.mo||isoOf(new Date()).slice(0,7))+'-15T12:00'); x.setMonth(x.getMonth()+n); T.mo=isoOf(x).slice(0,7); } render(); return; }
@@ -5963,6 +5968,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       if(f.email&&!/^\S+@\S+\.\S+$/.test(f.email)){ T.msg='That email doesn\'t look right (or leave it blank).'; render(); return; }
       const opts=tbOptions(f); let pick=f.table==='auto'?opts[0]:opts.find(o=>o.key===f.table);
       const body={date:f.date,time:f.time,party:+f.party,duration:tbTurn(+f.party),name:f.name,phone:f.phone,email:f.email,occasion:f.occasion,notes:f.notes,area:pick?pick.area:(f.area||''),tables:pick?pick.tables:[]};
+      /* Seating fix (Dec 28 2026): changing a booking's name, time or party no longer wipes the table picked on the Seating chart.
+         If the table choice wasn't touched, keep whatever table(s) the booking has right now in the database. */
+      if(f.id&&f.table===f.table0){ const cur=await sb.from('table_bookings').select('tables,area').eq('id',f.id).maybeSingle(); if(cur.data){ body.tables=cur.data.tables||[]; body.area=cur.data.area||body.area; } }
       T.busy=true; render(); const r=await sb.rpc('tb_save',{p_id:f.id,p:body}); T.busy=false;
       if(r.error){ T.msg=/already booked/.test(r.error.message)?r.error.message.replace(/^.*?(Table)/,'$1')+'. Pick another table or time.':(r.error.message||"Couldn't save. Try again."); render(); return; }
       if(S.orFrom&&!f.id) await orMark('a table reservation ('+f.date.slice(5).replace('-','/')+' '+f.time+')'); T.err=false; T.msg=`${f.id?'Updated':'Booked'}: ${f.name}, party of ${f.party}, ${new Date(f.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} at ${tb12(f.time)}${pick?` · ${pick.area} table ${pick.tables.join(' + ')}`:''}.`; T.form=null; T.day=f.date; T.view='list'; await tbLoad(true); render(); return; } });
@@ -6031,13 +6039,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-egnew],[data-egsave],[data-egclose],[data-egedit],[data-egrm]'); if(!t) return; e.preventDefault(); e.stopPropagation(); const d=t.dataset, sb=window.__sb;
     if('egnew' in d){ egNew(d.egnew); render(); setTimeout(()=>{ const n=document.getElementById(d.egnew?'egfirst':'egev'); n&&(n.scrollIntoView({block:'center'}),n.focus()); },30); return; }
     if('egclose' in d){ S.eg=null; S.orFrom=null; render(); return; }
-    if('egedit' in d){ const g=(S.emg||[]).find(x=>x.id===d.egedit); if(!g) return; const ct=((S.gcontacts||{})[g.event_id]||{})['m-'+g.id]||{}; S.eg={id:g.id,event:g.event_id,first:g.first,last:g.last,party:g.party,time:String(g.arrival_time||'').slice(0,5),phone:ct.phone||'',email:ct.email||'',occasion:g.occasion||'',table:g.table_name||'',notes:g.notes||'',msg:S.isOwner?'':'Re-enter the phone number to save changes.',err:false,busy:false}; render(); setTimeout(()=>document.querySelector('.egform')?.scrollIntoView({block:'start'}),30); return; }
+    if('egedit' in d){ const g=(S.emg||[]).find(x=>x.id===d.egedit); if(!g) return; const ct=((S.gcontacts||{})[g.event_id]||{})['m-'+g.id]||{}; S.eg={id:g.id,event:g.event_id,first:g.first,last:g.last,party:g.party,time:String(g.arrival_time||'').slice(0,5),phone:ct.phone||'',email:ct.email||'',occasion:g.occasion||'',table:g.table_name||'',notes:g.notes||'',msg:S.isOwner?'':'Re-enter the phone number to save changes.',err:false,busy:false}; S.eg.table0=S.eg.table; render(); setTimeout(()=>document.querySelector('.egform')?.scrollIntoView({block:'start'}),30); return; }
     if('egrm' in d){ if(!confirm('Remove this guest from the event?')) return; const r=await sb.rpc('eg_remove',{p_id:d.egrm}); if(!r.error) await mgLoad(); render(); return; }
     if('egsave' in d){ egRead(); const f=S.eg; f.err=true;
       if(!f.event){ f.msg='Pick the Experience.'; render(); return; }
       if(!String(f.first).trim()){ f.msg='Name is required.'; render(); return; }
       if(String(f.phone).replace(/\D/g,'').length<10){ f.msg='A 10-digit phone number is required.'; render(); return; }
       if(f.email&&!/^\S+@\S+\.\S+$/.test(f.email)){ f.msg='That email doesn\'t look right (or leave it blank).'; render(); return; }
+      if(f.id&&f.table===f.table0){ const cur=await sb.from('event_manual_guests').select('table_name').eq('id',f.id).maybeSingle(); if(cur.data) f.table=cur.data.table_name||''; } /* keep the Seating chart's table (Dec 28 2026) */
       f.busy=true; render(); const r=await sb.rpc('eg_save',{p_id:f.id,p:{event:f.event,first:f.first,last:f.last,party:+f.party,time:String(f.time||'').slice(0,5),phone:f.phone,email:f.email,occasion:f.occasion,table:f.table,notes:f.notes}}); f.busy=false;
       if(r.error){ f.msg=r.error.message||"Couldn't save. Try again."; render(); return; }
       const ev=(S.events||[]).find(x=>x.id===f.event); if(S.orFrom&&!f.id) await orMark(ev?ev.name:'an Experience'); S.eg=null; S.tb.msg=`${f.id?'Updated':'Added'} ${f.first} ${f.last} (party of ${f.party}) to ${ev?ev.name:'the event'}.`; S.tb.err=false; await mgLoad(); render(); return; } });
