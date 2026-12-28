@@ -5505,12 +5505,54 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function eventsHub(){ const L=evTabsFor(), t=evTabCur();
     const split=html=>{ const m=html.match(/^<div><h1>[^<]*<\/h1><div class="sub">([\s\S]*?)<\/div><\/div>/); return m?[m[1],html.slice(m[0].length)]:['',html]; };
     /* Book Reservation = Events (Experiences guest lists) + General Bookings (table reservations), one tab (Rick, Dec 17 2026) */
-    const bk0=lsGet('hq.booktab','events'), bk=bk0==='general'?'general':bk0==='seating'&&tbCan()?'seating':'events';
-    const bkBar=`<div class="sbfold bkbar" role="tablist" style="margin:2px 0 10px">${[['events','Events'],['general','General Bookings'],...(tbCan()?[['seating','Seating']]:[])].map(([k,l])=>`<a href="#events" role="tab" aria-selected="${bk===k}" class="sbftab${bk===k?' on':''}" data-booktab="${k}" style="text-decoration:none">${l}</a>`).join('')}</div>`;
-    const [sub,body]=t==='book'?(()=>{ const [a,b]=split(bk==='general'?tbView():bk==='seating'?seatView():reservations()); return [a,bkBar+b]; })():t==='posts'?['Stories for Facebook & Instagram',camCard()+evMediaCard()+(camCan()&&!S.media?'<div class="note">Loading…</div>':'')]:split(events());
+    const bk0=lsGet('hq.booktab','events'), bk=bk0==='general'?'general':bk0==='calls'&&tbCan()?'calls':bk0==='seating'&&tbCan()?'seating':'events';
+    const bkBar=`<div class="sbfold bkbar" role="tablist" style="margin:2px 0 10px">${[['events','Events'],['general','General Bookings'],...(tbCan()?[['calls','Call list'],['seating','Seating']]:[])].map(([k,l])=>`<a href="#events" role="tab" aria-selected="${bk===k}" class="sbftab${bk===k?' on':''}" data-booktab="${k}" style="text-decoration:none">${l}</a>`).join('')}</div>`;
+    const [sub,body]=t==='book'?(()=>{ const [a,b]=split(bk==='general'?tbView():bk==='calls'?callView():bk==='seating'?seatView():reservations()); return [a,bkBar+b]; })():t==='posts'?['Stories for Facebook & Instagram',camCard()+evMediaCard()+(camCan()&&!S.media?'<div class="note">Loading…</div>':'')]:split(events());
     return `<div><h1>Events</h1><div class="sub">${sub}</div></div>${L.length>1?`<div class="sbfoldbody evhubtabs" style="margin-bottom:6px">${foldTabs(L,t,'data-evtab')}</div>`:''}${body}`; }
   document.addEventListener('click',e=>{ const k=e.target.closest&&e.target.closest('[data-booktab]'); if(k){ e.preventDefault(); e.stopPropagation(); lsSet('hq.booktab',k.dataset.booktab); if(k.dataset.booktab==='general') tbLoad(true); render(); return; } }, true);
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-evtab]'); if(!b) return; lsSet('hq.evtab',b.dataset.evtab); render(); document.getElementById('main').scrollTop=0; if(b.dataset.evtab==='posts') evMediaLoad(true); if(b.dataset.evtab==='book') tbLoad(true); });
+  // ===== Call list (Rick, Dec 28 2026): everyone booked in the next few days (event guests, Catch HQ table bookings, Toast
+  // reservations) as a phone list to confirm their seats. Each call result is saved (booking_calls) with who marked it and when.
+  // Event guest phone numbers stay owners-only, same as the event guest lists.
+  S.call={span:lsGet('hq.callspan','3'),show:lsGet('hq.callshow','todo'),list:null,loading:false,msg:'',key:''};
+  const CALL_ST=[['confirmed','✓ Confirmed','ok'],['message','Left message','warn'],['noanswer','No answer','warn'],['cancel','Cancelling','bad'],['wrong','Wrong number','bad']];
+  const callRange=()=>{ const a=new Date(); a.setHours(0,0,0,0); const sp=S.call.span; const from=new Date(a); if(sp!=='today') from.setDate(from.getDate()+(sp==='1'?1:0)); const to=new Date(from); to.setDate(to.getDate()+(sp==='today'||sp==='1'?0:(+sp)-1)); return [isoOf(from),isoOf(to)]; };
+  async function callLoad(force){ const C=S.call; if(!window.__sb||!S.role){ setTimeout(()=>callLoad(force),500); return; } const [f,t]=callRange(), k=f+'|'+t; if(C.loading||(!force&&C.list&&C.key===k)) return; C.loading=true;
+    const {data,error}=await window.__sb.rpc('call_list',{p_from:f,p_to:t}); C.loading=false; C.key=k; C.list=error?[]:(data||[]); C.msg=error?"Couldn't load the call list: "+error.message:''; render(); }
+  const callTime=x=>x.time?esc(x.time):x.start?tb12(x.start):'';
+  function callView(){ const C=S.call; const [f,t]=callRange(); if(!C.list||C.key!==f+'|'+t){ callLoad(); }
+    const L=C.list||[], done=L.filter(x=>x.status&&x.status!=='todo'), conf=L.filter(x=>x.status==='confirmed');
+    const shown=C.show==='all'?L:L.filter(x=>!x.status||x.status==='todo'||x.status==='message'||x.status==='noanswer');
+    const spans=[['today','Today'],['1','Tomorrow'],['3','Next 3 days'],['7','Next 7 days']];
+    const bar=`<section class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${spans.map(([k,l])=>`<button class="btn ${C.span===k?'':'ghost'}" data-callspan="${k}" style="min-height:40px">${l}</button>`).join('')}
+      <span style="flex:1"></span><label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-callshow ${C.show==='all'?'checked':''}> Show finished calls too</label></section>`;
+    const head=`<div class="note" style="margin:4px 2px 10px">${C.list?`<b>${conf.length}</b> of ${L.length} booking${L.length===1?'':'s'} confirmed · ${L.length-done.length} not called yet · ${L.reduce((a,x)=>a+(+x.party||0),0)} guests`:'Loading…'}${C.msg?` · <span style="color:var(--bad,#a33)">${esc(C.msg)}</span>`:''}</div>`;
+    const by={}; shown.forEach(x=>{ (by[x.date]=by[x.date]||[]).push(x); });
+    const li=x=>{ const st=CALL_ST.find(c=>c[0]===x.status); const tel=String(x.phone||'').replace(/[^\d+]/g,'');
+      return `<li data-callrow="${esc(x.key)}"><div class="gtop"><b>${callTime(x)?callTime(x)+' · ':''}${esc(x.name||'(no name)')}</b><span class="pill ok">${+x.party||1} ${+x.party===1?'guest':'guests'}</span></div>
+        <div class="gmeta"><span>${esc(x.what||'')}</span>${x.no?`<span>#${esc(x.no)}</span>`:''}${x.occasion?`<span>🎉 ${esc(x.occasion)}</span>`:''}${x.notes?`<span>${esc(x.notes)}</span>`:''}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center">
+          ${tel?`<a class="btn" href="tel:${esc(tel)}" style="min-height:40px;text-decoration:none">📞 ${phone(x.phone)}</a>`:`<span class="note">${x.hidden?'Phone shows for owners only':'No phone on file'}</span>`}
+          ${CALL_ST.map(([k,l,c])=>`<button class="btn ${x.status===k?'':'ghost'}" data-callset="${k}" data-callkey="${esc(x.key)}" data-calldate="${esc(x.date)}" style="min-height:40px${x.status===k&&c==='bad'?';background:#8a2b20;border-color:#8a2b20':''}">${l}</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px;align-items:center"><input data-callnote="${esc(x.key)}" data-calldate="${esc(x.date)}" value="${esc(x.note||'')}" placeholder="Note (e.g. running 15 min late, needs high chair)" style="flex:1;font-size:16px;min-height:40px"></div>
+        ${x.by?`<div class="note" style="margin-top:4px">${st?esc(st[1].replace('✓ ','')):'Updated'} by ${esc(x.by)} · ${new Date(x.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}${+x.tries>1?` · ${+x.tries} tries`:''}</div>`:''}</li>`; };
+    const body=Object.keys(by).sort().map(d=>`<section class="daygroup"><div class="dhead">${longDay(d)} · ${by[d].length} to call</div><section class="card"><ul class="guests" style="border-top:0;margin:0">${by[d].map(li).join('')}</ul></section></section>`).join('')
+      ||(C.list?`<div class="card note">${L.length?'Everyone on this list has been called. Tick "Show finished calls too" to see them.':'No bookings in this time.'}</div>`:'');
+    return `<div><h1>Call list</h1><div class="sub">Call guests to confirm their seats. Mark each call; it saves right away so everyone sees the same list.</div></div>${bar}${head}${body}`; }
+  document.addEventListener('click',async e=>{ const t=e.target.closest&&e.target.closest('[data-callspan],[data-callset]'); if(!t) return; const C=S.call;
+    if(t.dataset.callspan){ C.span=t.dataset.callspan; lsSet('hq.callspan',C.span); callLoad(true); render(); return; }
+    const key=t.dataset.callkey, date=t.dataset.calldate, row=(C.list||[]).find(x=>x.key===key&&x.date===date); if(!row) return;
+    const st=row.status===t.dataset.callset?'todo':t.dataset.callset; const noteEl=document.querySelector(`[data-callnote="${CSS.escape(key)}"]`);
+    const try_=['message','noanswer'].includes(st);
+    const {data,error}=await window.__sb.rpc('call_set',{p_key:key,p_date:date,p_status:st,p_note:noteEl?noteEl.value:(row.note||''),p_by:S.meName||'',p_try:try_});
+    if(error){ C.msg="Couldn't save: "+error.message; } else { Object.assign(row,{status:st,note:data.note,tries:data.tries,by:data.by_name,at:data.updated_at}); C.msg=''; }
+    render(); });
+  document.addEventListener('change',async e=>{ const t=e.target; if(!t.matches) return; const C=S.call;
+    if(t.matches('[data-callshow]')){ C.show=t.checked?'all':'todo'; lsSet('hq.callshow',C.show); render(); return; }
+    if(t.matches('[data-callnote]')){ const row=(C.list||[]).find(x=>x.key===t.dataset.callnote&&x.date===t.dataset.calldate); if(!row||(row.note||'')===t.value.trim()) return;
+      const {data,error}=await window.__sb.rpc('call_set',{p_key:row.key,p_date:row.date,p_status:row.status||'todo',p_note:t.value,p_by:S.meName||'',p_try:false});
+      if(error){ C.msg="Couldn't save the note: "+error.message; render(); } else { Object.assign(row,{note:data.note,by:data.by_name,at:data.updated_at}); } } });
   // ===== Seating chart (Rick, Dec 23 2026): table bookings + event guests on the Toast floor plan, tap a guest then a table; Auto seat fills the rest. =====
   S.seat={date:'',data:null,loading:false,sel:null,area:'',at:'',msg:'',busy:false};
   const SEAT_AREAS=['Inside','Bar','Patio'];
