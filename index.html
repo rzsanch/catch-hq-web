@@ -3067,7 +3067,7 @@ var qrcode = function() {
     if (a && !a.dataset.filled) {
       a.dataset.filled = '1';
       const nv = window.__hqNative || {};
-      a.innerHTML = `<div class="note">Signed in as <b>${esc(me.name || me.email)}</b> (${esc(me.email)})</div><div class="bagbtns"><button type="button" class="btn ghost" data-hqupd>Check for updates</button><button type="button" class="btn ghost" data-signout>Sign out</button></div><div class="note" data-hqupdst style="margin-top:6px">${nv.updLabel ? 'App version: ' + esc(nv.updLabel) : ''}</div>` + ((me.role === 'owner' || me.instore) /* In Store: temporary, for setting up the restaurant iPad (Rick, Dec 28 2026) */ ? `<div class="note" style="margin-top:10px"><b>Install on another iPhone or iPad</b>: <a href="https://apps.apple.com/app/the-catch-hq/id6841088097" target="_blank" rel="noopener">The Catch HQ on the App Store ›</a></div>` : '');
+      a.innerHTML = `<div class="note">Signed in as <b>${esc(me.name || me.email)}</b> (${esc(me.email)})</div><div class="bagbtns"><button type="button" class="btn ghost" data-hqupd>Check for updates</button><button type="button" class="btn ghost" data-signout>Sign out</button></div><div class="note" data-hqupdst style="margin-top:6px">${nv.updLabel ? 'App version: ' + esc(nv.updLabel) : ''}</div>` + (me.role === 'owner' ? `<div class="note" style="margin-top:10px"><b>Install on another iPhone or iPad</b>: <a href="https://apps.apple.com/app/the-catch-hq/id6841088097" target="_blank" rel="noopener">The Catch HQ on the App Store ›</a></div>` : '');
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
 
