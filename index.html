@@ -7734,6 +7734,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     fxSave(L,''); },true);
   // Room: tap selects, owners drag to place (saved in tv_matrix.layout)
   let tvDrag=null, tvDragged=false;
+  // Keep Screens & Sound current on every device (room layout, what each TV is on, DirecTV channels): refresh every 20 s while it's open (Rick, Dec 29 2026)
+  setInterval(()=>{ try{ if(S.panel!=='tvs'||document.hidden||!S.tv||!S.tv.loaded||S.tv.busy||S.tv.chOpen||S.tv.xadd||tvDrag) return; const ae=document.activeElement; if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return; if(document.querySelector('.tvfx.on')&&tvLay()) return; tvLoad(); }catch(_){} },20000);
   document.addEventListener('pointerdown',e=>{ const b=e.target.closest&&e.target.closest('.tvtile'); if(!b||!tvLay()) return; const room=document.getElementById('tvroom'); if(!room) return; const rot=!!e.target.closest('.tvrot'); const bb=b.getBoundingClientRect();
     tvDrag={b,o:b.dataset.tvsel,r:room.getBoundingClientRect(),x0:e.clientX,y0:e.clientY,moved:false,rot,cx:bb.left+bb.width/2,cy:bb.top+bb.height/2}; if(rot){ e.preventDefault(); try{ e.target.setPointerCapture(e.pointerId); }catch(x){} } });
   document.addEventListener('pointermove',e=>{ const d=tvDrag; if(!d) return; if(!d.moved&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<(d.rot?2:8)) return; d.moved=true; e.preventDefault();
