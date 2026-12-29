@@ -8415,6 +8415,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const list=T.list||[], q=T.q.trim().toLowerCase();
     const rows=list.filter(m=>(T.f==='all'||m.eff===T.f)&&(!q||[m.name,m.email,m.phone,String(m.no),m.club_no].some(v=>String(v||'').toLowerCase().includes(q))));
     const sel=list.find(m=>m.id===T.sel), today=todayPT();
+    const D=T.draft||(T.draft={}), dv=(k,def)=>(k in D?D[k]:def); // typed values kept until Save/Close (Rick, Dec 29 2026: club # was wiped by a background redraw)
     const in14=new Date(Date.now()+14*864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}), ago30=new Date(Date.now()-30*864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
     const ending=list.filter(m=>m.tier==='yacht'&&m.until&&m.until>=ago30&&m.until<=in14).sort((a,b)=>a.until<b.until?-1:1);
     const chip=(k,l)=>`<button type="button" class="${T.f===k?'on':''}" aria-pressed="${T.f===k}" data-tier-f="${k}">${l}</button>`;
@@ -8422,10 +8423,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       `<div class="tablewrap"><table><thead><tr><th>Member</th><th>No.</th><th>Tier</th><th>Valid</th><th class="r">Points</th></tr></thead><tbody>${rows.map(m=>`<tr data-tier-sel="${esc(m.id)}" style="cursor:pointer${m.id===T.sel?';background:var(--zebra)':''}"><td><b>${esc(m.name)}</b>${m.email?`<div class="note" style="margin:0">${esc(m.email)}</div>`:''}</td><td>${esc(m.no)}</td><td>${esc(TIERN[m.eff]||m.eff)}${m.eff!==m.tier?` <span class="note">(${esc(TIERN[m.tier])} ${m.until&&m.until<today?'ended':'starts later'})</span>`:''}</td><td>${m.tier==='yacht'?esc(tdate(m.from)+' – '+tdate(m.until)):'–'}</td><td class="r">${esc(m.points)}</td></tr>`).join('')||'<tr><td colspan="5" class="note">No members match.</td></tr>'}</tbody></table></div>`;
     const edit=!sel?'':`<section class="card"><h2>${esc(sel.name)} · No. ${esc(sel.no)}</h2>
       <div style="display:grid;gap:10px;max-width:520px">
-        <label>Tier<select id="tier-t">${['general','vip','yacht'].map(k=>`<option value="${k}"${sel.tier===k?' selected':''}>${TIERN[k]}</option>`).join('')}</select></label>
-        <div id="tier-yacht" style="display:${sel.tier==='yacht'?'grid':'none'};gap:10px">
-          <label>Yacht club member #<input id="tier-club" value="${esc(sel.club_no||'')}" autocomplete="off"></label>
-          <div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1">Valid from<input type="date" id="tier-from" value="${esc(sel.from||'')}"></label><label style="flex:1">Valid through<input type="date" id="tier-until" value="${esc(sel.until||'')}"></label></div>
+        <label>Tier<select id="tier-t">${['general','vip','yacht'].map(k=>`<option value="${k}"${dv('tier-t',sel.tier)===k?' selected':''}>${TIERN[k]}</option>`).join('')}</select></label>
+        <div id="tier-yacht" style="display:${dv('tier-t',sel.tier)==='yacht'?'grid':'none'};gap:10px">
+          <label>Yacht club member #<input id="tier-club" value="${esc(dv('tier-club',sel.club_no||''))}" autocomplete="off"></label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1">Valid from<input type="date" id="tier-from" value="${esc(dv('tier-from',sel.from||''))}"></label><label style="flex:1">Valid through<input type="date" id="tier-until" value="${esc(dv('tier-until',sel.until||''))}"></label></div>
           <div class="note" style="margin:0">After Valid through, ${esc(sel.name.split(' ')[0])} is General again automatically. Points and rewards never change with the tier.</div>
         </div>
         <div class="clubrow"><button type="button" class="btn" data-tier-save="1" ${T.busy?'disabled':''}>${T.busy?'Saving…':'Save'}</button><button type="button" class="btn ghost" data-tier-hist="1">History</button><button type="button" class="btn ghost" data-tier-close="1">Close</button></div>
@@ -8469,15 +8470,15 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     if(b.dataset.rosterPick!==undefined){ const r=T.roster&&T.roster[+b.dataset.rosterPick]; if(r){ r.pick=b.checked; render(); } return; }
     e.preventDefault();
     if(b.dataset.tierF){ T.f=b.dataset.tierF; return render(); }
-    if(b.dataset.tierSel){ T.sel=b.dataset.tierSel; T.hist=null; T.msg=''; render(); const el=document.getElementById('tier-t'); if(el) el.scrollIntoView({block:'center',behavior:'smooth'}); return; }
-    if(b.dataset.tierClose){ T.sel=null; T.hist=null; T.msg=''; return render(); }
+    if(b.dataset.tierSel){ T.sel=b.dataset.tierSel; T.hist=null; T.msg=''; T.draft={}; render(); const el=document.getElementById('tier-t'); if(el) el.scrollIntoView({block:'center',behavior:'smooth'}); return; }
+    if(b.dataset.tierClose){ T.sel=null; T.hist=null; T.msg=''; T.draft={}; return render(); }
     if(b.dataset.tierReload) return tiersLoad();
     if(b.dataset.tierHist){ try{ T.hist=await tiersCall('history',{ id:T.sel }); }catch(x){ T.msg=(x&&x.message)||'Couldn’t load history'; } return render(); }
     if(b.dataset.tierSave){ const v=id=>(document.getElementById(id)||{}).value||''; const tier=v('tier-t'), from=v('tier-from'), until=v('tier-until');
       if(tier==='yacht'&&(!from||!until)){ T.msg='Yacht Club needs a Valid from and a Valid through date.'; return render(); }
       if(tier==='yacht'&&until<from){ T.msg='Valid through has to be after Valid from.'; return render(); }
       T.busy=true; T.msg=''; render();
-      try{ await tiersCall('set',{ id:T.sel, tier, from, until, club_no:v('tier-club') }); T.msg='Saved. The member sees it next time they open the app.'; T.hist=null; await tiersLoad(); }
+      try{ await tiersCall('set',{ id:T.sel, tier, from, until, club_no:v('tier-club') }); T.msg='Saved. The member sees it next time they open the app.'; T.hist=null; T.draft={}; await tiersLoad(); }
       catch(x){ T.msg=(x&&x.message)||'Couldn’t save'; }
       T.busy=false; return render(); }
     if(b.dataset.rosterCancel){ T.roster=null; T.rosterMsg=''; return render(); }
@@ -8486,6 +8487,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       T.busy=false; T.roster=null; T.rosterMsg=`Roster saved ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})} · ${ok} updated${bad?` · ${bad} couldn't be saved`:''}.`; return tiersLoad(); }
   });
   document.addEventListener('input',e=>{ if(e.target.id==='tier-q'){ S.tiers.q=e.target.value; const pos=e.target.selectionStart; render(); const el=document.getElementById('tier-q'); if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(x){} } } });
+  document.addEventListener('input',e=>{ const id=e.target&&e.target.id; if(['tier-t','tier-club','tier-from','tier-until'].includes(id)) (S.tiers.draft||(S.tiers.draft={}))[id]=e.target.value; });
+  document.addEventListener('change',e=>{ const id=e.target&&e.target.id; if(['tier-t','tier-club','tier-from','tier-until'].includes(id)) (S.tiers.draft||(S.tiers.draft={}))[id]=e.target.value; });
   document.addEventListener('change',e=>{ if(e.target.id==='tier-t'){ const y=document.getElementById('tier-yacht'); if(y) y.style.display=e.target.value==='yacht'?'grid':'none'; }
     if(e.target.id==='tier-roster'&&e.target.files&&e.target.files[0]) rosterFile(e.target.files[0]); });
   let clubStream=null, clubTimer=null;
