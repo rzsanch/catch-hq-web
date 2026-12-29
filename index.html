@@ -5566,13 +5566,14 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // ===== Call list (Rick, Dec 28 2026): everyone booked in the next few days (event guests, Catch HQ table bookings, Toast
   // reservations) as a phone list to confirm their seats. Each call result is saved (booking_calls) with who marked it and when.
   // Event guest phone numbers stay owners-only, same as the event guest lists.
-  S.call={span:lsGet('hq.callspan','3'),show:lsGet('hq.callshow','todo'),list:null,loading:false,msg:'',key:''};
+  S.call={span:null,show:null,list:null,loading:false,msg:'',key:''}; /* saved choices are read on first use: lsGet is defined further down the page (load-order fix, Dec 28 2026) */
   const CALL_ST=[['confirmed','✓ Confirmed','ok'],['message','Left message','warn'],['noanswer','No answer','warn'],['cancel','Cancelling','bad'],['wrong','Wrong number','bad']];
-  const callRange=()=>{ const a=new Date(); a.setHours(0,0,0,0); const sp=S.call.span; const from=new Date(a); if(sp!=='today') from.setDate(from.getDate()+(sp==='1'?1:0)); const to=new Date(from); to.setDate(to.getDate()+(sp==='today'||sp==='1'?0:(+sp)-1)); return [isoOf(from),isoOf(to)]; };
+  const callPrefs=()=>{ const C=S.call; if(C.span===null) C.span=lsGet('hq.callspan','7'); if(C.show===null) C.show=lsGet('hq.callshow','todo'); };
+  const callRange=()=>{ callPrefs(); const a=new Date(); a.setHours(0,0,0,0); const sp=S.call.span; const from=new Date(a); if(sp!=='today') from.setDate(from.getDate()+(sp==='1'?1:0)); const to=new Date(from); to.setDate(to.getDate()+(sp==='today'||sp==='1'?0:(+sp)-1)); return [isoOf(from),isoOf(to)]; };
   async function callLoad(force){ const C=S.call; if(!window.__sb||!S.role){ setTimeout(()=>callLoad(force),500); return; } const [f,t]=callRange(), k=f+'|'+t; if(C.loading||(!force&&C.list&&C.key===k)) return; C.loading=true;
     const {data,error}=await window.__sb.rpc('call_list',{p_from:f,p_to:t}); C.loading=false; C.key=k; C.list=error?[]:(data||[]); C.msg=error?"Couldn't load the call list: "+error.message:''; render(); }
   const callTime=x=>x.time?esc(x.time):x.start?tb12(x.start):'';
-  function callView(){ const C=S.call; const [f,t]=callRange(); if(!C.list||C.key!==f+'|'+t){ callLoad(); }
+  function callView(){ callPrefs(); const C=S.call; const [f,t]=callRange(); if(!C.list||C.key!==f+'|'+t){ callLoad(); }
     const L=C.list||[], done=L.filter(x=>x.status&&x.status!=='todo'), conf=L.filter(x=>x.status==='confirmed');
     const shown=C.show==='all'?L:L.filter(x=>!x.status||x.status==='todo'||x.status==='message'||x.status==='noanswer');
     const spans=[['today','Today'],['1','Tomorrow'],['3','Next 3 days'],['7','Next 7 days']];
