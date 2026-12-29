@@ -7546,7 +7546,10 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   function tvHouseView(){ if(!S.tv) return ''; setTimeout(tvChModal,0); setTimeout(tvRemote,0); if(!tvCan()) return '<div class="empty">You don\'t have access to TVs.</div>'; const T=S.tv; if(!T.loaded){ setTimeout(tvLoad,0); return '<div class="note">Loading…</div>'; }
     const c=T.cfg||{};
     // What each source is on right now: a DirecTV box on that input shows its channel (Rick, Dec 19 2026)
-    const srcNow=i=>{ const k=(c.dtv||[]).findIndex(b=>b&&+b.input===+i); if(k<0) return ''; const st=(T.dtv||{})[k+1]; if(!st||!st.ch) return ''; const nm=dtvName(c,st.ch)||String(st.callsign||'').replace(/HD$/,'').trim(); return 'Ch '+st.ch+(nm?' '+nm:'')+(st.title?' · '+st.title:''); };
+    /* which DirecTV box feeds switch input i: the box's input under Setup, else matched by name ("DirectTV 2" ↔ "DirecTV 2") (Rick, Dec 29 2026) */
+    const dtvNorm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/directtv/g,'directv');
+    const dtvIdx=i=>{ const L=c.dtv||[]; let k=L.findIndex(b=>b&&+b.input===+i); if(k<0){ const nm=dtvNorm((c.inputs||[])[i-1]); if(/^directv\d+$/.test(nm)) k=L.findIndex(b=>b&&!b.input&&dtvNorm(b.name)===nm); } return k; };
+    const srcNow=i=>{ const k=dtvIdx(i); if(k<0) return ''; const st=(T.dtv||{})[k+1]; if(!st||!st.ch) return ''; const nm=dtvName(c,st.ch)||String(st.callsign||'').replace(/HD$/,'').trim(); return 'Ch '+st.ch+(nm?' '+nm:'')+(st.title?' · '+st.title:''); };
     const srcLbl=i=>{ const n=(c.inputs||[])[i-1]||'Input '+i, w=srcNow(i); return w?n+' — '+w:n; };
     const ins=(c.inputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n).map(([i])=>[i,srcLbl(i)]); const outs=(c.outputs||[]).map((n,i)=>[i+1,n]).filter(([,n])=>n);
     const live=(T.bridges||[]).filter(b=>Date.now()-new Date(b.last_seen)<30000); const lastB=(T.bridges||[])[0];
@@ -7616,7 +7619,8 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     let sel=lsGet('hq.tvsel',''); if(!items.some(t=>t.key===sel)) sel=(items.find(t=>/sport/i.test(t.name))||items[0]||{}).key||'';
     const cols=Math.max(1,Math.min(4,items.length));
     const pos=(o,k)=>{ const q=LY[o]; if(q&&isFinite(q.x)&&isFinite(q.y)) return q; const r=Math.floor(k/cols), cc=k%cols; return {x:cols===1?50:14+cc*72/(cols-1), y:20+r*28}; };
-    const boxOf=i=>{ const k=(c.dtv||[]).findIndex(b=>b&&+b.input===+i); return k<0?0:k+1; };
+    const boxOf=i=>{ const k=dtvIdx(i); return k<0?0:k+1; };
+    const srcPlaying=i=>{ const nm=String((c.inputs||[])[i-1]||''); if(!/fire|stick|hq|catch/i.test(nm)) return ''; const q=(T.scr||[]).find(x=>/switch/i.test(x.name||'')); if(!q) return ''; const pl=(T.pls||[]).find(x=>x.id===q.playlist_id); return pl?'Playing '+pl.name.replace(/\s*\(all TVs\)\s*$/i,''):'No playlist set'; };
     const inName=i=>(c.inputs||[])[i-1]||('Input '+i);
     const scrLive=q=>q&&q.last_seen&&Date.now()-Date.parse(q.last_seen)<120e3;
     const xshort=x=>{ const q=scrOf(x); return q?(scrLive(q)?((q.last_info&&q.last_info.item)||'Playing'):'Offline'):'Not on the switch'; };
@@ -7635,7 +7639,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <div class="tvnow">${si?esc(inName(si)):'–'}</div><div class="note">${si?(srcNow(si)?esc(srcNow(si))+' · ':'')+'set '+tvAgo(ss.set_at):'Nothing picked from Catch HQ yet'}</div></div>
         <div class="bagbtns" style="margin:0">${si?`<button type="button" class="mini" data-tvall2="${si}"${dis}>Show this on every TV</button>`:''}${S.isOwner?`<button type="button" class="linkbtn" data-tvhide="${selO}">Hide from room</button>`:''}</div></div>
       <div class="note" style="margin-top:10px"><b>Show on this TV</b></div>
-      <div class="tvsrcs">${insR.map(([i,n])=>{ const bn=boxOf(i), bs=bn&&(T.dtv||{})[bn], what=bn?(bs&&bs.ch?'on '+(dtvName(c,bs.ch)||String(bs.callsign||'').replace(/HD$/,'').trim()||'Ch')+' '+bs.ch:'channel not known yet'):''; return `<button type="button" class="tvsrc${+si===i?' on':''}" data-tvpick="${selO}" data-in="${i}" aria-pressed="${+si===i}"${dis}>${esc(n)}${what?`<small class="tvsrcsub">${esc(what)}</small>`:''}</button>`; }).join('')||'<span class="note">Name the sources under Setup.</span>'}</div>
+      <div class="tvsrcs">${insR.map(([i,n])=>{ const bn=boxOf(i), bs=bn&&(T.dtv||{})[bn], what=bn?(bs&&bs.ch?'Ch '+bs.ch+' '+(dtvName(c,bs.ch)||String(bs.callsign||'').replace(/HD$/,'').trim())+(bs.title?' · '+bs.title:''):'channel not known yet'):srcPlaying(i); /* what's on each source, under its name (Rick, Dec 29 2026) */ return `<button type="button" class="tvsrc${+si===i?' on':''}" data-tvpick="${selO}" data-in="${i}" aria-pressed="${+si===i}"${dis}>${esc(n)}${what?`<small class="tvsrcsub">${esc(what)}</small>`:''}</button>`; }).join('')||'<span class="note">Name the sources under Setup.</span>'}</div>
       ${bx?`<div class="tvsrcs" style="margin-top:8px"><button type="button" class="tvsrc" data-dtvkey="${bx}" data-k="chandown"${dis}>Ch −</button><button type="button" class="tvsrc" data-dtvkey="${bx}" data-k="chanup"${dis}>Ch +</button><button type="button" class="tvsrc" data-dtvchopen="1">Channels &amp; favorites</button><button type="button" class="tvsrc" data-dtvtuned="${bx}"${dis}>What's on?</button><button type="button" class="tvsrc" data-dtvremote="${bx}">Remote</button></div>
         ${(c.dtv_favs||[]).length?`<div class="bagbtns" style="margin-top:6px">${(c.dtv_favs||[]).filter(f=>f&&f.ch).map(f=>`<button type="button" class="mini" data-dtvfav="${bx}" data-ch="${esc(f.ch)}"${dis}>${esc(f.name)} <span class="note">${esc(f.ch)}</span></button>`).join('')}</div>`:''}`
         :si?`<div class="note" style="margin-top:8px">${/fire|stick|menu/i.test(inName(si))?"This source plays what's set under Marketing. Pick a DirecTV box above to put sports on instead.":"Channel buttons show when this TV is on a DirecTV box (set which switch input each box uses under Setup)."}</div>`:''}
