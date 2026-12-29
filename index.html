@@ -9523,7 +9523,7 @@ Dave and Rick</div></details></div>
     const id=a.id, st=a.selectionStart, en=a.selectionEnd, val=a.value;
     queueMicrotask(()=>{ const b=document.getElementById(id); if(!b||b===document.activeElement) return; if(b.tagName!=='SELECT'&&b.value!==val&&val) b.value=val; b.focus({preventScroll:true}); try{ if(st!=null&&b.setSelectionRange) b.setSelectionRange(st,en); }catch(e){} }); }
   function render(){ setTimeout(()=>{ try{ window.ivInvMount&&window.ivInvMount(); }catch(_){} },0); setTimeout(()=>{ try{ window.evPopPaint&&window.evPopPaint(); }catch(_){} },0); keepTyping(); if(['inventory','drawers','tipouts'].includes(S.panel)) setTimeout(invGate,0);
-    document.getElementById('main').classList.toggle('mainwide',S.panel==='sched'||S.panel==='tvs'); /* Screens & Sound uses the full iPad width (Rick, Dec 29 2026) */
+    document.getElementById('main').classList.toggle('mainwide',S.panel==='sched'||S.panel==='tvs'||S.panel==='reservations'||(S.panel==='events'&&(()=>{ try{ return evTabCur()==='book'; }catch(_){ return false; } })())); /* Book Reservation (reservations, call list, seating chart) also uses the full iPad width (Rick, Dec 29 2026) */ /* Screens & Sound uses the full iPad width (Rick, Dec 29 2026) */
     document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current', (a.dataset.p===S.panel||(a.dataset.p==='audit'&&['drawers','tipouts','discounts'].includes(S.panel))||(a.dataset.p==='perf'&&['glance','promos','clockins','servers','promoads'].includes(S.panel))||(a.dataset.p==='dash'&&dashOn()&&['team','me','book'].includes(S.panel)))?'page':'false'));
     const daily=DAILY.includes(S.panel);
     $('prev').disabled = !daily || S.idx>=S.days.length-1; $('next').disabled = !daily || S.idx<=0;
