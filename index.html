@@ -4554,7 +4554,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   window.tlRate=async function(){ if(window.TLR!=null) return window.TLR; if(!tlP) tlP=window.__sb.rpc('labor_tax_rate').then(({data})=>{ window.TLR=+data||0; return window.TLR; }); return tlP; };
   window.TLm=function(){ if(window.TLR==null){ window.tlRate().then(()=>{ try{ render(); }catch(e){} }); return 1; } return 1+window.TLR/100; };
   window.tlScale=function(L,m){ if(!L) return L; const k=['labor','pct','pct_without_early','early_cost']; k.forEach(x=>{ if(L[x]!=null) L[x]=+L[x]*m; }); (L.days||[]).forEach(d=>{ if(d.labor!=null) d.labor=+d.labor*m; if(d.pct!=null) d.pct=+d.pct*m; }); return L; };
-  window.TLNOTE='Labor includes employer payroll taxes (estimated with the rate in Settings › Owners).';
+  window.TLNOTE='Labor includes employer payroll taxes (estimated with the rate in Settings › Owners › Payroll Settings).';
   window.lcCard=function(){ if(!S.isOwner) return ''; if(!LC.data&&!LC.err&&!LC.loading) setTimeout(lcLoad,0);
     if(!LC.data) return `<section class="card"><h2>Payroll taxes in labor cost</h2><div class="note">${LC.err?esc(LC.err):'Loading…'}</div></section>`;
     const st=LC.data.settings||{}, P=LC.data.periods||[], m=v=>money(+v,2);
@@ -4791,6 +4791,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Performance tabs: one drop-down inside the tab instead of date buttons at the top (Rick, Dec 17 2026)
   window.perfSel=(kind,labels,active,lab,vals)=>`<div class="perfpick" style="margin:0 0 12px"><label style="display:inline-flex;align-items:center;gap:8px;font-weight:600">${lab} <select data-pick="${kind}" style="font-size:16px;padding:7px 10px;border-radius:8px;min-width:190px">${labels.map((t,k)=>`<option value="${esc(String(vals?vals[k]:k))}"${k===active?' selected':''}>${esc(t)}</option>`).join('')}</select></label></div>`;
   document.addEventListener('change',e=>{ const sel=e.target.closest&&e.target.closest('select[data-pick]'); if(!sel) return; const b=document.createElement('button'); b.type='button'; b.hidden=true; b.setAttribute('data-'+sel.dataset.pick, sel.value); document.body.appendChild(b); b.click(); b.remove(); });
+  document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-owntab]'); if(!b) return; const OT=['pay'].concat(S.isOwner?['guest']:[]).concat(['more']); const k=OT[+b.dataset.owntab]; if(k){ lsSet('hq.owntab',k); render(); } });
   const pillbar=(items,attr,active)=>`<div class="wkpick scrollx" role="tablist">${items.map((t,k)=>`<button type="button" role="tab" aria-selected="${k===active}" ${attr}="${k}" class="${k===active?'on':''}">${esc(t)}</button>`).join('')}</div>`;
   const past=()=>{const t=new Date(); t.setHours(0,0,0,0); return S.events.filter(e=>new Date(e.date+'T23:59:00')<t).sort((a,b)=>(b.date+(b.sort||'')).localeCompare(a.date+(a.sort||'')));};
   const LOGO=(window.__THUMBS||{})['logo.jpg']||'';
@@ -7191,7 +7192,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment, Notifications and the admin tabs (Refresh data, Team and passwords, App data, Security) owners only (Dec 12 2026).
     const mgr=!S.limited&&(S.isOwner||S.role==='gm');
     const g2=el=>!S.mimic&&gr(el);
-    const ST=[['app','App Settings']].concat(mgr?[['hours','Store Hours']]:[]).concat(g2('emps')||mgr?[['emps','Employee Info']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('social')?[['music','Social Media Settings']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
+    const ST=[['app','App Settings']].concat(mgr?[['hours','Store Hours']]:[]).concat(g2('emps')||mgr?[['emps','Employee Info']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('social')?[['music','Social Media Settings']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[])).concat(g2('costs')?[['owners','Owners']]:[]); /* Owners last, after Onboarding (Rick, Dec 29 2026) */
     let st=lsGet('hq.settab','app'); if(st==='prices'||st==='vendors'){ /* Vendor Management moved to the Vendors page (Rick, Dec 27 2026) */ const vt=st==='prices'?'price':({details:'details',invoices:'snap',prices:'price'})[lsGet('hq.vmtab','details')]||'details'; lsSet('hq.settab','app'); lsSet('hq.vendtab',vt); if(S.vend) S.vend.tab=vt; setTimeout(()=>{ location.hash='vendors'; }); st='app'; } if(!ST.some(x=>x[0]===st)) st='app';
     const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
     if(ST.length>1){ const tabs=foldTabs(ST,st,'data-settab');
@@ -7207,7 +7208,12 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         :st==='vendors'?vendorMgmt()
         :st==='prices'?`<section class="card"><h2>Price Changes</h2>${admPrices()}</section>`
         :st==='notify'?`<section class="card"><h2>Email Notifications</h2>${ntfTab()}</section>`
-        :st==='owners'?(()=>{ costSub(); return (window.lcCard?window.lcCard():'')+`<div class="ownfold">${costsView().replace('<h1>Owners</h1>','')}</div>`; })() /* Owners tab moved from the sidebar into Admin (Rick, Dec 14 2026) */
+        :st==='owners'?(()=>{ /* Owners sub-tabs (Rick, Dec 29 2026): Payroll Settings, Guest App (Captain's Club tiers, owners only), More (Margins, Weekly report, Documents) */
+          const OT=[['pay','Payroll Settings']].concat(S.isOwner?[['guest','Guest App']]:[]).concat([['more','More']]); let ot=lsGet('hq.owntab','pay'); if(!OT.some(x=>x[0]===ot)) ot=OT[0][0];
+          const sub=pillbar(OT.map(x=>x[1]),'data-owntab',OT.findIndex(x=>x[0]===ot));
+          if(ot==='pay') return sub+(window.lcCard?window.lcCard():'<section class="card"><div class="note">Loading…</div></section>');
+          if(ot==='guest') return sub+`<div class="note" style="margin:6px 0 10px">Captain's Club members in the Fishermen's Catch guest app. Only owners can change tiers or upload the HIYC roster.</div>`+clubTiers();
+          costSub(); return sub+`<div class="ownfold">${costsView().replace('<h1>Owners</h1>','')}</div>`; })() /* Owners tab moved from the sidebar into Admin (Rick, Dec 14 2026) */
         :ADMT.some(a=>a[0]===st)?admBody(st):settingsApp(h);
       return head+tabs+`<div class="sbfoldbody">${body}</div>`; }
     return head+settingsApp(h); }
@@ -8385,7 +8391,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <ol style="margin:0;padding-left:18px"><li>On the Toast terminal, apply ${toast}.</li><li>Tap Redeem so it's logged and can't be used again.</li></ol>
         <div class="clubrow"><button class="btn" data-club="redeem" ${C.busy?'disabled':''}>${C.busy?'Redeeming…':'Redeem'}</button><button class="btn ghost" data-club="new">Cancel</button></div></section>`;
     }
-    const tiersHtml=(S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm'))?clubTiers():'';
+    const tiersHtml=''; /* Members & tiers moved to Settings › Owners › Guest App, owners only (Rick, Dec 29 2026) */
     return `<div><h1>Captain's Club</h1><div class="sub">Redeem a guest's reward from the Fishermen's Catch app</div></div>
       <section class="card"><h2>Scan the guest's code</h2>
         <div class="note">The guest taps <b>Use now</b> in the app. Scan the QR code on their screen, or type the 8 letters and numbers under it. Codes last 10 minutes.</div>
@@ -8434,7 +8440,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       ${R?`<div class="tablewrap"><table><thead><tr><th></th><th>Roster</th><th>App member</th><th>Club #</th><th>Valid</th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${r.member_id?`<input type="checkbox" data-roster-pick="${i}" ${r.pick?'checked':''} aria-label="Apply to ${esc(r.member)}">`:''}</td><td>${esc(r.name||'')}<div class="note" style="margin:0">${esc(r.email||r.phone||'')}</div></td><td>${r.member_id?esc(r.member+' · No. '+r.member_no):'<span class="note">Not in the app yet</span>'}</td><td>${esc(r.club_no||'')}</td><td>${esc((r.from?tdate(r.from):'today')+' – '+tdate(r.until))}</td></tr>`).join('')}</tbody></table></div>
       <div class="clubrow"><button type="button" class="btn" data-roster-apply="1" ${T.busy?'disabled':''}>Give Yacht Club to ${R.filter(r=>r.pick).length} checked</button><button type="button" class="btn ghost" data-roster-cancel="1">Cancel</button></div>`:''}
     </section>`;
-    return `<section class="card"><h2>Members &amp; tiers</h2><div class="note">Owners and GMs set a member's tier. Yacht Club needs a Valid from and Valid through date.</div>
+    return `<section class="card"><h2>Members &amp; tiers</h2><div class="note">Set a member's tier. Yacht Club needs a Valid from and Valid through date.</div>
       <div class="clubrow" style="flex-wrap:wrap"><input id="tier-q" placeholder="Find a member" value="${esc(T.q)}" style="flex:1;min-width:200px" aria-label="Find a member"><span class="seg">${chip('all','All')}${chip('general','General')}${chip('vip','VIP')}${chip('yacht','Yacht Club')}</span><button type="button" class="btn ghost" data-tier-reload="1">↻</button></div>
       ${tbl}</section>${edit}
       ${ending.length?`<section class="card"><h2>Yacht Club ending soon</h2><div class="tablewrap"><table><tbody>${ending.map(m=>`<tr data-tier-sel="${esc(m.id)}" style="cursor:pointer"><td><b>${esc(m.name)}</b></td><td>${m.until<today?esc('Ended '+tdate(m.until)+' · now General'):esc(tdate(m.until)+' · '+Math.round((new Date(m.until+'T12:00')-new Date(today+'T12:00'))/864e5)+' days')}</td></tr>`).join('')}</tbody></table></div></section>`:''}
