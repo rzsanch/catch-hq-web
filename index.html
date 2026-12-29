@@ -7191,7 +7191,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     // Settings folder tabs (Rick, Dec 11 2026): Vendors + Price Changes for owners and GMs (Julio, Fernando); Entertainment, Notifications and the admin tabs (Refresh data, Team and passwords, App data, Security) owners only (Dec 12 2026).
     const mgr=!S.limited&&(S.isOwner||S.role==='gm');
     const g2=el=>!S.mimic&&gr(el);
-    const ST=[['app','App Settings']].concat(g2('emps')||mgr?[['emps','Employee Info']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('social')?[['music','Social Media Settings']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
+    const ST=[['app','App Settings']].concat(mgr?[['hours','Store Hours']]:[]).concat(g2('emps')||mgr?[['emps','Employee Info']]:[]).concat(g2('ent')?[['ent','Entertainment']]:[]).concat(g2('social')?[['music','Social Media Settings']]:[]).concat(g2('notify')?[['notify','Notifications']]:[]).concat(g2('costs')?[['owners','Owners']]:[]).concat(S.isOwner?ADMT:(g2('refresh')?ADMT.filter(a=>a[0]==='refresh'):[]));
     let st=lsGet('hq.settab','app'); if(st==='prices'||st==='vendors'){ /* Vendor Management moved to the Vendors page (Rick, Dec 27 2026) */ const vt=st==='prices'?'price':({details:'details',invoices:'snap',prices:'price'})[lsGet('hq.vmtab','details')]||'details'; lsSet('hq.settab','app'); lsSet('hq.vendtab',vt); if(S.vend) S.vend.tab=vt; setTimeout(()=>{ location.hash='vendors'; }); st='app'; } if(!ST.some(x=>x[0]===st)) st='app';
     const head=`<div><h1>Settings</h1><div class="sub">${S.limited?'Your staff card, this phone, appearance and text size':'Your staff card, this phone, and which tabs show'}</div></div>`;
     if(ST.length>1){ const tabs=foldTabs(ST,st,'data-settab');
@@ -7202,6 +7202,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
           if(et==='hb') return sub+`<div class="emphb">${bookView().replace(/<h1>Handbook<\/h1>/,'<h2>Handbook</h2>')}</div>`;
           if(et==='clock') return sub+`<div class="empclock">${clockins().replace(/<h1>[^<]*<\/h1>/,'<h2>Labor</h2>')}</div>`;
           sbSub(); S.sbA=S.sbA||{tab:'log'}; return sub+`<section class="card"><h2>Employee List</h2>${S.sbA.msg?`<div class="note" role="status">${esc(S.sbA.msg)}</div>`:''}${sbEmpToast()}</section>`; })()
+        :st==='hours'?storeHoursTab()
         :st==='screens'?`<div class="admscreens">${screensView().replace(/<h1>Screens<\/h1>/,'<h2>Screens</h2>')}</div>`
         :st==='vendors'?vendorMgmt()
         :st==='prices'?`<section class="card"><h2>Price Changes</h2>${admPrices()}</section>`
@@ -7210,6 +7211,37 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         :ADMT.some(a=>a[0]===st)?admBody(st):settingsApp(h);
       return head+tabs+`<div class="sbfoldbody">${body}</div>`; }
     return head+settingsApp(h); }
+  // ---- Store hours (Rick, Dec 29 2026): one central place for the restaurant's open hours; the guest app reads it.
+  // Special dates (holidays) are Events with the category "Hours". Toast's own schedule is online-ordering hours only.
+  S.sh={ data:null, loading:false, err:'', msg:'', busy:false };
+  const SHD=[['mon','Monday'],['tue','Tuesday'],['wed','Wednesday'],['thu','Thursday'],['fri','Friday'],['sat','Saturday'],['sun','Sunday']];
+  const sh12=v=>{ if(!v) return ''; let [h,m]=v.split(':').map(Number); const ap=h>=12?'PM':'AM'; h=h%12||12; return m?`${h}:${String(m).padStart(2,'0')} ${ap}`:`${h} ${ap}`; };
+  async function shLoad(){ const H=S.sh; H.loading=true; render(); const { data, error } = await window.__sb.rpc('store_hours'); H.loading=false; if(error) H.err=error.message; else H.data=data; render(); }
+  function storeHoursTab(){ const H=S.sh; if(!H.data&&!H.loading&&!H.err) setTimeout(shLoad,0);
+    if(!H.data) return `<section class="card"><h2>Store Hours</h2><div class="note">${H.err?esc("Couldn't load: "+H.err):'Loading…'}</div></section>`;
+    const D=H.data.days||{}, sp=H.data.special||[];
+    const rows=SHD.map(([k,l])=>{ const d=D[k]||{open:'11:00',close:'21:00',closed:false}; return `<tr><td><b>${l}</b></td>
+      <td><label style="display:inline-flex;gap:6px;align-items:center;font-size:.9rem"><input type="checkbox" data-shclosed="${k}" ${d.closed?'checked':''}> Closed</label></td>
+      <td><input type="time" data-shopen="${k}" value="${esc(d.open||'')}" ${d.closed?'disabled':''} aria-label="${l} opens"></td>
+      <td><input type="time" data-shclose="${k}" value="${esc(d.close||'')}" ${d.closed?'disabled':''} aria-label="${l} closes"></td></tr>`; }).join('');
+    return `<section class="card"><h2>Store Hours</h2>
+      <div class="note">The one place for the restaurant's hours. The guest app shows them on More and About Us, and other apps can read them from here. Toast's online ordering hours are set separately in Toast.</div>
+      <div class="tablewrap"><table><thead><tr><th>Day</th><th></th><th>Opens</th><th>Closes</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="clubrow"><button type="button" class="btn" data-shsave="1" ${H.busy?'disabled':''}>${H.busy?'Saving…':'Save hours'}</button></div>
+      ${H.msg?`<div class="note" role="status">${esc(H.msg)}</div>`:''}
+      <div class="note">${H.data.updatedBy?'Last changed by '+esc(H.data.updatedBy)+(H.data.updatedAt?' · '+esc(new Date(H.data.updatedAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):''):''}</div></section>
+      <section class="card"><h2>Holiday &amp; special hours</h2>
+        <div class="note">Add these in Events with the category <b>Hours</b> (for example "Christmas Eve", time "Close 3 PM", or a name with "closed" for a full day). The next 60 days show in the guest app.</div>
+        ${sp.length?`<div class="tablewrap"><table><tbody>${sp.map(x=>`<tr><td>${esc(new Date(x.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))}</td><td><b>${esc(x.name||'')}</b></td><td>${esc(x.closed?'Closed':(x.time||x.detail||''))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="note">None in the next 60 days.</div>'}
+      </section>`; }
+  document.addEventListener('change',e=>{ const c=e.target.closest&&e.target.closest('[data-shclosed]'); if(!c) return; const k=c.dataset.shclosed; document.querySelectorAll(`[data-shopen="${k}"],[data-shclose="${k}"]`).forEach(i=>i.disabled=c.checked); });
+  document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('[data-shsave]'); if(!b) return; e.preventDefault(); const H=S.sh; const days={};
+    for(const [k,l] of SHD){ const closed=!!(document.querySelector(`[data-shclosed="${k}"]`)||{}).checked, open=(document.querySelector(`[data-shopen="${k}"]`)||{}).value||'', close=(document.querySelector(`[data-shclose="${k}"]`)||{}).value||'';
+      if(!closed&&(!open||!close)){ H.msg=`Add open and close times for ${l}, or mark it closed.`; render(); return; } days[k]={open,close,closed}; }
+    H.busy=true; H.msg=''; render();
+    const { data, error } = await window.__sb.rpc('store_hours_set',{ p_days:days }); H.busy=false;
+    if(error){ H.msg="Couldn't save: "+error.message; } else { H.data=data; H.msg='Saved. The guest app picks it up within a minute.'; }
+    render(); });
   function settingsApp(h){
     return `${staffCardHtml()}${phoneCardHtml()}
     ${S.limited?`<section class="card"><h2>Your access</h2><div class="note">${window.__isInStore&&window.__isInStore()?'This is the shared In Store login: My Schedule, Events, Reservations, Captain\'s Club, and read-only Messages and Handbook.':S.role==='employee'?'You have access to Events, My Schedule, Reservations and Captain\'s Club.':'You have access to Inventory (bar and food) and the My Schedule.'} Ask Rick or Dave if you need more.</div></section>`:''}
