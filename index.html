@@ -4798,9 +4798,9 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Guest app tag (Rick, Nov 30 2026): every event is either Internal only (Catch HQ) or Internal + guest app.
   // Untagged events follow the old rules: staff, catering, private groups and wine club RSVPs stay internal.
   const guestDefault=e=>{ const k=String(e.id||'').split('-')[0]; return (['staff','catering','roses','cihwc'].includes(k)||['Staff','Catering','Private group','Wine Club RSVPs'].includes(e.category||'')||e.public===false||e.public==='false')?'internal':'both'; };
-  const guestMode=e=>e.guestApp==='internal'||e.guestApp==='both'?e.guestApp:guestDefault(e);
+  const guestMode=e=>e.guestApp==='internal'||e.guestApp==='both'||e.guestApp==='hiyc'?e.guestApp:guestDefault(e);
   const guestTag=e=>{ if(!(S.full||can('act_event_app'))) return ''; const m=guestMode(e), busy=S.gaBusy===e.id;
-    return `<div class="gatag" role="group" aria-label="Where ${esc(e.name)} shows"><span class="gak">Shows in</span><span class="seg gaseg">${[['internal','Internal only'],['both','Internal + guest app']].map(([k,l])=>`<button type="button" class="${m===k?'on':''}" aria-pressed="${m===k}" data-ga="${k}" data-ga-id="${esc(e.id)}" ${busy?'disabled':''}>${l}</button>`).join('')}</span>${e.guestApp?'':'<span class="feeonly">default</span>'}</div>`; };
+    return `<div class="gatag" role="group" aria-label="Where ${esc(e.name)} shows"><span class="gak">Shows in</span><span class="seg gaseg">${[['internal','Internal only'],['both','Internal + guest app'],['hiyc','HIYC members only']].map(([k,l])=>`<button type="button" class="${m===k?'on':''}" aria-pressed="${m===k}" data-ga="${k}" data-ga-id="${esc(e.id)}" ${busy?'disabled':''}>${l}</button>`).join('')}</span>${e.guestApp?'':'<span class="feeonly">default</span>'}</div>`; };
   const byDate=list=>{const m=new Map(); list.forEach(e=>{if(!m.has(e.date))m.set(e.date,[]); m.get(e.date).push(e);}); return [...m.entries()];};
   const upcoming=()=>{const t=new Date(); t.setHours(0,0,0,0); return S.events.filter(e=>new Date(e.date+'T23:59:00')>=t).sort((a,b)=>(a.date+(a.sort||'')).localeCompare(b.date+(b.sort||'')));};
   const evEd=()=>can('act_ev_edit'), evCi=()=>S.full||isEmp()||S.role==='instore'||can('act_ev_checkin');
@@ -5275,7 +5275,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       <label for="ev-link">Sign-up or ticket link (optional)<input id="ev-link" inputmode="url" value="${esc(d.ticketUrl||'')}" placeholder="Toast Experience link"></label>
       <label class="chk" for="ev-res"><input type="checkbox" id="ev-res"${res?' checked':''}> Takes reservations or RSVPs (shows on the Reservations tab)</label>
       <label for="ev-cap">Seats available (optional)<input id="ev-cap" inputmode="numeric" value="${esc(d.capacity??'')}" placeholder="e.g. 96"></label>
-      <label for="ev-ga">Shows in<select id="ev-ga"><option value="both"${mode==='both'?' selected':''}>Catch HQ + guest app</option><option value="internal"${mode==='internal'?' selected':''}>Catch HQ only</option></select></label>
+      <label for="ev-ga">Shows in<select id="ev-ga"><option value="both"${mode==='both'?' selected':''}>Catch HQ + guest app</option><option value="internal"${mode==='internal'?' selected':''}>Catch HQ only</option><option value="hiyc"${mode==='hiyc'?' selected':''}>Catch HQ + guest app, HIYC members only (under HIYC Events)</option></select></label>
       ${S.evMsg?`<div class="note" role="status" style="color:var(--warn)">${esc(S.evMsg)}</div>`:''}
       <div class="bagbtns"><button type="submit" class="btn">${id==='new'?'Add event':'Save'}</button><button type="button" class="btn ghost" data-evedit="">Cancel</button>${id!=='new'&&can('act_ev_delete')?(S.evDel?`<span class="cancelwarn"><b>Delete ${cur.seriesId?'which nights':'this event'}?</b> <button type="button" class="mini danger" data-evdel="yes">${cur.seriesId?'Just this night':'Yes, delete'}</button>${cur.seriesId?` <button type="button" class="mini danger" data-evdel="series">This and every later night</button>`:''} <button type="button" class="mini" data-evdel="no">Keep</button></span>`:`<button type="button" class="mini cancelbtn" data-evdel="ask">Delete</button>`):''}</div>
       ${cur.updatedBy?`<div class="note">Last changed by ${esc(cur.updatedBy)}${cur.updatedAt?' · '+new Date(cur.updatedAt).toLocaleDateString('en-US',{month:'numeric',day:'numeric'}):''}</div>`:''}
@@ -8353,6 +8353,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <ol style="margin:0;padding-left:18px"><li>On the Toast terminal, apply ${toast}.</li><li>Tap Redeem so it's logged and can't be used again.</li></ol>
         <div class="clubrow"><button class="btn" data-club="redeem" ${C.busy?'disabled':''}>${C.busy?'Redeeming…':'Redeem'}</button><button class="btn ghost" data-club="new">Cancel</button></div></section>`;
     }
+    const tiersHtml=(S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm'))?clubTiers():'';
     return `<div><h1>Captain's Club</h1><div class="sub">Redeem a guest's reward from the Fishermen's Catch app</div></div>
       <section class="card"><h2>Scan the guest's code</h2>
         <div class="note">The guest taps <b>Use now</b> in the app. Scan the QR code on their screen, or type the 8 letters and numbers under it. Codes last 10 minutes.</div>
@@ -8361,8 +8362,94 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         <label style="display:grid;gap:4px;font-size:.85rem">Or type the code<input id="clubcode" class="clubcode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(C.code)}" placeholder="1A2B3C4D"></label>
         <div class="clubrow"><button class="btn" data-club="check" ${C.busy?'disabled':''}>${C.busy&&!r?'Checking…':'Check code'}</button></div>
         ${C.err?`<div class="note" style="color:#b3261e">${esc(C.err)}</div>`:''}
-      </section>${result}`;
+      </section>${result}${tiersHtml}`;
   }
+  // ---- Captain's Club tiers (Rick, Dec 29 2026 mockup): owners and GMs set General / VIP / Yacht Club. Yacht Club needs Valid from + through
+  // and goes back to General by itself after Valid through. Data lives in the guest database (public.club_members → guest hq_members).
+  S.tiers={ list:null, loading:false, err:'', q:'', f:'all', sel:null, hist:null, busy:false, msg:'', roster:null, rosterMsg:'' };
+  const TIERN={general:'General',vip:'VIP',yacht:'Yacht Club'};
+  const tdate=d=>d?new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+  const todayPT=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+  async function tiersCall(action,data){ const { data:r, error } = await window.__sb.rpc('club_members',{ p_action:action, p_data:data||{} }); if(error) throw error; return r; }
+  async function tiersLoad(){ const T=S.tiers; T.loading=true; T.err=''; render(); try{ T.list=await tiersCall('list'); }catch(e){ T.err=(e&&e.message)||'Couldn’t load members'; } T.loading=false; render(); }
+  function clubTiers(){
+    const T=S.tiers; if(!T.list&&!T.loading&&!T.err) setTimeout(tiersLoad,0);
+    const list=T.list||[], q=T.q.trim().toLowerCase();
+    const rows=list.filter(m=>(T.f==='all'||m.eff===T.f)&&(!q||[m.name,m.email,m.phone,String(m.no),m.club_no].some(v=>String(v||'').toLowerCase().includes(q))));
+    const sel=list.find(m=>m.id===T.sel), today=todayPT();
+    const in14=new Date(Date.now()+14*864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'}), ago30=new Date(Date.now()-30*864e5).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+    const ending=list.filter(m=>m.tier==='yacht'&&m.until&&m.until>=ago30&&m.until<=in14).sort((a,b)=>a.until<b.until?-1:1);
+    const chip=(k,l)=>`<button type="button" class="${T.f===k?'on':''}" aria-pressed="${T.f===k}" data-tier-f="${k}">${l}</button>`;
+    const tbl=T.loading&&!T.list?'<div class="note">Loading members…</div>':T.err?`<div class="note" style="color:#b3261e">Couldn't load: ${esc(T.err)}</div>`:
+      `<div class="tablewrap"><table><thead><tr><th>Member</th><th>No.</th><th>Tier</th><th>Valid</th><th class="r">Points</th></tr></thead><tbody>${rows.map(m=>`<tr data-tier-sel="${esc(m.id)}" style="cursor:pointer${m.id===T.sel?';background:var(--zebra)':''}"><td><b>${esc(m.name)}</b>${m.email?`<div class="note" style="margin:0">${esc(m.email)}</div>`:''}</td><td>${esc(m.no)}</td><td>${esc(TIERN[m.eff]||m.eff)}${m.eff!==m.tier?` <span class="note">(${esc(TIERN[m.tier])} ${m.until&&m.until<today?'ended':'starts later'})</span>`:''}</td><td>${m.tier==='yacht'?esc(tdate(m.from)+' – '+tdate(m.until)):'–'}</td><td class="r">${esc(m.points)}</td></tr>`).join('')||'<tr><td colspan="5" class="note">No members match.</td></tr>'}</tbody></table></div>`;
+    const edit=!sel?'':`<section class="card"><h2>${esc(sel.name)} · No. ${esc(sel.no)}</h2>
+      <div style="display:grid;gap:10px;max-width:520px">
+        <label>Tier<select id="tier-t">${['general','vip','yacht'].map(k=>`<option value="${k}"${sel.tier===k?' selected':''}>${TIERN[k]}</option>`).join('')}</select></label>
+        <div id="tier-yacht" style="display:${sel.tier==='yacht'?'grid':'none'};gap:10px">
+          <label>Yacht club member #<input id="tier-club" value="${esc(sel.club_no||'')}" autocomplete="off"></label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1">Valid from<input type="date" id="tier-from" value="${esc(sel.from||'')}"></label><label style="flex:1">Valid through<input type="date" id="tier-until" value="${esc(sel.until||'')}"></label></div>
+          <div class="note" style="margin:0">After Valid through, ${esc(sel.name.split(' ')[0])} is General again automatically. Points and rewards never change with the tier.</div>
+        </div>
+        <div class="clubrow"><button type="button" class="btn" data-tier-save="1" ${T.busy?'disabled':''}>${T.busy?'Saving…':'Save'}</button><button type="button" class="btn ghost" data-tier-hist="1">History</button><button type="button" class="btn ghost" data-tier-close="1">Close</button></div>
+        ${T.msg?`<div class="note">${esc(T.msg)}</div>`:''}
+        ${T.hist?`<div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>Change</th></tr></thead><tbody>${T.hist.map(h=>`<tr><td>${esc(new Date(h.at).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}</td><td>${esc(h.by||'')}</td><td>${esc((TIERN[h.from_tier]||h.from_tier||'')+' → '+(TIERN[h.to_tier]||h.to_tier||''))}${h.to_tier==='yacht'?esc(' · '+tdate(h.from)+' – '+tdate(h.until)+(h.club_no?' · #'+h.club_no:'')):''}</td></tr>`).join('')||'<tr><td colspan="3" class="note">No changes yet.</td></tr>'}</tbody></table></div>`:''}
+      </div></section>`;
+    const R=T.roster;
+    const roster=`<section class="card"><h2>Upload the HIYC roster</h2>
+      <div class="note">A spreadsheet saved as CSV from the club, with columns for name, email or phone, club #, and valid through (valid from is optional). Members who match get Yacht Club; you review before saving.</div>
+      <div class="clubrow"><label class="btn" style="cursor:pointer">Choose roster file<input type="file" id="tier-roster" accept=".csv,text/csv" hidden></label></div>
+      ${T.rosterMsg?`<div class="note">${esc(T.rosterMsg)}</div>`:''}
+      ${R?`<div class="tablewrap"><table><thead><tr><th></th><th>Roster</th><th>App member</th><th>Club #</th><th>Valid</th></tr></thead><tbody>${R.map((r,i)=>`<tr><td>${r.member_id?`<input type="checkbox" data-roster-pick="${i}" ${r.pick?'checked':''} aria-label="Apply to ${esc(r.member)}">`:''}</td><td>${esc(r.name||'')}<div class="note" style="margin:0">${esc(r.email||r.phone||'')}</div></td><td>${r.member_id?esc(r.member+' · No. '+r.member_no):'<span class="note">Not in the app yet</span>'}</td><td>${esc(r.club_no||'')}</td><td>${esc((r.from?tdate(r.from):'today')+' – '+tdate(r.until))}</td></tr>`).join('')}</tbody></table></div>
+      <div class="clubrow"><button type="button" class="btn" data-roster-apply="1" ${T.busy?'disabled':''}>Give Yacht Club to ${R.filter(r=>r.pick).length} checked</button><button type="button" class="btn ghost" data-roster-cancel="1">Cancel</button></div>`:''}
+    </section>`;
+    return `<section class="card"><h2>Members &amp; tiers</h2><div class="note">Owners and GMs set a member's tier. Yacht Club needs a Valid from and Valid through date.</div>
+      <div class="clubrow" style="flex-wrap:wrap"><input id="tier-q" placeholder="Find a member" value="${esc(T.q)}" style="flex:1;min-width:200px" aria-label="Find a member"><span class="seg">${chip('all','All')}${chip('general','General')}${chip('vip','VIP')}${chip('yacht','Yacht Club')}</span><button type="button" class="btn ghost" data-tier-reload="1">↻</button></div>
+      ${tbl}</section>${edit}
+      ${ending.length?`<section class="card"><h2>Yacht Club ending soon</h2><div class="tablewrap"><table><tbody>${ending.map(m=>`<tr data-tier-sel="${esc(m.id)}" style="cursor:pointer"><td><b>${esc(m.name)}</b></td><td>${m.until<today?esc('Ended '+tdate(m.until)+' · now General'):esc(tdate(m.until)+' · '+Math.round((new Date(m.until+'T12:00')-new Date(today+'T12:00'))/864e5)+' days')}</td></tr>`).join('')}</tbody></table></div></section>`:''}
+      ${roster}`;
+  }
+  function csvRows(txt){ const out=[]; let row=[], f='', q=false; for(let i=0;i<txt.length;i++){ const c=txt[i];
+      if(q){ if(c==='"'){ if(txt[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=c; }
+      else if(c==='"') q=true; else if(c===','){ row.push(f); f=''; } else if(c==='\n'||c==='\r'){ if(c==='\r'&&txt[i+1]==='\n') i++; row.push(f); out.push(row); row=[]; f=''; } else f+=c; }
+    if(f||row.length){ row.push(f); out.push(row); } return out.filter(r=>r.some(x=>x.trim())); }
+  const isoDate=v=>{ v=String(v||'').trim(); if(!v) return ''; let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+    m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if(m){ const y=m[3].length===2?'20'+m[3]:m[3]; return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`; }
+    const d=new Date(v); return isNaN(d)?'':d.toISOString().slice(0,10); };
+  async function rosterFile(file){ const T=S.tiers; T.rosterMsg='Reading…'; T.roster=null; render();
+    try{ const rows=csvRows(await file.text()); if(rows.length<2) throw new Error('That file has no rows.');
+      const h=rows[0].map(x=>x.trim().toLowerCase()); const col=re=>h.findIndex(x=>re.test(x));
+      const cN=col(/name/), cF=col(/^first/), cL=col(/^last/), cE=col(/mail/), cP=col(/phone|mobile|cell/), cC=col(/club|member ?#|member no|number/), cU=col(/through|until|expir|end/), cS=col(/from|start/);
+      if(cU<0) throw new Error('Couldn’t find a "Valid through" (or expires) column.'); if(cE<0&&cP<0) throw new Error('Need an email or phone column to match members.');
+      const today=todayPT();
+      const data=rows.slice(1).map(r=>({ name:(cN>=0?r[cN]:[cF>=0?r[cF]:'',cL>=0?r[cL]:''].join(' ')).trim(), email:cE>=0?r[cE].trim():'', phone:cP>=0?r[cP].trim():'', club_no:cC>=0?r[cC].trim():'', until:isoDate(r[cU]), from:cS>=0?isoDate(r[cS]):'' })).filter(r=>(r.email||r.phone)&&r.until);
+      const m=await tiersCall('roster_match',{ rows:data });
+      T.roster=m.map(r=>({...r, from:r.from||today, pick:!!r.member_id&&r.until>=today}));
+      const hit=T.roster.filter(r=>r.member_id).length; T.rosterMsg=`${data.length} on the roster · ${hit} matched · ${data.length-hit} not in the app yet. Check the ones to update, then save.`;
+    }catch(e){ T.rosterMsg=(e&&e.message)||'Couldn’t read that file.'; }
+    render(); }
+  document.addEventListener('click',async e=>{ const T=S.tiers; const b=e.target.closest('[data-tier-f],[data-tier-sel],[data-tier-save],[data-tier-hist],[data-tier-close],[data-tier-reload],[data-roster-apply],[data-roster-cancel],[data-roster-pick]'); if(!b) return;
+    if(b.dataset.rosterPick!==undefined){ const r=T.roster&&T.roster[+b.dataset.rosterPick]; if(r){ r.pick=b.checked; render(); } return; }
+    e.preventDefault();
+    if(b.dataset.tierF){ T.f=b.dataset.tierF; return render(); }
+    if(b.dataset.tierSel){ T.sel=b.dataset.tierSel; T.hist=null; T.msg=''; render(); const el=document.getElementById('tier-t'); if(el) el.scrollIntoView({block:'center',behavior:'smooth'}); return; }
+    if(b.dataset.tierClose){ T.sel=null; T.hist=null; T.msg=''; return render(); }
+    if(b.dataset.tierReload) return tiersLoad();
+    if(b.dataset.tierHist){ try{ T.hist=await tiersCall('history',{ id:T.sel }); }catch(x){ T.msg=(x&&x.message)||'Couldn’t load history'; } return render(); }
+    if(b.dataset.tierSave){ const v=id=>(document.getElementById(id)||{}).value||''; const tier=v('tier-t'), from=v('tier-from'), until=v('tier-until');
+      if(tier==='yacht'&&(!from||!until)){ T.msg='Yacht Club needs a Valid from and a Valid through date.'; return render(); }
+      if(tier==='yacht'&&until<from){ T.msg='Valid through has to be after Valid from.'; return render(); }
+      T.busy=true; T.msg=''; render();
+      try{ await tiersCall('set',{ id:T.sel, tier, from, until, club_no:v('tier-club') }); T.msg='Saved. The member sees it next time they open the app.'; T.hist=null; await tiersLoad(); }
+      catch(x){ T.msg=(x&&x.message)||'Couldn’t save'; }
+      T.busy=false; return render(); }
+    if(b.dataset.rosterCancel){ T.roster=null; T.rosterMsg=''; return render(); }
+    if(b.dataset.rosterApply){ const pick=(T.roster||[]).filter(r=>r.pick&&r.member_id); if(!pick.length) return; T.busy=true; render(); let ok=0, bad=0;
+      for(const r of pick){ try{ await tiersCall('set',{ id:r.member_id, tier:'yacht', from:r.from, until:r.until, club_no:r.club_no, note:'HIYC roster upload' }); ok++; }catch(x){ bad++; } }
+      T.busy=false; T.roster=null; T.rosterMsg=`Roster saved ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})} · ${ok} updated${bad?` · ${bad} couldn't be saved`:''}.`; return tiersLoad(); }
+  });
+  document.addEventListener('input',e=>{ if(e.target.id==='tier-q'){ S.tiers.q=e.target.value; const pos=e.target.selectionStart; render(); const el=document.getElementById('tier-q'); if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(x){} } } });
+  document.addEventListener('change',e=>{ if(e.target.id==='tier-t'){ const y=document.getElementById('tier-yacht'); if(y) y.style.display=e.target.value==='yacht'?'grid':'none'; }
+    if(e.target.id==='tier-roster'&&e.target.files&&e.target.files[0]) rosterFile(e.target.files[0]); });
   let clubStream=null, clubTimer=null;
   function clubStop(){ if(clubTimer){ clearInterval(clubTimer); clubTimer=null; } if(clubStream){ clubStream.getTracks().forEach(tr=>tr.stop()); clubStream=null; } S.club.scanning=false; }
   async function clubCall(action){
