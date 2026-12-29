@@ -7644,7 +7644,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     const cols=Math.max(1,Math.min(4,items.length));
     const pos=(o,k)=>{ const q=LY[o]; if(q&&isFinite(q.x)&&isFinite(q.y)) return q; const r=Math.floor(k/cols), cc=k%cols; return {x:cols===1?50:14+cc*72/(cols-1), y:20+r*28}; };
     const boxOf=i=>{ const k=dtvIdx(i); return k<0?0:k+1; };
-    const srcPlaying=i=>{ const nm=String((c.inputs||[])[i-1]||''); if(!/fire|stick|hq|catch/i.test(nm)) return ''; const q=(T.scr||[]).find(x=>/switch/i.test(x.name||'')); if(!q) return ''; const pl=(T.pls||[]).find(x=>x.id===q.playlist_id); return pl?'Playing '+pl.name.replace(/\s*\(all TVs\)\s*$/i,''):'No playlist set'; };
+    const srcPlaying=i=>{ const nm=String((c.inputs||[])[i-1]||''); if(!/fire|stick|hq|catch/i.test(nm)) return ''; const cand=(T.scr||[]).filter(x=>/switch|office hq|hq tv/i.test(x.name||'')).sort((x,y)=>String(y.last_seen||'').localeCompare(String(x.last_seen||''))); const q=cand[0]; /* the stick on the switch: Office HQ (Rick, Dec 29 2026); newest check-in wins */ if(!q) return ''; const pl=(T.pls||[]).find(x=>x.id===q.playlist_id); return pl?'Playing '+pl.name.replace(/\s*\(all TVs\)\s*$/i,''):'No playlist set'; };
     const inName=i=>(c.inputs||[])[i-1]||('Input '+i);
     const scrLive=q=>q&&q.last_seen&&Date.now()-Date.parse(q.last_seen)<120e3;
     const xshort=x=>{ const q=scrOf(x); return q?(scrLive(q)?((q.last_info&&q.last_info.item)||'Playing'):'Offline'):'Not on the switch'; };
