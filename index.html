@@ -4640,7 +4640,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
         if(!wk[mon]){ wk[mon]={k:mon,go:'week:'+mon,v:null,a:p.k,b:p.k}; order.push(mon); } const w=wk[mon]; w.b=p.k; if(p.v!=null) w.v=(w.v||0)+p.v; });
       const md=k=>{ const x=new Date(k+'T12:00'); return (x.getMonth()+1)+'/'+x.getDate(); };
       const wpts=order.map(m=>{ const w=wk[m]; return {...w,l:md(w.a)+'–'+md(w.b).split('/')[1],t:'Week of '+md(m)}; });
-      out+=grBars('Sales by week',wpts,{wide:true,unit:'week',bestLbl:b=>b.t}); }
+      out=grBars('Sales by week',wpts,{wide:true,unit:'week',bestLbl:b=>b.t})+out; }
     return out; }
   function grGo(spec){ const [kind,k]=spec.split(':'), t=laToday();
     if(kind==='day'){ lsSet('hq.glancetoday','0'); lsSet('hq.glancerange','day'); grOff=0; if(window.showDayIso&&window.showDayIso(k)) return; render(); return; }
