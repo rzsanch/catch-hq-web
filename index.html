@@ -4620,18 +4620,35 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
 
   // Sales chart for Week / Month / Year (Rick, Dec 27 2026): by day for a week or month, by month for a year.
   const GS={};
+  function grBars(title,pts,o){ const mx=Math.max(1,...pts.map(p=>p.v||0)), few=pts.length<=12, best=pts.reduce((a,p)=>p.v!=null&&(!a||p.v>a.v)?p:a,null);
+    return `<section class="card"><h2>${title}</h2><div style="display:flex;align-items:flex-end;gap:${o.vert?3:few?6:2}px;height:150px;padding-top:6px" role="group" aria-label="${title}">${pts.map(p=>`<div${p.v!=null&&p.go?` data-grgo="${esc(p.go)}" role="button" tabindex="0" aria-label="Open ${esc(p.l)}"`:''} title="${esc(p.t||p.k)}: ${p.v!=null?money(p.v,0):'no sales'}" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;${p.v!=null&&p.go?'cursor:pointer':''}">${few&&p.v!=null&&!o.vert?`<div style="font-size:.7rem;color:var(--muted);white-space:nowrap">${money(p.v,0)}</div>`:''}<div style="width:100%;max-width:${o.wide?64:44}px;background:var(--teal);border-radius:4px 4px 0 0;opacity:${p.v==null?.15:1};height:${p.v==null?3:Math.max(3,Math.round(p.v/mx*(o.vert?130:110)))}px;display:flex;align-items:flex-start;justify-content:center;overflow:hidden">${o.vert&&p.v!=null?`<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:.95rem;font-weight:800;color:#1b1030;white-space:nowrap;padding:6px 0;line-height:1">$${Math.round(p.v/1000).toLocaleString('en-US')}K</span>`:''}</div><div style="font-size:${few?'.75rem':'.6rem'};margin-top:3px;white-space:nowrap">${esc(p.l)}</div></div>`).join('')}</div>
+      <div class="sub">${best?`Best ${o.unit}: ${esc(o.bestLbl(best))} · ${money(best.v,0)}`:''} · tap a bar to open it</div></section>`; }
   function grChart(kind,R){ const grain=kind==='year'?'month':'day'; const f=R.a.toLocaleDateString('en-CA'), t=(R.end||R.a).toLocaleDateString('en-CA'), key=grain+f+t; const st=GS[key];
     if(!st){ GS[key]={loading:true}; window.__sb.rpc('glance_series',{p_from:f,p_to:t,p_grain:grain}).then(({data,error})=>{ GS[key]=error?{err:error.message}:{data:data||[]}; if(S.panel==='glance') render(); }); }
     const title=grain==='month'?'Sales by month':'Sales by day';
     if(!st||st.loading) return `<section class="card"><h2>${title}</h2><div class="note">Loading…</div></section>`;
     if(st.err) return `<section class="card"><h2>${title}</h2><div class="note">Couldn't load: ${esc(st.err)}</div></section>`;
     const by={}; st.data.forEach(x=>by[x.k]=x); const pts=[];
-    if(grain==='month'){ for(let m=0;m<12;m++){ const k=R.a.getFullYear()+'-'+String(m+1).padStart(2,'0'); pts.push({k,l:new Date(R.a.getFullYear(),m,15).toLocaleDateString('en-US',{month:'short'}),v:by[k]?+by[k].net:null}); } }
-    else { const d=new Date(R.a), end=kind==='month'?new Date(R.a.getFullYear(),R.a.getMonth()+1,0):dAdd(R.a,6); for(;d<=end;d.setDate(d.getDate()+1)){ const k=d.toLocaleDateString('en-CA'); pts.push({k,l:kind==='week'?d.toLocaleDateString('en-US',{weekday:'short'}):String(d.getDate()),v:by[k]?+by[k].net:null}); } }
-    const mx=Math.max(1,...pts.map(p=>p.v||0)), few=pts.length<=12, best=pts.reduce((a,p)=>p.v!=null&&(!a||p.v>a.v)?p:a,null);
-    return `<section class="card"><h2>${title}</h2><div style="display:flex;align-items:flex-end;gap:${grain==='month'?3:few?6:2}px;height:150px;padding-top:6px" role="img" aria-label="${title}">${pts.map(p=>`<div title="${esc(p.k)}: ${p.v!=null?money(p.v,0):'no sales'}" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0">${few&&p.v!=null&&grain!=='month'?`<div style="font-size:.7rem;color:var(--muted);white-space:nowrap">${money(p.v,0)}</div>`:''}<div style="width:100%;max-width:44px;background:var(--teal);border-radius:4px 4px 0 0;opacity:${p.v==null?.15:1};height:${p.v==null?3:Math.max(3,Math.round(p.v/mx*(grain==='month'?130:110)))}px;display:flex;align-items:flex-start;justify-content:center;overflow:hidden">${grain==='month'&&p.v!=null?`<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:.95rem;font-weight:800;color:#1b1030;white-space:nowrap;padding:6px 0;line-height:1">$${Math.round(p.v/1000).toLocaleString('en-US')}K</span>`:''}</div><div style="font-size:${few?'.75rem':'.6rem'};margin-top:3px">${esc(p.l)}</div></div>`).join('')}</div>
-      <div class="sub">${best?`Best ${grain==='month'?'month':'day'}: ${esc(grain==='month'?best.l:new Date(best.k+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))} · ${money(best.v,0)}`:''}${few?'':' · tap and hold a bar for its total'}</div></section>`; }
-  window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+grOff, st=GR[key]; if(!st) setTimeout(()=>grLoad(kind,grOff),0);
+    const dayLbl=b=>new Date(b.k+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+    if(grain==='month'){ for(let m=0;m<12;m++){ const k=R.a.getFullYear()+'-'+String(m+1).padStart(2,'0'); pts.push({k,go:'month:'+k,l:new Date(R.a.getFullYear(),m,15).toLocaleDateString('en-US',{month:'short'}),v:by[k]?+by[k].net:null}); }
+      return grBars(title,pts,{vert:true,unit:'month',bestLbl:b=>b.l}); }
+    const d=new Date(R.a), end=kind==='month'?new Date(R.a.getFullYear(),R.a.getMonth()+1,0,12):dAdd(R.a,6);
+    for(;d<=end;d.setDate(d.getDate()+1)){ const k=d.toLocaleDateString('en-CA'); pts.push({k,go:'day:'+k,l:kind==='week'?d.toLocaleDateString('en-US',{weekday:'short'}):String(d.getDate()),v:by[k]?+by[k].net:null}); }
+    let out=grBars(title,pts,{unit:'day',bestLbl:dayLbl});
+    if(kind==='month'){ // Sales by week inside the month view (Rick, Dec 30 2026). Weeks run Mon–Sun; only this month's days count.
+      const wk={}, order=[]; pts.forEach(p=>{ const x=new Date(p.k+'T12:00'); const mon=dAdd(x,-((x.getDay()+6)%7)).toLocaleDateString('en-CA');
+        if(!wk[mon]){ wk[mon]={k:mon,go:'week:'+mon,v:null,a:p.k,b:p.k}; order.push(mon); } const w=wk[mon]; w.b=p.k; if(p.v!=null) w.v=(w.v||0)+p.v; });
+      const md=k=>{ const x=new Date(k+'T12:00'); return (x.getMonth()+1)+'/'+x.getDate(); };
+      const wpts=order.map(m=>{ const w=wk[m]; return {...w,l:md(w.a)+'–'+md(w.b).split('/')[1],t:'Week of '+md(m)}; });
+      out+=grBars('Sales by week',wpts,{wide:true,unit:'week',bestLbl:b=>b.t}); }
+    return out; }
+  function grGo(spec){ const [kind,k]=spec.split(':'), t=laToday();
+    if(kind==='day'){ lsSet('hq.glancetoday','0'); lsSet('hq.glancerange','day'); grOff=0; if(window.showDayIso&&window.showDayIso(k)) return; render(); return; }
+    if(kind==='month'){ const [y,m]=k.split('-').map(Number); grOff=Math.min(0,(y-t.getFullYear())*12+(m-1-t.getMonth())); }
+    else { const mon=new Date(k+'T12:00'), cur=dAdd(t,-((t.getDay()+6)%7)); grOff=Math.min(0,Math.round((mon-cur)/(7*864e5))); }
+    lsSet('hq.glancerange',kind); render(); const mm=document.getElementById('main'); if(mm) mm.scrollTop=0; }
+  document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-grgo]'); if(!t||S.panel!=='glance') return; grGo(t.dataset.grgo); });
+window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+grOff, st=GR[key]; if(!st) setTimeout(()=>grLoad(kind,grOff),0);
     const nm={week:'Week',month:'Month',year:'Year'}[kind];
     const bar=`<div class="perfpick" style="margin:0 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px"><span class="calnav" style="margin:0"><button type="button" class="mini" data-grnav="-1" aria-label="Previous ${nm.toLowerCase()}">‹</button><b style="min-width:150px;text-align:center">${esc(grLabel(kind,R))}</b><button type="button" class="mini" data-grnav="1" aria-label="Next ${nm.toLowerCase()}" ${grOff>=0?'disabled':''}>›</button>${grOff?'<button type="button" class="mini" data-grnav="0">This '+nm.toLowerCase()+'</button>':''}</span>${grSeg()}</div>`;
     const head=`<div><h1>${esc(grLabel(kind,R).replace(' (so far)',''))} at a glance</h1><div class="sub">${R.a.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} – ${(R.empty?R.a:R.end).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}${R.partial?' · through yesterday':''}</div></div>`;
@@ -9901,6 +9918,7 @@ Dave and Rick</div></details></div>
     const dy=e.target.closest('[data-day]'); if(dy && window.__db){showDay(+dy.dataset.day, window.__db); return;}});
 
   let dayUnsub=null;
+  window.showDayIso=iso=>{ const i=(S.days||[]).indexOf(iso); if(i<0||!window.__db) return false; showDay(i, window.__db); return true; };
   function showDay(i, db){
     S.idx=i; const id=S.days[i]; if(!id){S.day=null;render();return;}
     if(dayUnsub) dayUnsub();
