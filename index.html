@@ -3733,7 +3733,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     <section class="card" style="text-align:center;padding:40px 20px"><div style="font-size:40px;line-height:1">&#9875;</div><h2 style="margin:12px 0 6px">Restaurant closed on this day</h2><div class="sub">No sales, drawers, tip-outs or discounts to show.</div></section>`; }
   // At a Glance as tiles (Rick, Dec 27 2026): every section on the page becomes a tile; tap it for a pop-up with the full section.
   S.gTile=null;
-  (()=>{ const st=document.createElement('style'); st.textContent='button.tile{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:left}button.tile .meter{align-self:stretch;width:100%}@media (max-width:699px){#main.pglance .tiles{grid-template-columns:1fr!important}}'; document.head.appendChild(st); })(); /* tile text top-left (Rick, Dec 27 2026) */
+  (()=>{ const st=document.createElement('style'); st.textContent='button.tile{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:left}button.tile .meter{align-self:stretch;width:100%}@media (max-width:699px){#main.pglance .tiles{grid-template-columns:1fr!important}}.gcwrap{display:flex;gap:12px;width:100%;align-items:flex-start}.gcmain{flex:1 1 auto;min-width:0}.gccol{flex:0 0 auto;display:flex;flex-direction:column;gap:3px;font-size:.82rem;text-align:right;border-left:1px solid var(--line,#e5e0d5);padding-left:10px}.gcrow{display:grid;grid-template-columns:auto auto;column-gap:6px;justify-items:end;align-items:baseline}.gcl{color:var(--muted);white-space:nowrap}.gcrow b{white-space:nowrap}.gcw{grid-column:1 / span 2;font-size:.75rem;color:var(--muted)}'; document.head.appendChild(st); })(); /* tile text top-left (Rick, Dec 27 2026) */
   window.gTiles=function(h){ const t=document.createElement('template'); t.innerHTML=h; const root=t.content; const top=root.querySelector(':scope > .tiles'); const made=[]; let first=null, open='', chart=null;
     [...root.children].forEach(el=>{ if(!el.matches('section.card,section.flags,details.card')) return;
       if(/^\s*sales by (hour|day|month)/i.test((el.querySelector('h2')||{}).textContent||'')){ chart=el; return; } /* stays a chart under the sales tiles (Rick, Dec 27 2026) */
@@ -3762,7 +3762,18 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // Average ticket = net sales ÷ checks, from Toast orders (Rick, Dec 29 2026)
   const DC={};
   function dayChecks(date,fresh){ const st=DC[date]; if(!st||(fresh&&!st.loading&&Date.now()-(st.t||0)>5*60e3)){ DC[date]=Object.assign({},st||{},{loading:true}); window.__sb.rpc('day_checks',{p_date:date}).then(({data,error})=>{ DC[date]=error?{err:1,t:Date.now()}:Object.assign({t:Date.now()},data||{}); if(S.panel==='glance') render(); }); } const v=DC[date]; return v&&v.avg!=null?v:null; }
-  const avgTile=(date,fresh)=>{ const ck=dayChecks(date,fresh); return `<div class="tile"><div class="k">Average ticket</div><div class="n">${ck?money(+ck.avg,2):'…'}</div><div class="sub" style="margin-top:4px">${ck?`${ck.checks} checks · net sales ÷ checks`:'net sales ÷ checks'}</div></div>`; };
+  // vs Last Week / Last Month / Last Year on each At a Glance tile: same weekday 7, 28 and 364 days back (Rick, Dec 30 2026)
+  const GCMP={};
+  function gCompare(date){ const st=GCMP[date]; if(!st){ GCMP[date]={loading:true}; window.__sb.rpc('glance_compare',{p_date:date}).then(({data,error})=>{ GCMP[date]=error?{err:1}:(data||{}); if(S.panel==='glance') render(); }); return null; } return st.loading||st.err?null:st; }
+  function gCmpCol(date,key,kind){ const c=gCompare(date); const L=[['lw','Last Week'],['lm','Last Month'],['ly','Last Year']];
+    const tm=window.TLm?window.TLm():1, v=o=>{ if(!o) return null; const x=o[key]; if(x==null) return null; return key==='labor'? +x*tm : +x; };
+    const cur=c?v(c.cur):null;
+    const row=([k,l])=>{ const was=c?v(c[k]):null; let ch='—', col='var(--muted)';
+      if(cur!=null&&was!=null&&was!==0){ if(key==='labor'){ const d=cur-was; ch=(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(1)+' pts'; col=d<=0?'var(--good)':'var(--warn)'; } else { const pc=(cur-was)/Math.abs(was)*100; ch=(pc>0?'▲ ':pc<0?'▼ ':'')+Math.abs(pc).toFixed(0)+'%'; col=pc>=0?'var(--good)':'var(--warn)'; } }
+      const wasTxt=was==null?'':(kind==='money0'?money(was,0):kind==='money2'?money(was,2):kind==='pct'?was.toFixed(1)+'%':Math.round(was));
+      return `<div class="gcrow"><span class="gcl">vs ${l}</span><b style="color:${col}">${ch}</b>${wasTxt!==''?`<span class="gcw">${wasTxt}</span>`:''}</div>`; };
+    return `<div class="gccol" aria-label="Compared with last week, last month and last year">${c?L.map(row).join(''):'<div class="gcrow"><span class="gcl">Comparing…</span></div>'}</div>`; }
+  const avgTile=(date,fresh)=>{ const ck=dayChecks(date,fresh); const body=`<div class="k">Average ticket</div><div class="n">${ck?money(+ck.avg,2):'…'}</div><div class="sub" style="margin-top:4px">${ck?`${ck.checks} checks · net sales ÷ checks`:'net sales ÷ checks'}</div>`; return fresh?`<div class="tile">${body}</div>`:`<div class="tile"><div class="gcwrap"><div class="gcmain">${body}</div>${gCmpCol(date,'avg','money2')}</div></div>`; };
   function glance(d){
     if(isClosedDay(d)) return closedDay(d);
     const g=d.glance; if(!g) return '<div class="empty">No scorecard for this day.</div>';
@@ -3773,11 +3784,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
     return `
     <div><h1>${(()=>{const y=new Date(); y.setDate(y.getDate()-1); const yi=y.toLocaleDateString('en-CA'); return d.date===yi?'Yesterday at a glance':new Date(d.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}).replace(',','')+' at a glance';})()}</h1><div class="sub">${longDay(d.date)}</div></div>
     <div class="tiles">
-      <button type="button" class="tile" data-salesdet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Net sales</div><div class="n">${money(g.cur.net,0)}</div><div class="sub" style="margin-top:4px">Tap for sales details ›</div></button>
-      <button type="button" class="tile" data-guestdet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Guests</div><div class="n">${g.cur.guests}</div><div class="sub" style="margin-top:4px">Tap for guest details ›</div></button>
+      <button type="button" class="tile" data-salesdet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="gcwrap"><div class="gcmain"><div class="k">Net sales</div><div class="n">${money(g.cur.net,0)}</div><div class="sub" style="margin-top:4px">Tap for sales details ›</div></div>${gCmpCol(d.date,'net','money0')}</div></button>
+      <button type="button" class="tile" data-guestdet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="gcwrap"><div class="gcmain"><div class="k">Guests</div><div class="n">${g.cur.guests}</div><div class="sub" style="margin-top:4px">Tap for guest details ›</div></div>${gCmpCol(d.date,'guests','n')}</div></button>
       ${avgTile(d.date,false)}
-      <button type="button" class="tile" data-labordet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${lab.toFixed(1)}%</div>
-        <div class="meter" role="img" aria-label="Labor ${lab.toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div><div class="sub" style="margin-top:4px">Tap for labor details ›</div></button>
+      <button type="button" class="tile" data-labordet="${esc(d.date)}" aria-haspopup="dialog" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div class="gcwrap"><div class="gcmain"><div class="k">Labor vs ${target}% target</div><div class="n" style="color:var(${lab<=target?'--good':'--warn'})">${lab.toFixed(1)}%</div>
+        <div class="meter" role="img" aria-label="Labor ${lab.toFixed(1)} percent, target ${target} percent"><i style="width:${Math.min(lab/40*100,100)}%;background:var(${lab<=target?'--good':'--warn'})"></i><b style="left:${target/40*100}%"></b></div><div class="sub" style="margin-top:4px">Tap for labor details ›</div></div>${gCmpCol(d.date,'labor','pct')}</div></button>
     </div>
     ${dayHours(d.date)}
     ${flags}
