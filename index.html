@@ -4563,7 +4563,7 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // At a Glance › Week / Month / Year (Rick, Dec 27 2026). Totals from Toast's daily numbers (toast_day, since Jan 2025).
   // The current period runs through yesterday ("so far") and is compared with the same number of days in the
   // previous period and in the same period last year (weeks line up by weekday, 364 days back).
-  const GR={}; let grOff=0;
+  const GR={}; let grOff=0; const GOFF={}; /* each tab keeps the week/month/year you were on (Rick, Dec 30 2026) */
   // Owners only (Rick, Dec 27 2026): everyone else just sees the Day view, with no switch.
   const grKind=()=>{ if(!S.isOwner) return 'day'; const k=lsGet('hq.glancerange','day'); return ['day','week','month','year'].includes(k)?k:'day'; };
   const iso=d=>d.toLocaleDateString('en-CA'); const dAdd=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; };
@@ -4642,11 +4642,11 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
       const wpts=order.map(m=>{ const w=wk[m]; return {...w,l:md(w.a)+'–'+md(w.b).split('/')[1],t:'Week of '+md(m)}; });
       out=grBars('Sales by week',wpts,{wide:true,unit:'week',bestLbl:b=>b.t})+out; }
     return out; }
-  function grGo(spec){ const [kind,k]=spec.split(':'), t=laToday();
+  function grGo(spec){ const [kind,k]=spec.split(':'), t=laToday(); GOFF[grKind()]=grOff;
     if(kind==='day'){ lsSet('hq.glancetoday','0'); lsSet('hq.glancerange','day'); grOff=0; if(window.showDayIso&&window.showDayIso(k)) return; render(); return; }
     if(kind==='month'){ const [y,m]=k.split('-').map(Number); grOff=Math.min(0,(y-t.getFullYear())*12+(m-1-t.getMonth())); }
     else { const mon=new Date(k+'T12:00'), cur=dAdd(t,-((t.getDay()+6)%7)); grOff=Math.min(0,Math.round((mon-cur)/(7*864e5))); }
-    lsSet('hq.glancerange',kind); render(); const mm=document.getElementById('main'); if(mm) mm.scrollTop=0; }
+    GOFF[kind]=grOff; lsSet('hq.glancerange',kind); render(); const mm=document.getElementById('main'); if(mm) mm.scrollTop=0; }
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-grgo]'); if(!t||S.panel!=='glance') return; grGo(t.dataset.grgo); });
 window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+grOff, st=GR[key]; if(!st) setTimeout(()=>grLoad(kind,grOff),0);
     const nm={week:'Week',month:'Month',year:'Year'}[kind];
@@ -4670,8 +4670,8 @@ window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+
       <div class="note">Green = better · amber = worse. ${R.partial?'Comparisons use the same number of days. ':''}${window.TLNOTE}${noLy?' Toast history in HQ starts January 2025.':''}</div></section>`;
     return bar+head+tiles+grChart(kind,R)+table; };
   document.addEventListener('click',e=>{ const t=e.target.closest&&e.target.closest('[data-grange],[data-grnav]'); if(!t||S.panel!=='glance') return;
-    if(t.dataset.grange){ lsSet('hq.glancerange',t.dataset.grange); grOff=0; if(t.dataset.grange!=='day') lsSet('hq.glancetoday','0'); }
-    else { const v=+t.dataset.grnav; grOff=v===0?0:Math.min(0,grOff+v); }
+    if(t.dataset.grange){ GOFF[grKind()]=grOff; lsSet('hq.glancerange',t.dataset.grange); grOff=GOFF[t.dataset.grange]||0; if(t.dataset.grange!=='day') lsSet('hq.glancetoday','0'); }
+    else { const v=+t.dataset.grnav; grOff=v===0?0:Math.min(0,grOff+v); GOFF[grKind()]=grOff; }
     render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; });
 
   // Row details open in a pop-up (Rick, Dec 22 2026): Discounts and Voids. Mounted on <body> so the header never covers it.
