@@ -3765,13 +3765,13 @@ nav.tabs a.needsign::after{content:'';position:absolute;top:4px;right:calc(50% -
   // vs Last Week / Last Month / Last Year on each At a Glance tile: same weekday 7, 28 and 364 days back (Rick, Dec 30 2026)
   const GCMP={};
   function gCompare(date){ const st=GCMP[date]; if(!st){ GCMP[date]={loading:true}; window.__sb.rpc('glance_compare',{p_date:date}).then(({data,error})=>{ GCMP[date]=error?{err:1}:(data||{}); if(S.panel==='glance') render(); }); return null; } return st.loading||st.err?null:st; }
-  function gCmpCol(date,key,kind){ const c=gCompare(date); const L=[['lw','Last Week'],['lm','Last Month'],['ly','Last Year']];
+  function gCmpCol(date,key,kind){ const c=gCompare(date); const L=[['lw','LW','Last week'],['lm','LM','Last month'],['ly','LY','Last year']];
     const tm=window.TLm?window.TLm():1, v=o=>{ if(!o) return null; const x=o[key]; if(x==null) return null; return key==='labor'? +x*tm : +x; };
     const cur=c?v(c.cur):null;
-    const row=([k,l])=>{ const was=c?v(c[k]):null; let ch='—', col='var(--muted)';
+    const row=([k,l,full])=>{ const was=c?v(c[k]):null; let ch='—', col='var(--muted)';
       if(cur!=null&&was!=null&&was!==0){ if(key==='labor'){ const d=cur-was; ch=(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(1)+' pts'; col=d<=0?'var(--good)':'var(--warn)'; } else { const pc=(cur-was)/Math.abs(was)*100; ch=(pc>0?'▲ ':pc<0?'▼ ':'')+Math.abs(pc).toFixed(0)+'%'; col=pc>=0?'var(--good)':'var(--warn)'; } }
       const wasTxt=was==null?'':(kind==='money0'?money(was,0):kind==='money2'?money(was,2):kind==='pct'?was.toFixed(1)+'%':Math.round(was));
-      return `<div class="gccell"><div class="k">vs ${l}</div><div class="n gcn">${wasTxt!==''?wasTxt:'—'}</div><div class="sub" style="margin-top:4px;color:${col};font-weight:700">${ch}</div></div>`; };
+      return `<div class="gccell" title="${full}"><div class="k" aria-label="${full}">${l}</div><div class="n gcn">${wasTxt!==''?wasTxt:'—'}</div><div class="sub" style="margin-top:4px;color:${col};font-weight:700">${ch}</div></div>`; };
     return `<div class="gccol" aria-label="Compared with last week, last month and last year">${c?L.map(row).join(''):'<div class="gccell"><div class="k">Comparing…</div></div>'}</div>`; }
   const avgTile=(date,fresh)=>{ const ck=dayChecks(date,fresh); const body=`<div class="k">Average ticket</div><div class="n">${ck?money(+ck.avg,2):'…'}</div><div class="sub" style="margin-top:4px">${ck?`${ck.checks} checks · net sales ÷ checks`:'net sales ÷ checks'}</div>`; return fresh?`<div class="tile">${body}</div>`:`<div class="tile"><div class="gcwrap"><div class="gcmain">${body}</div>${gCmpCol(date,'avg','money2')}</div></div>`; };
   function glance(d){
