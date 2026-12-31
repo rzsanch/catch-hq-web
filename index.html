@@ -4867,7 +4867,7 @@ window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+
   document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('[data-evpopclose]'); const pop=document.getElementById('evpop');
     if(c||(pop&&e.target===pop)){ e.preventDefault(); S.evPop=null; evPopPaint(); return; }
     if(pop&&e.target.closest('#evpop')){ if(e.target.closest('summary')) e.preventDefault(); if(e.target.closest('[data-egnew],[data-egedit]')){ S.evPop=null; evPopPaint(); } return; }
-    const sm=e.target.closest&&e.target.closest('details[data-evpop] > summary'); if(sm){ e.preventDefault(); e.stopPropagation(); /* don't also open the picture (Rick, Dec 17 2026) */ S.evPop=sm.parentElement.dataset.evpop; evPopPaint(); } }, true);
+    const sm=e.target.closest&&!e.target.closest('[data-evnotes]')&&e.target.closest('details[data-evpop] > summary'); if(sm){ e.preventDefault(); e.stopPropagation(); /* don't also open the picture (Rick, Dec 17 2026) */ S.evPop=sm.parentElement.dataset.evpop; evPopPaint(); } }, true);
   window.evPopPaint=evPopPaint;
   document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('.audbar a[href^="#"],.dashbar a[href^="#"]'); if(!a) return; e.preventDefault(); e.stopPropagation(); const h=a.getAttribute('href'); if(location.hash===h) route(); else location.hash=h; }, true);
   // Audit sub-tabs (Drawers | Tips) shown on top of those two pages; added as the page is drawn so it never flickers
@@ -4896,7 +4896,7 @@ window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+
         <div class="bagbtns" style="margin-top:8px"><button type="button" class="btn" data-evnsave="${esc(id)}">Save</button><button type="button" class="btn ghost" data-evncancel>Cancel</button></div>`
       :n?`<div style="white-space:pre-wrap;line-height:1.5;font-size:16px">${esc(n.text)}</div><div class="note" style="margin-top:10px">Updated ${esc(new Date(n.at).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))}${n.by?' by '+esc(n.by):''}</div>`
       :'<div class="note">No employee notes for this event yet.</div>';
-    return `<div class="evnov" data-evnclose style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px">
+    return `<div class="evnov" data-evnclose style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px">
       <div class="card" role="dialog" aria-modal="true" aria-label="Employee notes" style="max-width:640px;width:100%;max-height:85vh;overflow:auto;margin:0" onclick="event.stopPropagation()">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="margin:0">📝 Employee Notes</h2><div class="note">${esc(e.name||'')}${e.date?' · '+esc(new Date(e.date+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})):''}${e.time?' · '+esc(e.time):''}</div><div class="note"><span class="feeonly">Staff only · not shown in the guest app</span></div></div><button type="button" class="mini" data-evnclose aria-label="Close">✕</button></div>
         <div style="margin-top:12px">${body}</div>
