@@ -2850,10 +2850,11 @@ var qrcode = function() {
   async function fillTeam(el) {
     el.dataset.filled = '1';
     if (me.role !== 'owner') { el.innerHTML = '<div class="note">Rick and Dave manage who can use the app.</div>'; return; }
-    const [{ data: inv }, { data: prof }, { data: ro }] = await Promise.all([
+    const [{ data: inv }, { data: prof }, { data: ro }, { data: osd }] = await Promise.all([
       sb.from('staff_invites').select('*').order('role').order('full_name'),
       sb.from('profiles').select('email,role,active'),
-      sb.rpc('owner_role_options')
+      sb.rpc('owner_role_options'),
+      sb.from('docs').select('data').eq('collection', 'ownerstaff').eq('id', 'list').maybeSingle()
     ]);
     // Roles come from Settings → Security (Rick, Dec 12 2026), including custom roles.
     const RO = (ro && ro.length) ? ro.map(r => [r.key, r.name]) : Object.entries(ROLE_NAMES);
@@ -2863,8 +2864,38 @@ var qrcode = function() {
       <form class="newform" data-team-add><label>Name<input name="n" required placeholder="e.g. Francisco"></label>
       <label>Email<input name="e" type="email" required placeholder="name@example.com" autocomplete="off"></label>
       <label>Access<select name="r">${RO.map(([k, v]) => `<option value="${esc(k)}"${k === 'inventory' ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
-      <div class="bagbtns"><button type="submit" class="btn">Add person</button></div><div class="note" data-team-msg role="status"></div></form>`;
+      <div class="bagbtns"><button type="submit" class="btn">Add person</button></div><div class="note" data-team-msg role="status"></div></form>` + teamAllEmp(osd && osd.data, inv || [], signed);
   }
+  // All employees with email + phone and an Invite button (Rick, Dec 31 2026). The list comes from Toast (ownerstaff/list,
+  // rebuilt by the Toast pull), so new hires show up on their own. Invite adds them to the team list as an Employee and
+  // emails the app download link + set-up steps (owner_send_invite → staff-notify 'invite').
+  function teamAllEmp(od, inv, signed) {
+    const people = ((od && od.people) || []).slice().sort((a, b) => ((a.chosen || a.first || '') + ' ' + (a.last || '')).localeCompare((b.chosen || b.first || '') + ' ' + (b.last || '')));
+    const byE = Object.fromEntries(inv.map(x => [String(x.email || '').toLowerCase(), x]));
+    const byG = Object.fromEntries(inv.filter(x => x.toast_guid).map(x => [x.toast_guid, x]));
+    const ph = p => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? `<a class="tellink" href="tel:+1${d}">(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}</a>` : (p ? esc(p) : '<span class="note">–</span>'); };
+    const dt = v => v ? new Date(v).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' }) : '';
+    const rows = people.map(p => {
+      const em = String(p.email || '').toLowerCase(), i = byG[p.guid] || byE[em];
+      const st = i && signed.has(String(i.email || '').toLowerCase()) ? '<b style="color:var(--good)">Signed up</b>' : i && i.invite_sent_at ? `<span class="note">Invited ${esc(dt(i.invite_sent_at))}</span>` : i ? '<span class="note">On team list</span>' : '<span class="note">Not invited</span>';
+      const btn = !em ? '<span class="note">No email in Toast</span>' : i && signed.has(String(i.email || '').toLowerCase()) ? '' : `<button type="button" class="mini" data-team-invite="${esc(p.guid)}">${i && i.invite_sent_at ? 'Resend invite' : 'Invite'}</button>`;
+      return `<tr><td><b>${esc((p.chosen || p.first || '') + ' ' + (p.last || ''))}</b>${(p.jobs || []).length ? `<div class="note">${esc((p.jobs || []).join(', '))}</div>` : ''}</td><td>${em ? `<a href="mailto:${esc(em)}">${esc(em)}</a>` : '<span class="note">–</span>'}</td><td style="white-space:nowrap">${ph(p.phone)}</td><td>${st}</td><td>${btn}</td></tr>`;
+    }).join('');
+    return `<h3 style="margin:18px 0 4px">All employees</h3><div class="note">Everyone in Toast, with their email and phone. New hires appear here on their own after the next Toast refresh. <b>Invite</b> emails them the link to download The Catch HQ and set up their login, and adds them to the list above as an Employee.${od && od.builtAt ? ` Updated ${esc(new Date(od.builtAt).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.` : ''}</div>
+      <div class="note" data-team-invmsg role="status"></div>
+      ${people.length ? `<div class="scroll"><table class="wide"><thead><tr><th>Employee</th><th>Email</th><th>Phone</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="note">The employee list hasn\'t loaded from Toast yet.</div>'}`;
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-team-invite]'); if (!b || me.role !== 'owner') return;
+    const { data: od } = await sb.from('docs').select('data').eq('collection', 'ownerstaff').eq('id', 'list').maybeSingle();
+    const p = ((od && od.data && od.data.people) || []).find(x => x.guid === b.dataset.teamInvite); if (!p || !p.email) return;
+    const nm = `${p.chosen || p.first || ''} ${p.last || ''}`.trim();
+    if (!confirm(`Email ${nm} the link to download The Catch HQ and set up their login (${p.email.toLowerCase()})?`)) return;
+    b.disabled = true;
+    const { error } = await sb.rpc('owner_send_invite', { p_email: p.email, p_name: `${p.first || ''} ${p.last || ''}`.trim(), p_guid: p.guid });
+    const card = b.closest('#teamcard'); await fillTeam(card);
+    const m = card && card.querySelector('[data-team-invmsg]'); if (m) m.textContent = error ? `Couldn't send the invite to ${nm}. Try again.` : `Invite emailed to ${nm} (${p.email.toLowerCase()}).`;
+  });
   // Two roles (Rick, Dec 12 2026): e.g. Francisco is Inventory and also Employee. Access adds up across roles.
   document.addEventListener('change', async e => {
     const c = e.target.closest('[data-team-extra]'); if (!c) return;
@@ -9158,12 +9189,13 @@ window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+
 
 Hi [first name],
 The Fishermen's Catch now has its own team app, The Catch HQ. It's where you'll see the team schedule, set the days and hours you're available, and request time off.
-Please set up your login and profile:
-1. On your phone, go to hq.fishermenscatch.com.
-2. Tap Create password and use this email address: [their email].
-3. Open My Availability and set your weekly availability. Update it any time it changes.
-4. Use Request time off for days you need off (please ask at least 2 weeks ahead).
-Tip: add the page to your phone's home screen so it opens like an app.
+1. Download the app
+[Download The Catch HQ (iPhone)] button (App Store link)
+On Android or a computer, open hq.fishermenscatch.com instead (tip: add it to your home screen).
+2. Set up your login and profile
+- Open The Catch HQ and tap Create password. Use this email address: [their email].
+- Open My Availability and set your weekly availability. Update it any time it changes.
+- Use Request time off for days you need off (please ask at least 2 weeks ahead).
 Questions? Ask Julio or Fernando.
 Thank you!
 Dave and Rick</div></details></div>
