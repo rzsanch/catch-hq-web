@@ -5973,7 +5973,7 @@ window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+
   S.tb={view:(()=>{ try{ return localStorage.getItem('hq.tbview')||'list'; }catch(x){ return 'list'; } })(),list:null,layout:null,form:null,msg:'',err:false,busy:false,wk:null,mo:null,day:null};
   // Events access (Rick, Dec 31 2026): managers keep everything; employees see Seating read-only (date picker only) and no Call list;
   // only FOH Servers and Bartenders (Toast jobs) can book in General Bookings / add event guests.
-  const tbMgr=()=>S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm')||(S.role==='instore')||can('act_res_book');
+  const tbMgr=()=>S.isOwner||S.role==='gm'||(S.extra||[]).includes('gm')||(S.role==='instore')||!!(window.__isInStore&&window.__isInStore())||can('act_res_book');
   const tbSee=()=>tbMgr()||isEmp();
   const fohBooker=()=>{ if(!isEmp()) return false; const who=(S.mimic&&S.mimic.guid)||''; if(S.fohB&&S.fohB.who===who) return !!S.fohB.ok;
     if(!S.fohB||S.fohB.who!==who){ S.fohB={who,ok:false}; if(window.__sb) window.__sb.rpc('fc_is_foh_booker',who?{p_guid:who}:{}).then(({data})=>{ if(S.fohB&&S.fohB.who===who){ S.fohB.ok=!!data; if(data) render(); } }); }
@@ -6795,7 +6795,7 @@ window.grView=function(){ const kind=grKind(), R=grRanges(kind,grOff), key=kind+
   const ACC_BASE={owner:'all',demo:'demo',
     gm:{act_live_labor:'write',act_live_refresh:'write',servers:'read',promoads:'write',act_res_book:'write',act_inv_photo:'write',act_area:'write',screens:'write',act_ev_media:'write',act_ev_media_auto:'write',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',club:'read',act_callouts:'write',act_msg_delete:'write',act_verify_card:'write',act_club_redeem:'write',act_event_app:'write',act_menu_prices:'write',act_sched_edit:'write',act_sched_publish:'write',act_timeoff:'write',act_trades:'write',act_avail:'write',act_sched_labor:'write',act_punches:'write',glance:'read',drawers:'read',tipouts:'read',act_drawer_count:'write',act_tip_bags:'write',act_tips_paid:'write',discounts:'read',promos:'write',events:'read',act_ev_edit:'write',act_ev_delete:'write',act_ev_checkin:'write',act_band_costs:'write',reservations:'read',clockins:'read',inventory:'read',team:'read',vendors:'write',prices:'read',costs_fb:'read'},
     inventory:{inventory:'read',act_inv_count:'write',act_inv_finish:'write',act_inv_recipes:'write',act_inv_products:'write',team:'read'},
-    employee:{act_res_book:'write',events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'},
+    employee:{events:'read',act_ev_checkin:'write',reservations:'read',team:'read'}, /* booking for employees = FOH Servers/Bartenders only (fohBooker), no Club (Rick, Dec 31 2026) */
     instore:{act_res_book:'write',events:'read',act_ev_checkin:'write',reservations:'read',team:'read',club:'read',act_club_redeem:'write'}};
   const LVL={read:'Read only',write:'Read & write'};
   function secLoad(){ if(S.sec&&S.sec.loading) return; S.sec={...(S.sec||{}),loading:true};
