@@ -1,11 +1,11 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Times Square live (light)</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head><body>
-<!-- Light version for Fire Sticks (Rick, Dec 31 2026): the official Times Square NYC YouTube live stream, full screen, asking for 480p so it plays smoothly. -->
+<!-- Light version for Fire Sticks (Rick, Dec 31 2026): the official Times Square webcast, full screen, with no frame art or effects so it plays smoothly. -->
 <iframe id="v" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title="Times Square New Year's Eve live"></iframe>
 <script>
 const q=new URLSearchParams(location.search), vq=q.get('q')||'large';
 const f=document.getElementById('v');
-function load(){ f.src='https://www.youtube.com/embed/live_stream?channel=UCvnyVYdbg7BXNyx1RrLpaOg&autoplay=1&mute=1&controls=0&rel=0&playsinline=1&vq='+encodeURIComponent(vq)+'&t='+Date.now(); }
+function load(){ f.src='https://balldropshere.com/embed/balldropshere?only=live-video&t='+Date.now(); }
 load(); setInterval(load, 45*60*1000);
 </script></body></html>
